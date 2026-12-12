@@ -1058,6 +1058,8 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 
 | **RF-240** | F6 | PL4b: intenção no chat abrindo plugin com payload | `ChatIntentDetector` reconhece pedido explícito antes de chamar o LLM, confirma na faixa `chat_intent_banner` e envia `PluginLaunchContext` (`recentWords`, `topicHint`, `sourceIntentText`) aos workspaces. |
 
+| **RF-241** | F6 | D4: App Startup, StrictMode debug e Baseline Profile | `DiagnosticsInitializer`, `I18nInitializer` e `ClarityInitializer` via `androidx.startup`, `StrictMode` com `penaltyLog()` apenas em `BuildConfig.DEBUG`, `pluginRegistry` lazy no `BaseViewModel`, `testTagsAsResourceId = true` na raiz e módulo `:baselineprofile`. |
+
 ### Matriz de Rastreabilidade — Fase 6
 
 | Requisito | Etapa | Teste Alvo | Status |
@@ -1066,3 +1068,4 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 | **RF-238** | F6 | `Fase6ReportarRespostaTest` + `DocumentArchitectureAndMigrationI02Test` | Verificado (`20/20` OK) |
 | **RF-239** | F6 | `Fase6C9RegenIdiomaTest` + `Fase5QualidadeTest` + `Fase1ChatConfiavelTest` | Verificado (`21/21` OK) |
 | **RF-240** | F6 | `Fase6PL4bChatIntentTest` + `Fase3PluginsIntegradosTest` | Verificado (`7/7` OK) |
+| **RF-241** | F6 | `Fase6D4StartupTest` + `:baselineprofile:compileBenchmarkKotlin` | Verificado (`3/3` OK) |

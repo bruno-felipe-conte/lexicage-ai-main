@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "LexiCage AI"
 
 include(":app")
+include(":baselineprofile")

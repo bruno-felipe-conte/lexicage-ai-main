@@ -7,7 +7,11 @@
 
 | Nó | Camada | Arquivo | Responsabilidade |
 | :--- | :---: | :--- | :--- |
-| `MainActivity` | `ui` | [`app/src/main/java/com/example/MainActivity.kt`](../app/src/main/java/com/example/MainActivity.kt) | Host Activity, navegação principal, permissões SAF/áudio, deep-links e ciclo de memória |
+| `MainActivity` | `ui` | [`app/src/main/java/com/example/MainActivity.kt`](../app/src/main/java/com/example/MainActivity.kt) | Host Activity, navegação principal, `testTagsAsResourceId`, permissões SAF/áudio, deep-links e ciclo de memória |
+| `DiagnosticsInitializer` | `startup` | [`app/src/main/java/com/example/startup/DiagnosticsInitializer.kt`](../app/src/main/java/com/example/startup/DiagnosticsInitializer.kt) | Inicializador App Startup de observabilidade (`AppErrorReporter` + `AppMetricsTracker`) |
+| `I18nInitializer` | `startup` | [`app/src/main/java/com/example/startup/I18nInitializer.kt`](../app/src/main/java/com/example/startup/I18nInitializer.kt) | Inicializador App Startup de recursos `I18n` pt-BR |
+| `ClarityInitializer` | `startup` | [`app/src/main/java/com/example/startup/ClarityInitializer.kt`](../app/src/main/java/com/example/startup/ClarityInitializer.kt) | Inicializador App Startup de telemetria opt-in Clarity (após diagnóstico) |
+| `BaselineProfileGenerator` | `baselineprofile` | [`baselineprofile/src/main/java/com/example/baselineprofile/BaselineProfileGenerator.kt`](../baselineprofile/src/main/java/com/example/baselineprofile/BaselineProfileGenerator.kt) | Macrobenchmark generator para Baseline Profile em dispositivos API 28+ |
 | `BaseViewModel` | `ui` | [`app/src/main/java/com/example/ui/BaseViewModel.kt`](../app/src/main/java/com/example/ui/BaseViewModel.kt) | Estado global do app, fluxos Chat/Léxico/Idiomas/FSRS, anexos múltiplos e guarda de idioma |
 | `ConversaScreen` | `ui` | [`app/src/main/java/com/example/ui/ConversaScreen.kt`](../app/src/main/java/com/example/ui/ConversaScreen.kt) | Orquestrador da aba Conversa: estado de painéis (`ChatActiveOverlay`, 1 por vez), foco IME, Tetris de vocabulário e montagem de composer, lista e overlays |
 | `ConversaComposer` | `ui` | [`app/src/main/java/com/example/ui/ConversaComposer.kt`](../app/src/main/java/com/example/ui/ConversaComposer.kt) | Composer em 2 andares (`ChatInputBar`), menções `@`, sugestões iniciais, metas diárias e card SRS pós-turno |
@@ -97,6 +101,8 @@ flowchart LR
     LexiDueCardsWidgetProvider --> LexiCageDatabase
     DailyReviewReminderWorker --> LexiCageDatabase
     PluginRegistry --> LexiCoreBridge
+    ClarityInitializer --> DiagnosticsInitializer
+    BaseViewModel -.-> PluginRegistry
 ```
 
 ## Símbolos da Conversa por Arquivo

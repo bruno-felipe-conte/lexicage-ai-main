@@ -122,7 +122,9 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         llmManager = llmManager,
         vocabularyRepository = repository
     )
-    val pluginRegistry = com.example.data.PluginRegistry.getInstance(application)
+    val pluginRegistry: com.example.data.PluginRegistry by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        com.example.data.PluginRegistry.getInstance(application)
+    }
     val pluginManager: com.example.data.PluginRegistry get() = pluginRegistry
     val spacedRepetitionEngine = com.example.data.SpacedRepetitionEngine(
         com.example.data.local.LexiCageDatabase.getInstance(application)

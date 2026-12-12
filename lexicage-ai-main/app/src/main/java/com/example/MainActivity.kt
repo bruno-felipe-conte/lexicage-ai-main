@@ -98,7 +98,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -442,6 +445,7 @@ private fun AnimatedNavIcon(
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun LexiCageApp(
     viewModel: BaseViewModel,
@@ -889,6 +893,7 @@ fun LexiCageApp(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.background)
+                .semantics { testTagsAsResourceId = true }
         ) {
             val isPermanentDrawerMode = maxWidth >= PERMANENT_DRAWER_MIN_WIDTH_DP
             val showPermanentDrawer = isPermanentDrawerMode && !hideAppChrome && !isDrawerCollapsed

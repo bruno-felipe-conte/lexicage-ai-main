@@ -2,7 +2,11 @@
   "version": "1.0.0",
   "updatedAt": "2026-12-12",
   "nodes": [
-    { "id": "MainActivity", "layer": "ui", "file": "app/src/main/java/com/example/MainActivity.kt", "role": "Host Activity, navegação principal, permissões SAF/áudio, deep-links e ciclo de memória" },
+    { "id": "MainActivity", "layer": "ui", "file": "app/src/main/java/com/example/MainActivity.kt", "role": "Host Activity, navegação principal, testTagsAsResourceId, permissões SAF/áudio, deep-links e ciclo de memória" },
+    { "id": "DiagnosticsInitializer", "layer": "startup", "file": "app/src/main/java/com/example/startup/DiagnosticsInitializer.kt", "role": "Inicializador App Startup de observabilidade (AppErrorReporter + AppMetricsTracker)" },
+    { "id": "I18nInitializer", "layer": "startup", "file": "app/src/main/java/com/example/startup/I18nInitializer.kt", "role": "Inicializador App Startup de recursos I18n pt-BR" },
+    { "id": "ClarityInitializer", "layer": "startup", "file": "app/src/main/java/com/example/startup/ClarityInitializer.kt", "role": "Inicializador App Startup de telemetria opt-in Clarity" },
+    { "id": "BaselineProfileGenerator", "layer": "baselineprofile", "file": "baselineprofile/src/main/java/com/example/baselineprofile/BaselineProfileGenerator.kt", "role": "Macrobenchmark generator para Baseline Profile em dispositivos API 28+" },
     { "id": "BaseViewModel", "layer": "ui", "file": "app/src/main/java/com/example/ui/BaseViewModel.kt", "role": "Estado global do app, fluxos Chat/Léxico/Idiomas/FSRS, anexos múltiplos e guarda de idioma" },
     { "id": "ConversaScreen", "layer": "ui", "file": "app/src/main/java/com/example/ui/ConversaScreen.kt", "role": "Orquestrador da aba Conversa: estado de painéis (ChatActiveOverlay, 1 por vez), foco IME, Tetris de vocabulário e montagem de composer, lista e overlays", "symbols": ["ConversaScreen", "ChatActiveOverlay", "LayoutCoordsRef"] },
     { "id": "ConversaComposer", "layer": "ui", "file": "app/src/main/java/com/example/ui/ConversaComposer.kt", "role": "Composer em 2 andares (ChatInputBar), menções @, sugestões iniciais, metas diárias e card SRS pós-turno", "symbols": ["ChatInputBar", "ChatComposerSendButton", "ChatMentionSuggestions", "ChatPostTurnSrsSection", "ChatDailyTargetsStrip", "ChatStarterSuggestion", "DefaultChatStarterSuggestions", "ChatStarterSuggestionChips"] },
@@ -125,6 +129,8 @@
     { "from": "VocabTetrisGameBoyPanel", "to": "VocabTetrisEngine", "type": "computesStrength" },
     { "from": "BaseViewModel", "to": "VocabTetrisEngine", "type": "advancesBoard" },
     { "from": "BaseViewModel", "to": "PtBrPhoneticFallback", "type": "estimatesPronunciation" },
-    { "from": "ShadowingEvaluator", "to": "LanguageCatalog", "type": "alignsScripts" }
+    { "from": "ShadowingEvaluator", "to": "LanguageCatalog", "type": "alignsScripts" },
+    { "from": "ClarityInitializer", "to": "DiagnosticsInitializer", "type": "dependsOn" },
+    { "from": "BaseViewModel", "to": "PluginRegistry", "type": "lazyInit" }
   ]
 }
