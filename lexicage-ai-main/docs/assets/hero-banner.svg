@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="LexiCage AI — Seu Estúdio Pessoal de Idiomas">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A0D14" />
+      <stop offset="55%" stop-color="#101726" />
+      <stop offset="100%" stop-color="#140F0C" />
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="20%" cy="28%" r="52%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowAmber" cx="85%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowGreen" cx="65%" cy="92%" r="42%">
+      <stop offset="0%" stop-color="#4ADE80" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#4ADE80" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="55%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#4ADE80" />
+    </linearGradient>
+    <linearGradient id="glassCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0.9" />
+    </linearGradient>
+    <pattern id="subtleGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94A3B8" stroke-width="0.6" stroke-opacity="0.07" />
+    </pattern>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="0" y="0" width="1200" height="440" rx="24" fill="url(#bgGrad)" />
+  <rect x="0" y="0" width="1200" height="440" rx="24" fill="url(#subtleGrid)" />
+  <rect x="0" y="0" width="1200" height="440" rx="24" fill="url(#glowBlue)" />
+  <rect x="0" y="0" width="1200" height="440" rx="24" fill="url(#glowAmber)" />
+  <rect x="0" y="0" width="1200" height="440" rx="24" fill="url(#glowGreen)" />
+  <rect x="1" y="1" width="1198" height="438" rx="23" fill="none" stroke="#1E293B" stroke-width="1.5" />
+
+  <!-- Top Hairline Spectrum -->
+  <rect x="48" y="0" width="1104" height="3" rx="1.5" fill="url(#accentLine)" opacity="0.85" />
+
+  <!-- Left Emblem: Translucent Book & Vocabulary Progress -->
+  <g transform="translate(76, 86)">
+    <rect x="0" y="0" width="232" height="268" rx="34" fill="url(#glassCard)" stroke="#334155" stroke-width="1.5" />
+    <rect x="12" y="12" width="208" height="244" rx="24" fill="none" stroke="#38BDF8" stroke-opacity="0.22" stroke-width="1" />
+    <path d="M 36 22 Q 116 32 196 22" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round" />
+
+    <g transform="translate(48, 48)">
+      <path d="M 68 24 C 46 14 18 16 6 24 L 6 120 C 18 112 46 110 68 122 Z" fill="#182238" stroke="#38BDF8" stroke-width="2.2" stroke-linejoin="round" />
+      <path d="M 68 24 C 90 14 118 16 130 24 L 130 120 C 118 112 90 110 68 122 Z" fill="#1E293B" stroke="#F59E0B" stroke-width="2.2" stroke-linejoin="round" />
+      <line x1="26" y1="42" x2="54" y2="42" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85" />
+      <line x1="26" y1="60" x2="54" y2="60" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55" />
+      <line x1="26" y1="78" x2="48" y2="78" stroke="#4ADE80" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85" />
+      <line x1="82" y1="42" x2="110" y2="42" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85" />
+      <line x1="82" y1="60" x2="110" y2="60" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55" />
+      <line x1="82" y1="78" x2="104" y2="78" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-opacity="0.7" />
+      <circle cx="68" cy="18" r="5" fill="#38BDF8" />
+    </g>
+
+    <text x="116" y="206" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#94A3B8" letter-spacing="1.2">SEU VOCABULÁRIO REAL</text>
+    <rect x="34" y="220" width="164" height="8" rx="4" fill="#0A0D14" />
+    <rect x="34" y="220" width="128" height="8" rx="4" fill="url(#accentLine)" />
+  </g>
+
+  <!-- Right Content Column -->
+  <g transform="translate(352, 74)">
+    <!-- Eyebrow Pill -->
+    <rect x="0" y="0" width="490" height="30" rx="15" fill="#182238" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1" />
+    <circle cx="18" cy="15" r="4" fill="#4ADE80" />
+    <text x="32" y="19" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#38BDF8" letter-spacing="1.1">SEU ESTÚDIO PESSOAL DE IDIOMAS • ONLINE &amp; 100% OFFLINE</text>
+
+    <!-- Title -->
+    <text x="0" y="102" font-family="Georgia, 'Times New Roman', serif" font-size="64" font-weight="700" fill="#FFFFFF" letter-spacing="-0.5">LexiCage AI</text>
+
+    <!-- Subtitle -->
+    <text x="0" y="142" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="600" fill="#E2E8F0">Aprenda um idioma de verdade — lendo o que você ama.</text>
+    <text x="0" y="174" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15.5" fill="#94A3B8">Importe livros, artigos ou textos reais, foque nas palavras que mais importam</text>
+    <text x="0" y="196" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15.5" fill="#94A3B8">e pratique por conversa bilíngue, voz natural e escrita à mão — onde estiver.</text>
+
+    <!-- Feature Pills Row 1 -->
+    <g transform="translate(0, 224)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600">
+      <rect x="0" y="0" width="118" height="34" rx="11" fill="#182238" stroke="#334155" stroke-width="1" />
+      <circle cx="16" cy="17" r="4" fill="#38BDF8" />
+      <text x="28" y="21.5" fill="#F8FAFC">Foco 80/20</text>
+
+      <rect x="130" y="0" width="166" height="34" rx="11" fill="#182238" stroke="#334155" stroke-width="1" />
+      <circle cx="146" cy="17" r="4" fill="#4ADE80" />
+      <text x="158" y="21.5" fill="#F8FAFC">Memória Ativa 3+2</text>
+
+      <rect x="308" y="0" width="174" height="34" rx="11" fill="#182238" stroke="#334155" stroke-width="1" />
+      <circle cx="324" cy="17" r="4" fill="#F59E0B" />
+      <text x="336" y="21.5" fill="#F8FAFC">Revisão Inteligente</text>
+
+      <rect x="494" y="0" width="194" height="34" rx="11" fill="#182238" stroke="#334155" stroke-width="1" />
+      <circle cx="510" cy="17" r="4" fill="#38BDF8" />
+      <text x="522" y="21.5" fill="#F8FAFC">IA no Celular &amp; Nuvem</text>
+    </g>
+
+    <!-- Feature Pills Row 2 -->
+    <g transform="translate(0, 268)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600">
+      <rect x="0" y="0" width="164" height="34" rx="11" fill="#182238" stroke="#334155" stroke-width="1" />
+      <circle cx="16" cy="17" r="4" fill="#4ADE80" />
+      <text x="28" y="21.5" fill="#F8FAFC">Voz Natural Offline</text>
+
+      <rect x="176" y="0" width="136" height="34" rx="11" fill="#182238" stroke="#334155" stroke-width="1" />
+      <circle cx="192" cy="17" r="4" fill="#F59E0B" />
+      <text x="204" y="21.5" fill="#F8FAFC">Escrita à Mão</text>
+
+      <rect x="324" y="0" width="144" height="34" rx="11" fill="#182238" stroke="#334155" stroke-width="1" />
+      <circle cx="340" cy="17" r="4" fill="#38BDF8" />
+      <text x="352" y="21.5" fill="#F8FAFC">13 Ferramentas</text>
+
+      <rect x="480" y="0" width="166" height="34" rx="11" fill="#182238" stroke="#334155" stroke-width="1" />
+      <circle cx="496" cy="17" r="4" fill="#4ADE80" />
+      <text x="508" y="21.5" fill="#F8FAFC">6 Temas Elegantes</text>
+    </g>
+  </g>
+</svg>

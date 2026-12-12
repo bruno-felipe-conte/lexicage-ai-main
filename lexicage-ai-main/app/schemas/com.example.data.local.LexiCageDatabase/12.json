@@ -1,0 +1,1904 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 12,
+    "identityHash": "a94a31186f42ce7b89450cdf1d590dae",
+    "entities": [
+      {
+        "tableName": "documentos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `nome` TEXT NOT NULL, `totalPalavras` INTEGER NOT NULL, `criadoEm` INTEGER NOT NULL, `tipoOrigem` TEXT NOT NULL, `textoOriginal` TEXT, `idiomaDetectado` TEXT NOT NULL, `idiomaConfianca` REAL NOT NULL, `resumoEstrutural` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `totalChunks` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalPalavras",
+            "columnName": "totalPalavras",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criadoEm",
+            "columnName": "criadoEm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipoOrigem",
+            "columnName": "tipoOrigem",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "textoOriginal",
+            "columnName": "textoOriginal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "idiomaDetectado",
+            "columnName": "idiomaDetectado",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idiomaConfianca",
+            "columnName": "idiomaConfianca",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resumoEstrutural",
+            "columnName": "resumoEstrutural",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentHash",
+            "columnName": "contentHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalChunks",
+            "columnName": "totalChunks",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "documento_chunks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowid` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `documentoId` TEXT NOT NULL, `chunkIndex` INTEGER NOT NULL, `heading` TEXT NOT NULL, `texto` TEXT NOT NULL, `charStart` INTEGER NOT NULL, `charEnd` INTEGER NOT NULL, `tokenEstimate` INTEGER NOT NULL, FOREIGN KEY(`documentoId`) REFERENCES `documentos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "rowid",
+            "columnName": "rowid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentoId",
+            "columnName": "documentoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chunkIndex",
+            "columnName": "chunkIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heading",
+            "columnName": "heading",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "texto",
+            "columnName": "texto",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "charStart",
+            "columnName": "charStart",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "charEnd",
+            "columnName": "charEnd",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tokenEstimate",
+            "columnName": "tokenEstimate",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_documento_chunks_documentoId_chunkIndex",
+            "unique": true,
+            "columnNames": [
+              "documentoId",
+              "chunkIndex"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_documento_chunks_documentoId_chunkIndex` ON `${TABLE_NAME}` (`documentoId`, `chunkIndex`)"
+          },
+          {
+            "name": "index_documento_chunks_documentoId",
+            "unique": false,
+            "columnNames": [
+              "documentoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_documento_chunks_documentoId` ON `${TABLE_NAME}` (`documentoId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "documentos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "documentoId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "documento_chunks_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`documentoId` TEXT NOT NULL, `heading` TEXT NOT NULL, `texto` TEXT NOT NULL, content=`documento_chunks`)",
+        "fields": [
+          {
+            "fieldPath": "documentoId",
+            "columnName": "documentoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heading",
+            "columnName": "heading",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "texto",
+            "columnName": "texto",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowid"
+          ]
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "simple",
+          "tokenizerArgs": [],
+          "contentTable": "documento_chunks",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_documento_chunks_fts_BEFORE_UPDATE BEFORE UPDATE ON `documento_chunks` BEGIN DELETE FROM `documento_chunks_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_documento_chunks_fts_BEFORE_DELETE BEFORE DELETE ON `documento_chunks` BEGIN DELETE FROM `documento_chunks_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_documento_chunks_fts_AFTER_UPDATE AFTER UPDATE ON `documento_chunks` BEGIN INSERT INTO `documento_chunks_fts`(`docid`, `documentoId`, `heading`, `texto`) VALUES (NEW.`rowid`, NEW.`documentoId`, NEW.`heading`, NEW.`texto`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_documento_chunks_fts_AFTER_INSERT AFTER INSERT ON `documento_chunks` BEGIN INSERT INTO `documento_chunks_fts`(`docid`, `documentoId`, `heading`, `texto`) VALUES (NEW.`rowid`, NEW.`documentoId`, NEW.`heading`, NEW.`texto`); END"
+        ]
+      },
+      {
+        "tableName": "lemas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `documentoId` TEXT NOT NULL, `lema` TEXT NOT NULL, `classeGramatical` TEXT NOT NULL, `traducao` TEXT NOT NULL, `textShare` REAL NOT NULL, `globalUtility` INTEGER NOT NULL, `priorityScore` REAL NOT NULL, `tier` TEXT NOT NULL, `retentionState` INTEGER NOT NULL, `fraseExemplo` TEXT NOT NULL, `fraseLacuna` TEXT NOT NULL, `dueAt` INTEGER NOT NULL, `intervalDays` INTEGER NOT NULL, `repetitions` INTEGER NOT NULL, `clarityTier` INTEGER NOT NULL, `cefrRoom` TEXT NOT NULL, `language` TEXT NOT NULL, `stability` REAL NOT NULL, `difficulty` REAL NOT NULL, `lastReviewAt` INTEGER NOT NULL, `lapses` INTEGER NOT NULL, `isFavorite` INTEGER NOT NULL, `isDifficult` INTEGER NOT NULL, `practiceUses` INTEGER NOT NULL, `lastPracticedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`documentoId`) REFERENCES `documentos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentoId",
+            "columnName": "documentoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lema",
+            "columnName": "lema",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classeGramatical",
+            "columnName": "classeGramatical",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "traducao",
+            "columnName": "traducao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "textShare",
+            "columnName": "textShare",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "globalUtility",
+            "columnName": "globalUtility",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priorityScore",
+            "columnName": "priorityScore",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tier",
+            "columnName": "tier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "retentionState",
+            "columnName": "retentionState",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fraseExemplo",
+            "columnName": "fraseExemplo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fraseLacuna",
+            "columnName": "fraseLacuna",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dueAt",
+            "columnName": "dueAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intervalDays",
+            "columnName": "intervalDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repetitions",
+            "columnName": "repetitions",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clarityTier",
+            "columnName": "clarityTier",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cefrRoom",
+            "columnName": "cefrRoom",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stability",
+            "columnName": "stability",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "difficulty",
+            "columnName": "difficulty",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastReviewAt",
+            "columnName": "lastReviewAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lapses",
+            "columnName": "lapses",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isFavorite",
+            "columnName": "isFavorite",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDifficult",
+            "columnName": "isDifficult",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "practiceUses",
+            "columnName": "practiceUses",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastPracticedAt",
+            "columnName": "lastPracticedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_lemas_documentoId",
+            "unique": false,
+            "columnNames": [
+              "documentoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lemas_documentoId` ON `${TABLE_NAME}` (`documentoId`)"
+          },
+          {
+            "name": "index_lemas_retentionState",
+            "unique": false,
+            "columnNames": [
+              "retentionState"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lemas_retentionState` ON `${TABLE_NAME}` (`retentionState`)"
+          },
+          {
+            "name": "index_lemas_priorityScore",
+            "unique": false,
+            "columnNames": [
+              "priorityScore"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lemas_priorityScore` ON `${TABLE_NAME}` (`priorityScore`)"
+          },
+          {
+            "name": "index_lemas_dueAt",
+            "unique": false,
+            "columnNames": [
+              "dueAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lemas_dueAt` ON `${TABLE_NAME}` (`dueAt`)"
+          },
+          {
+            "name": "index_lemas_cefrRoom",
+            "unique": false,
+            "columnNames": [
+              "cefrRoom"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lemas_cefrRoom` ON `${TABLE_NAME}` (`cefrRoom`)"
+          },
+          {
+            "name": "index_lemas_language_lema",
+            "unique": false,
+            "columnNames": [
+              "language",
+              "lema"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lemas_language_lema` ON `${TABLE_NAME}` (`language`, `lema`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "documentos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "documentoId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "lema_ocorrencias",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`documentoId` TEXT NOT NULL, `lemaId` TEXT NOT NULL, `contagem` INTEGER NOT NULL, `textShare` REAL NOT NULL, `fraseExemplo` TEXT NOT NULL, PRIMARY KEY(`documentoId`, `lemaId`), FOREIGN KEY(`documentoId`) REFERENCES `documentos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`lemaId`) REFERENCES `lemas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "documentoId",
+            "columnName": "documentoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lemaId",
+            "columnName": "lemaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contagem",
+            "columnName": "contagem",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "textShare",
+            "columnName": "textShare",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fraseExemplo",
+            "columnName": "fraseExemplo",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "documentoId",
+            "lemaId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_lema_ocorrencias_documentoId",
+            "unique": false,
+            "columnNames": [
+              "documentoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lema_ocorrencias_documentoId` ON `${TABLE_NAME}` (`documentoId`)"
+          },
+          {
+            "name": "index_lema_ocorrencias_lemaId",
+            "unique": false,
+            "columnNames": [
+              "lemaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lema_ocorrencias_lemaId` ON `${TABLE_NAME}` (`lemaId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "documentos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "documentoId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "lemas",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "lemaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "variacoes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `lemaId` TEXT NOT NULL, `forma` TEXT NOT NULL, `contagem` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`lemaId`) REFERENCES `lemas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lemaId",
+            "columnName": "lemaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "forma",
+            "columnName": "forma",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contagem",
+            "columnName": "contagem",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_variacoes_lemaId",
+            "unique": false,
+            "columnNames": [
+              "lemaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_variacoes_lemaId` ON `${TABLE_NAME}` (`lemaId`)"
+          },
+          {
+            "name": "index_variacoes_forma",
+            "unique": false,
+            "columnNames": [
+              "forma"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_variacoes_forma` ON `${TABLE_NAME}` (`forma`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "lemas",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "lemaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "flashcards",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `lemmaId` TEXT NOT NULL, `frontText` TEXT NOT NULL, `backText` TEXT NOT NULL, `exampleSentence` TEXT NOT NULL, `clozeSentence` TEXT NOT NULL, `stage` INTEGER NOT NULL, `repsCount` INTEGER NOT NULL, `lapsesCount` INTEGER NOT NULL, `lastReviewedAt` INTEGER NOT NULL, `dueTimestamp` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`lemmaId`) REFERENCES `lemas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lemmaId",
+            "columnName": "lemmaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "frontText",
+            "columnName": "frontText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backText",
+            "columnName": "backText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exampleSentence",
+            "columnName": "exampleSentence",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clozeSentence",
+            "columnName": "clozeSentence",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stage",
+            "columnName": "stage",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repsCount",
+            "columnName": "repsCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lapsesCount",
+            "columnName": "lapsesCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastReviewedAt",
+            "columnName": "lastReviewedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dueTimestamp",
+            "columnName": "dueTimestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_flashcards_lemmaId",
+            "unique": false,
+            "columnNames": [
+              "lemmaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flashcards_lemmaId` ON `${TABLE_NAME}` (`lemmaId`)"
+          },
+          {
+            "name": "index_flashcards_dueTimestamp",
+            "unique": false,
+            "columnNames": [
+              "dueTimestamp"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flashcards_dueTimestamp` ON `${TABLE_NAME}` (`dueTimestamp`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "lemas",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "lemmaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "tags",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `colorHex` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorHex",
+            "columnName": "colorHex",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_tags_name",
+            "unique": true,
+            "columnNames": [
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_tags_name` ON `${TABLE_NAME}` (`name`)"
+          }
+        ]
+      },
+      {
+        "tableName": "lemma_tag_cross_ref",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`lemmaId` TEXT NOT NULL, `tagId` TEXT NOT NULL, PRIMARY KEY(`lemmaId`, `tagId`), FOREIGN KEY(`lemmaId`) REFERENCES `lemas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`tagId`) REFERENCES `tags`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "lemmaId",
+            "columnName": "lemmaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tagId",
+            "columnName": "tagId",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "lemmaId",
+            "tagId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_lemma_tag_cross_ref_lemmaId",
+            "unique": false,
+            "columnNames": [
+              "lemmaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lemma_tag_cross_ref_lemmaId` ON `${TABLE_NAME}` (`lemmaId`)"
+          },
+          {
+            "name": "index_lemma_tag_cross_ref_tagId",
+            "unique": false,
+            "columnNames": [
+              "tagId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lemma_tag_cross_ref_tagId` ON `${TABLE_NAME}` (`tagId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "lemas",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "lemmaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "tags",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tagId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "daily_retention_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`snapshotKey` TEXT NOT NULL, `languageCode` TEXT NOT NULL, `dayLabel` TEXT NOT NULL, `dayEpoch` INTEGER NOT NULL, `newCount` INTEGER NOT NULL, `reviewingCount` INTEGER NOT NULL, `consolidatedCount` INTEGER NOT NULL, `masteredCount` INTEGER NOT NULL, `coveragePercent` REAL NOT NULL, PRIMARY KEY(`snapshotKey`))",
+        "fields": [
+          {
+            "fieldPath": "snapshotKey",
+            "columnName": "snapshotKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "languageCode",
+            "columnName": "languageCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dayLabel",
+            "columnName": "dayLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dayEpoch",
+            "columnName": "dayEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "newCount",
+            "columnName": "newCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reviewingCount",
+            "columnName": "reviewingCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consolidatedCount",
+            "columnName": "consolidatedCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "masteredCount",
+            "columnName": "masteredCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coveragePercent",
+            "columnName": "coveragePercent",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "snapshotKey"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_daily_retention_snapshots_snapshotKey",
+            "unique": true,
+            "columnNames": [
+              "snapshotKey"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_daily_retention_snapshots_snapshotKey` ON `${TABLE_NAME}` (`snapshotKey`)"
+          },
+          {
+            "name": "index_daily_retention_snapshots_dayEpoch",
+            "unique": false,
+            "columnNames": [
+              "dayEpoch"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_retention_snapshots_dayEpoch` ON `${TABLE_NAME}` (`dayEpoch`)"
+          },
+          {
+            "name": "index_daily_retention_snapshots_languageCode",
+            "unique": false,
+            "columnNames": [
+              "languageCode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_retention_snapshots_languageCode` ON `${TABLE_NAME}` (`languageCode`)"
+          }
+        ]
+      },
+      {
+        "tableName": "vocabolario_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowid` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `id` TEXT NOT NULL, `lemma` TEXT NOT NULL, `translationPt` TEXT NOT NULL, `pos` TEXT NOT NULL, `genderPlural` TEXT NOT NULL, `ipa` TEXT NOT NULL, `levelTemple` TEXT NOT NULL, `exampleSentenceIt` TEXT NOT NULL, `exampleSentencePt` TEXT NOT NULL, `isFavorite` INTEGER NOT NULL, `isDifficult` INTEGER NOT NULL, `tierLevel` TEXT NOT NULL, `frequencyRank` INTEGER NOT NULL, `masteryCount` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "rowid",
+            "columnName": "rowid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lemma",
+            "columnName": "lemma",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "translationPt",
+            "columnName": "translationPt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pos",
+            "columnName": "pos",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genderPlural",
+            "columnName": "genderPlural",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ipa",
+            "columnName": "ipa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "levelTemple",
+            "columnName": "levelTemple",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exampleSentenceIt",
+            "columnName": "exampleSentenceIt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exampleSentencePt",
+            "columnName": "exampleSentencePt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isFavorite",
+            "columnName": "isFavorite",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDifficult",
+            "columnName": "isDifficult",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tierLevel",
+            "columnName": "tierLevel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "frequencyRank",
+            "columnName": "frequencyRank",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "masteryCount",
+            "columnName": "masteryCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_vocabolario_items_id",
+            "unique": true,
+            "columnNames": [
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_vocabolario_items_id` ON `${TABLE_NAME}` (`id`)"
+          },
+          {
+            "name": "index_vocabolario_items_lemma",
+            "unique": false,
+            "columnNames": [
+              "lemma"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vocabolario_items_lemma` ON `${TABLE_NAME}` (`lemma`)"
+          },
+          {
+            "name": "index_vocabolario_items_isFavorite",
+            "unique": false,
+            "columnNames": [
+              "isFavorite"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vocabolario_items_isFavorite` ON `${TABLE_NAME}` (`isFavorite`)"
+          },
+          {
+            "name": "index_vocabolario_items_isDifficult",
+            "unique": false,
+            "columnNames": [
+              "isDifficult"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vocabolario_items_isDifficult` ON `${TABLE_NAME}` (`isDifficult`)"
+          },
+          {
+            "name": "index_vocabolario_items_pos",
+            "unique": false,
+            "columnNames": [
+              "pos"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vocabolario_items_pos` ON `${TABLE_NAME}` (`pos`)"
+          },
+          {
+            "name": "index_vocabolario_items_levelTemple",
+            "unique": false,
+            "columnNames": [
+              "levelTemple"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vocabolario_items_levelTemple` ON `${TABLE_NAME}` (`levelTemple`)"
+          },
+          {
+            "name": "index_vocabolario_items_frequencyRank",
+            "unique": false,
+            "columnNames": [
+              "frequencyRank"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vocabolario_items_frequencyRank` ON `${TABLE_NAME}` (`frequencyRank`)"
+          },
+          {
+            "name": "index_vocabolario_items_tierLevel",
+            "unique": false,
+            "columnNames": [
+              "tierLevel"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vocabolario_items_tierLevel` ON `${TABLE_NAME}` (`tierLevel`)"
+          }
+        ]
+      },
+      {
+        "tableName": "vocabolario_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`lemma` TEXT NOT NULL, `translationPt` TEXT NOT NULL, `ipa` TEXT NOT NULL, `exampleSentenceIt` TEXT NOT NULL, `exampleSentencePt` TEXT NOT NULL, content=`vocabolario_items`)",
+        "fields": [
+          {
+            "fieldPath": "lemma",
+            "columnName": "lemma",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "translationPt",
+            "columnName": "translationPt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ipa",
+            "columnName": "ipa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exampleSentenceIt",
+            "columnName": "exampleSentenceIt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exampleSentencePt",
+            "columnName": "exampleSentencePt",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowid"
+          ]
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "simple",
+          "tokenizerArgs": [],
+          "contentTable": "vocabolario_items",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_vocabolario_fts_BEFORE_UPDATE BEFORE UPDATE ON `vocabolario_items` BEGIN DELETE FROM `vocabolario_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_vocabolario_fts_BEFORE_DELETE BEFORE DELETE ON `vocabolario_items` BEGIN DELETE FROM `vocabolario_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_vocabolario_fts_AFTER_UPDATE AFTER UPDATE ON `vocabolario_items` BEGIN INSERT INTO `vocabolario_fts`(`docid`, `lemma`, `translationPt`, `ipa`, `exampleSentenceIt`, `exampleSentencePt`) VALUES (NEW.`rowid`, NEW.`lemma`, NEW.`translationPt`, NEW.`ipa`, NEW.`exampleSentenceIt`, NEW.`exampleSentencePt`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_vocabolario_fts_AFTER_INSERT AFTER INSERT ON `vocabolario_items` BEGIN INSERT INTO `vocabolario_fts`(`docid`, `lemma`, `translationPt`, `ipa`, `exampleSentenceIt`, `exampleSentencePt`) VALUES (NEW.`rowid`, NEW.`lemma`, NEW.`translationPt`, NEW.`ipa`, NEW.`exampleSentenceIt`, NEW.`exampleSentencePt`); END"
+        ]
+      },
+      {
+        "tableName": "conversas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `titulo` TEXT NOT NULL, `resumo` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `atualizadaEm` INTEGER NOT NULL, `primaryDocumentId` TEXT, `targetLanguage` TEXT NOT NULL, `targetLanguageConfidence` REAL NOT NULL, `mode` TEXT NOT NULL, `isPinned` INTEGER NOT NULL, `titleSource` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resumo",
+            "columnName": "resumo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criadaEm",
+            "columnName": "criadaEm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "atualizadaEm",
+            "columnName": "atualizadaEm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "primaryDocumentId",
+            "columnName": "primaryDocumentId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "targetLanguage",
+            "columnName": "targetLanguage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetLanguageConfidence",
+            "columnName": "targetLanguageConfidence",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isPinned",
+            "columnName": "isPinned",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titleSource",
+            "columnName": "titleSource",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_conversas_primaryDocumentId",
+            "unique": false,
+            "columnNames": [
+              "primaryDocumentId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_conversas_primaryDocumentId` ON `${TABLE_NAME}` (`primaryDocumentId`)"
+          },
+          {
+            "name": "index_conversas_isPinned_atualizadaEm",
+            "unique": false,
+            "columnNames": [
+              "isPinned",
+              "atualizadaEm"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_conversas_isPinned_atualizadaEm` ON `${TABLE_NAME}` (`isPinned`, `atualizadaEm`)"
+          }
+        ]
+      },
+      {
+        "tableName": "conversa_documentos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`conversaId` TEXT NOT NULL, `documentoId` TEXT NOT NULL, PRIMARY KEY(`conversaId`, `documentoId`), FOREIGN KEY(`conversaId`) REFERENCES `conversas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`documentoId`) REFERENCES `documentos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "conversaId",
+            "columnName": "conversaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentoId",
+            "columnName": "documentoId",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "conversaId",
+            "documentoId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_conversa_documentos_conversaId",
+            "unique": false,
+            "columnNames": [
+              "conversaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_conversa_documentos_conversaId` ON `${TABLE_NAME}` (`conversaId`)"
+          },
+          {
+            "name": "index_conversa_documentos_documentoId",
+            "unique": false,
+            "columnNames": [
+              "documentoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_conversa_documentos_documentoId` ON `${TABLE_NAME}` (`documentoId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "conversas",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "conversaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "documentos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "documentoId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "mensagens",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `conversaId` TEXT NOT NULL, `autor` TEXT NOT NULL, `texto` TEXT NOT NULL, `bonusWordsJson` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, `correctedText` TEXT NOT NULL, `needsCorrection` INTEGER NOT NULL, `replyTranslation` TEXT NOT NULL, `mainTipText` TEXT NOT NULL, `suggestedVocabJson` TEXT NOT NULL, `wordCount` INTEGER NOT NULL, `analysisStatus` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`conversaId`) REFERENCES `conversas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conversaId",
+            "columnName": "conversaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "autor",
+            "columnName": "autor",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "texto",
+            "columnName": "texto",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bonusWordsJson",
+            "columnName": "bonusWordsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criadaEm",
+            "columnName": "criadaEm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correctedText",
+            "columnName": "correctedText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "needsCorrection",
+            "columnName": "needsCorrection",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "replyTranslation",
+            "columnName": "replyTranslation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mainTipText",
+            "columnName": "mainTipText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "suggestedVocabJson",
+            "columnName": "suggestedVocabJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordCount",
+            "columnName": "wordCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "analysisStatus",
+            "columnName": "analysisStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_mensagens_conversaId",
+            "unique": false,
+            "columnNames": [
+              "conversaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_mensagens_conversaId` ON `${TABLE_NAME}` (`conversaId`)"
+          },
+          {
+            "name": "index_mensagens_criadaEm",
+            "unique": false,
+            "columnNames": [
+              "criadaEm"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_mensagens_criadaEm` ON `${TABLE_NAME}` (`criadaEm`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "conversas",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "conversaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "usos_palavra",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `lemma` TEXT NOT NULL, `mensagemId` TEXT NOT NULL, `conversaId` TEXT, `diaEpoch` INTEGER NOT NULL, `veredito` TEXT NOT NULL, FOREIGN KEY(`conversaId`) REFERENCES `conversas`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lemma",
+            "columnName": "lemma",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mensagemId",
+            "columnName": "mensagemId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conversaId",
+            "columnName": "conversaId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "diaEpoch",
+            "columnName": "diaEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "veredito",
+            "columnName": "veredito",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_usos_palavra_lemma_mensagemId",
+            "unique": true,
+            "columnNames": [
+              "lemma",
+              "mensagemId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_usos_palavra_lemma_mensagemId` ON `${TABLE_NAME}` (`lemma`, `mensagemId`)"
+          },
+          {
+            "name": "index_usos_palavra_lemma",
+            "unique": false,
+            "columnNames": [
+              "lemma"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_usos_palavra_lemma` ON `${TABLE_NAME}` (`lemma`)"
+          },
+          {
+            "name": "index_usos_palavra_diaEpoch",
+            "unique": false,
+            "columnNames": [
+              "diaEpoch"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_usos_palavra_diaEpoch` ON `${TABLE_NAME}` (`diaEpoch`)"
+          },
+          {
+            "name": "index_usos_palavra_conversaId",
+            "unique": false,
+            "columnNames": [
+              "conversaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_usos_palavra_conversaId` ON `${TABLE_NAME}` (`conversaId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "conversas",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "conversaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "erros_gramatica",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `conversaId` TEXT NOT NULL, `mensagemId` TEXT NOT NULL, `regra` TEXT NOT NULL, `trecho` TEXT NOT NULL, `correcao` TEXT NOT NULL, `explicacao` TEXT NOT NULL, `criadaEm` INTEGER NOT NULL, FOREIGN KEY(`conversaId`) REFERENCES `conversas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conversaId",
+            "columnName": "conversaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mensagemId",
+            "columnName": "mensagemId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "regra",
+            "columnName": "regra",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trecho",
+            "columnName": "trecho",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correcao",
+            "columnName": "correcao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "explicacao",
+            "columnName": "explicacao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criadaEm",
+            "columnName": "criadaEm",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_erros_gramatica_conversaId",
+            "unique": false,
+            "columnNames": [
+              "conversaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_erros_gramatica_conversaId` ON `${TABLE_NAME}` (`conversaId`)"
+          },
+          {
+            "name": "index_erros_gramatica_regra",
+            "unique": false,
+            "columnNames": [
+              "regra"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_erros_gramatica_regra` ON `${TABLE_NAME}` (`regra`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "conversas",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "conversaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "word_card_cache",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cacheKey` TEXT NOT NULL, `lemmaId` TEXT, `word` TEXT NOT NULL, `languageCode` TEXT NOT NULL, `nativeLanguageCode` TEXT NOT NULL, `conceptStudied` TEXT NOT NULL, `conceptNative` TEXT NOT NULL, `translation` TEXT NOT NULL, `meaning` TEXT NOT NULL, `pronunciation` TEXT NOT NULL, `exampleSentence` TEXT NOT NULL, `exampleTranslation` TEXT NOT NULL, `isVerb` INTEGER NOT NULL, `verbInfinitive` TEXT NOT NULL, `conjugationGroup` TEXT NOT NULL, `currentFormLabel` TEXT NOT NULL, `conjugationTableJson` TEXT NOT NULL, `source` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`cacheKey`))",
+        "fields": [
+          {
+            "fieldPath": "cacheKey",
+            "columnName": "cacheKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lemmaId",
+            "columnName": "lemmaId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "word",
+            "columnName": "word",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "languageCode",
+            "columnName": "languageCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nativeLanguageCode",
+            "columnName": "nativeLanguageCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conceptStudied",
+            "columnName": "conceptStudied",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conceptNative",
+            "columnName": "conceptNative",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "translation",
+            "columnName": "translation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meaning",
+            "columnName": "meaning",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pronunciation",
+            "columnName": "pronunciation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exampleSentence",
+            "columnName": "exampleSentence",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exampleTranslation",
+            "columnName": "exampleTranslation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isVerb",
+            "columnName": "isVerb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "verbInfinitive",
+            "columnName": "verbInfinitive",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conjugationGroup",
+            "columnName": "conjugationGroup",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currentFormLabel",
+            "columnName": "currentFormLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conjugationTableJson",
+            "columnName": "conjugationTableJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "cacheKey"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_word_card_cache_languageCode",
+            "unique": false,
+            "columnNames": [
+              "languageCode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_word_card_cache_languageCode` ON `${TABLE_NAME}` (`languageCode`)"
+          },
+          {
+            "name": "index_word_card_cache_lemmaId",
+            "unique": false,
+            "columnNames": [
+              "lemmaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_word_card_cache_lemmaId` ON `${TABLE_NAME}` (`lemmaId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "vocab_tetris_word_progress",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`wordKey` TEXT NOT NULL, `languageCode` TEXT NOT NULL, `word` TEXT NOT NULL, `uses` INTEGER NOT NULL, `lastPracticedAt` INTEGER NOT NULL, PRIMARY KEY(`wordKey`))",
+        "fields": [
+          {
+            "fieldPath": "wordKey",
+            "columnName": "wordKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "languageCode",
+            "columnName": "languageCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "word",
+            "columnName": "word",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uses",
+            "columnName": "uses",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastPracticedAt",
+            "columnName": "lastPracticedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "wordKey"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_vocab_tetris_word_progress_languageCode",
+            "unique": false,
+            "columnNames": [
+              "languageCode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vocab_tetris_word_progress_languageCode` ON `${TABLE_NAME}` (`languageCode`)"
+          }
+        ]
+      },
+      {
+        "tableName": "vocab_tetris_boards",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`languageCode` TEXT NOT NULL, `levelNumber` INTEGER NOT NULL, `cols` INTEGER NOT NULL, `rows` INTEGER NOT NULL, `boardJson` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`languageCode`))",
+        "fields": [
+          {
+            "fieldPath": "languageCode",
+            "columnName": "languageCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "levelNumber",
+            "columnName": "levelNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cols",
+            "columnName": "cols",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rows",
+            "columnName": "rows",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "boardJson",
+            "columnName": "boardJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "languageCode"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a94a31186f42ce7b89450cdf1d590dae')"
+    ]
+  }
+}

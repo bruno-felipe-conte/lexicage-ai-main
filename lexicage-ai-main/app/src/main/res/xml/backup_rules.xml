@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="lexicage_llm_prefs.xml" />
+    <exclude domain="sharedpref" path="lexicage_native_llm_prefs.xml" />
+    <exclude domain="sharedpref" path="lexicage_plugins.xml" />
+    <exclude domain="sharedpref" path="lexicage_plugins_store_v2.xml" />
+    <exclude domain="database" path="lexicage_room.db" />
+</full-backup-content>

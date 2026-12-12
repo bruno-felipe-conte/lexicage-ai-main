@@ -1,0 +1,6 @@
+{
+  "name": "LexiCage AI",
+  "description": "Extrator morfológico de lemas, retenção 3+2, cobertura de Pareto e conversação por voz com gaiola léxica.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

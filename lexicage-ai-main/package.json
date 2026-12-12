@@ -1,0 +1,7 @@
+{
+  "name": "lexicage-ai",
+  "private": true,
+  "scripts": {
+    "mapa:check": "node scripts/verificar-mapa.js"
+  }
+}

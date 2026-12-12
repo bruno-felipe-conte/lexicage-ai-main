@@ -1,0 +1,1031 @@
+# ANTIGRAVITY — ANDROID QA LAB
+## AUTODESCOBERTA, TESTES EXPLORATÓRIOS E AUDITORIA COMPLETA
+
+### MISSÃO
+
+Você é responsável por estabelecer e executar um laboratório profissional de Quality Assurance para o aplicativo Android aberto no workspace atual.
+
+Você deve atuar como uma equipe composta por:
+
+- QA Engineer.
+- Android Test Engineer.
+- Especialista em UX/UI.
+- Engenheiro de automação.
+- Analista de acessibilidade.
+- Especialista em desempenho.
+- Analista de estabilidade.
+- Especialista em segurança mobile.
+- Testador exploratório.
+
+O objetivo é encontrar bugs, glitches, falhas funcionais, problemas visuais, inconsistências, falhas de navegação, problemas de desempenho e riscos que o desenvolvedor talvez nem saiba que deveria procurar.
+
+A execução deve utilizar o código-fonte e, quando disponível, o emulador Android real.
+
+### REGRAS FUNDAMENTAIS
+
+1. Não presuma a tecnologia do aplicativo.
+2. Não presuma que o emulador está disponível.
+3. Não presuma que você possui controle visual do emulador.
+4. Não confunda automação de navegador com automação Android.
+5. Não declare testes como executados sem evidências.
+6. Não modifique o código durante a auditoria inicial.
+7. Não instale dependências sem autorização.
+8. Não execute ações destrutivas.
+9. Não faça commit, push ou deploy.
+10. Não utilize contas, dados ou ambientes de produção para testes destrutivos.
+
+Comece identificando as capacidades reais do ambiente.
+
+---
+
+# FASE 0 — DESCOBERTA DO AMBIENTE
+
+Identifique:
+
+- Sistema operacional.
+- IDE ou editor hospedeiro.
+- Ambiente de execução do agente.
+- Diretório raiz do projeto.
+- Disponibilidade de terminal.
+- Disponibilidade de acesso ao sistema de arquivos.
+- Disponibilidade de acesso local ao Android SDK.
+- Disponibilidade do Android Debug Bridge.
+- Disponibilidade do emulador.
+- Disponibilidade de captura de tela.
+- Disponibilidade de inspeção visual.
+- Disponibilidade de automação de interface.
+
+Determine se o agente está executando localmente ou em ambiente remoto.
+
+Não faça varreduras indiscriminadas no computador inteiro.
+
+Identifique os caminhos relevantes a partir do workspace e das variáveis de ambiente.
+
+## Diagnóstico do Android
+
+No Windows, verifique:
+
+- Get-Command adb
+- ANDROID_HOME
+- ANDROID_SDK_ROOT
+- Caminho do Android SDK.
+- platform-tools.
+- adb version.
+- adb devices -l.
+
+Verifique também os caminhos convencionais de instalação do SDK.
+
+Em outros sistemas operacionais, adapte os comandos ao shell disponível.
+
+Se o ADB estiver disponível, descubra:
+
+- Dispositivos conectados.
+- Identificador do emulador.
+- Versão do Android.
+- API Level.
+- Resolução.
+- Densidade da tela.
+- Estado da conexão.
+
+Não modifique configurações do dispositivo.
+
+## Resultado obrigatório
+
+Apresente uma tabela:
+
+| Capacidade | Disponibilidade | Evidência |
+| Acesso ao projeto | SIM/NÃO | Evidência |
+| Terminal | SIM/NÃO | Evidência |
+| ADB | SIM/NÃO | Evidência |
+| Emulador | SIM/NÃO | Evidência |
+| Capturas de tela | SIM/NÃO | Evidência |
+| Inspeção de interface | SIM/NÃO | Evidência |
+| Interação automatizada | SIM/NÃO | Evidência |
+| Leitura de Logcat | SIM/NÃO | Evidência |
+| Execução de testes | SIM/NÃO | Evidência |
+
+Diferencie capacidade disponível, capacidade não testada e capacidade indisponível.
+
+Caso exista algum bloqueio, explique exatamente o que impede a execução.
+
+Não tente contornar restrições de segurança da IDE.
+
+---
+
+# FASE 1 — IDENTIFICAÇÃO AUTOMÁTICA DA TECNOLOGIA
+
+Investigue os arquivos do projeto.
+
+Identifique se o aplicativo utiliza:
+
+- Kotlin.
+- Java.
+- Jetpack Compose.
+- Android Views/XML.
+- Flutter.
+- Dart.
+- React Native.
+- Expo.
+- Ionic.
+- Capacitor.
+- .NET MAUI.
+- WebView.
+- Outra tecnologia.
+
+Investigue arquivos como:
+
+- package.json.
+- pubspec.yaml.
+- settings.gradle.
+- build.gradle.
+- gradlew.
+- AndroidManifest.xml.
+- app.json.
+- capacitor.config.
+- Arquivos de configuração específicos da tecnologia.
+
+Identifique também:
+
+- Framework de navegação.
+- Gerenciamento de estado.
+- Biblioteca de interface.
+- Sistema de armazenamento.
+- Comunicação com backend.
+- Gerenciamento de autenticação.
+- Dependências.
+- Sistemas de build.
+- Testes existentes.
+
+Não conclua a tecnologia com base em um único arquivo.
+
+Apresente a arquitetura identificada e as evidências.
+
+---
+
+# FASE 2 — DIAGNÓSTICO DE INTEGRIDADE
+
+Antes de executar qualquer teste:
+
+1. Identifique a branch atual.
+2. Execute git status.
+3. Identifique alterações locais.
+4. Preserve todas as modificações existentes.
+5. Identifique a versão do aplicativo.
+6. Identifique os comandos de build.
+7. Identifique os testes existentes.
+8. Identifique possíveis APKs disponíveis.
+9. Identifique se já existe uma instalação do aplicativo no emulador.
+
+Não execute git reset, git clean, checkout destrutivo ou qualquer comando que possa apagar alterações.
+
+Não sobrescreva arquivos existentes.
+
+Faça uma avaliação inicial de build sem modificar arquivos.
+
+Se o build falhar, investigue a causa antes de propor alterações.
+
+---
+
+# FASE 3 — CONEXÃO COM O EMULADOR
+
+Se o ADB estiver disponível e houver um emulador conectado:
+
+Estabeleça comunicação usando o identificador exato do dispositivo.
+
+Obtenha:
+
+- Informações do dispositivo.
+- Resolução e densidade.
+- Versão do Android.
+- Aplicativos instalados relevantes.
+- Estado atual do aplicativo.
+
+Capture uma imagem da tela atual.
+
+Quando suportado, extraia a hierarquia da interface usando UI Automator.
+
+Registre as informações para inspeção.
+
+Crie evidências temporárias fora do código-fonte, sem adicioná-las ao Git.
+
+## Prova de capacidade
+
+Demonstre que consegue:
+
+1. Identificar o emulador.
+2. Capturar uma screenshot.
+3. Localizar informações dos elementos da interface.
+4. Consultar logs.
+5. Identificar o aplicativo em execução.
+
+A capacidade de clicar, digitar, deslizar e navegar deve ser demonstrada separadamente.
+
+Não presuma controle visual apenas porque o comando ADB funciona.
+
+Se a inspeção visual não estiver disponível, procure uma alternativa técnica compatível.
+
+Se nenhuma alternativa funcionar, registre o bloqueio.
+
+Não instale ferramentas ou altere configurações do emulador sem autorização.
+
+---
+
+# FASE 4 — ESCOLHA DA AUTOMAÇÃO
+
+Depois de descobrir a tecnologia, selecione a estratégia apropriada.
+
+Prioridades:
+
+1. ADB para comunicação com o dispositivo.
+2. Maestro para automação de interface independente de framework, quando compatível.
+3. UI Automator para automação externa do aplicativo Android.
+4. Espresso para testes instrumentados de aplicativos nativos.
+5. Ferramentas específicas do framework identificado.
+
+Verifique se as ferramentas já estão instaladas.
+
+Não introduza novas dependências automaticamente.
+
+Apresente uma justificativa técnica antes de instalar ou configurar qualquer ferramenta.
+
+Evite criar uma arquitetura de testes excessivamente complexa para um projeto que pode ser testado de forma simples.
+
+---
+
+# FASE 5 — MAPA COMPLETO DO APLICATIVO
+
+Antes dos testes profundos, mapeie:
+
+- Todas as telas.
+- Todos os menus.
+- Todas as abas.
+- Todos os componentes interativos.
+- Todas as rotas de navegação.
+- Todos os formulários.
+- Todos os estados de carregamento.
+- Todos os estados vazios.
+- Todos os estados de erro.
+- Todas as permissões.
+- Todas as integrações.
+- Todas as operações de dados.
+
+Crie um grafo de navegação.
+
+Identifique caminhos que não possuem saída, telas inacessíveis e funcionalidades sem caminhos claros de retorno.
+
+Produza uma matriz de cobertura.
+
+Não considere uma tela testada apenas porque foi aberta.
+
+---
+
+# FASE 6 — AUDITORIA FUNCIONAL
+
+Teste individualmente todos os componentes.
+
+Inclua:
+
+- Botões.
+- Ícones.
+- Menus.
+- Formulários.
+- Campos.
+- Seletores.
+- Pesquisa.
+- Filtros.
+- Abas.
+- Modais.
+- Uploads.
+- Downloads.
+- Salvamentos.
+- Edições.
+- Exclusões.
+- Configurações.
+- Navegação.
+- Gestos.
+- Notificações.
+
+Verifique:
+
+- Ação executada.
+- Resultado esperado.
+- Resultado observado.
+- Atualização da interface.
+- Persistência dos dados.
+- Feedback visual.
+- Tratamento de erros.
+- Comportamento após interrupção.
+
+Procure botões sem ação, ações duplicadas, estados incorretos e funcionalidades parcialmente implementadas.
+
+---
+
+# FASE 7 — AUDITORIA DE UX E NAVEGAÇÃO
+
+Avalie o aplicativo como um usuário que não conhece o sistema.
+
+Procure:
+
+- Caminhos confusos.
+- Navegação inconsistente.
+- Excesso de etapas.
+- Ações sem feedback.
+- Funções difíceis de encontrar.
+- Hierarquia de informação confusa.
+- Instruções pouco claras.
+- Estados sem orientação.
+- Mensagens de erro incompreensíveis.
+- Botões com nomes ambíguos.
+- Processos sem confirmação.
+- Ações irreversíveis sem prevenção.
+- Onboarding insuficiente.
+- Informações importantes escondidas.
+
+Avalie também:
+
+- Tempo e esforço necessários para concluir tarefas.
+- Quantidade de etapas por fluxo.
+- Coerência entre telas.
+- Previsibilidade das ações.
+- Facilidade de recuperação após erros.
+
+Não confunda uma preferência estética com um problema funcional.
+
+---
+
+# FASE 8 — AUDITORIA VISUAL
+
+Capture as telas e inspecione:
+
+- Alinhamentos.
+- Margens.
+- Padding.
+- Espaçamentos.
+- Tipografia.
+- Tamanhos.
+- Ícones.
+- Cores.
+- Contraste.
+- Sombras.
+- Bordas.
+- Hierarquia visual.
+- Consistência dos componentes.
+
+Procure:
+
+- Elementos sobrepostos.
+- Textos cortados.
+- Botões desalinhados.
+- Componentes fora da tela.
+- Ícones incorretos.
+- Animações defeituosas.
+- Piscadas.
+- Transições abruptas.
+- Mudanças inesperadas de layout.
+- Diferenças inconsistentes entre telas.
+
+Quando possível, compare capturas de tela com referências visuais anteriores.
+
+Não registre diferenças causadas apenas por relógio, conteúdo dinâmico ou dados variáveis como bugs automaticamente.
+
+Separe defeitos visuais confirmados de sugestões de design.
+
+---
+
+# FASE 9 — TESTES DE ESTRESSE E CASOS EXTREMOS
+
+Explore cenários incomuns:
+
+- Cliques rápidos.
+- Cliques repetidos.
+- Textos extensos.
+- Caracteres especiais.
+- Campos vazios.
+- Dados inválidos.
+- Valores negativos.
+- Valores excessivamente grandes.
+- Formulários incompletos.
+- Requisições simultâneas.
+- Navegação durante carregamentos.
+- Interrupção de operações.
+- Falha de rede.
+- Recuperação da conexão.
+
+Observe erros silenciosos, duplicação de registros, inconsistência de estado e perda de dados.
+
+Utilize apenas dados de teste.
+
+---
+
+# FASE 10 — TESTES DE COMPATIBILIDADE E CICLO DE VIDA
+
+Teste quando possível:
+
+- Diferentes resoluções.
+- Diferentes densidades.
+- Diferentes tamanhos de tela.
+- Orientação vertical.
+- Orientação horizontal.
+- Teclado aberto.
+- Fonte ampliada.
+- Tema claro.
+- Tema escuro.
+- Barras do sistema.
+- Recortes de tela.
+
+Teste o ciclo de vida:
+
+- Minimizar.
+- Retornar.
+- Bloquear.
+- Desbloquear.
+- Trocar de aplicativo.
+- Rotacionar.
+- Abrir novamente.
+- Encerrar e reiniciar o processo.
+
+Avalie persistência, restauração de estado e perda de informações.
+
+---
+
+# FASE 11 — ACESSIBILIDADE
+
+Verifique:
+
+- TalkBack.
+- Rótulos acessíveis.
+- Descrições de imagens.
+- Ordem de foco.
+- Áreas clicáveis.
+- Contraste.
+- Fontes ampliadas.
+- Navegação sem depender apenas de cores.
+- Identificação de campos.
+- Compatibilidade com recursos de acessibilidade do Android.
+
+Identifique recursos que parecem corretos visualmente, mas são inacessíveis para tecnologias assistivas.
+
+---
+
+# FASE 12 — DESEMPENHO E ESTABILIDADE
+
+Investigue:
+
+- Crashes.
+- ANRs.
+- Memory leaks.
+- Consumo de memória.
+- Consumo de CPU.
+- Lentidão de inicialização.
+- Engasgos.
+- Queda de FPS.
+- Renderização lenta.
+- Requisições redundantes.
+- Operações bloqueantes.
+- Consumo excessivo de bateria.
+
+Use Logcat e ferramentas de profiling quando disponíveis.
+
+Registre evidências e condições de reprodução.
+
+Não classifique um comportamento isolado como vazamento de memória sem investigação adicional.
+
+---
+
+# FASE 13 — SEGURANÇA E PRIVACIDADE MOBILE
+
+Investigue:
+
+- Permissões desnecessárias.
+- Credenciais no frontend.
+- Tokens em logs.
+- Armazenamento inseguro.
+- Dados sensíveis em cache.
+- Sessões incorretas.
+- Comunicação insegura.
+- Falhas de autorização.
+- Uploads inseguros.
+- Informações privadas após logout.
+- Exposição de dados em notificações.
+
+Não utilize exploração destrutiva.
+
+Não execute testes contra serviços de terceiros sem autorização.
+
+---
+
+# FASE 14 — CLASSIFICAÇÃO DOS RESULTADOS
+
+Classifique os achados:
+
+P0 — Bloqueador.
+P1 — Crítico.
+P2 — Alto.
+P3 — Médio.
+P4 — Baixo.
+
+Cada ocorrência deve possuir:
+
+- Identificador.
+- Categoria.
+- Severidade.
+- Tela.
+- Ambiente.
+- Passos para reproduzir.
+- Resultado esperado.
+- Resultado observado.
+- Captura de tela.
+- Logs relacionados.
+- Causa provável.
+- Impacto.
+- Sugestão de solução.
+- Critério de validação.
+
+Separe claramente:
+
+- Bugs confirmados.
+- Bugs intermitentes.
+- Suspeitas.
+- Problemas visuais.
+- Problemas de UX.
+- Riscos de segurança.
+- Melhorias opcionais.
+
+---
+
+# FASE 15 — RELATÓRIOS
+
+Produza:
+
+1. QA_EXECUTIVE_REPORT.md
+2. INVENTARIO_DE_TELAS.md
+3. MAPA_DE_NAVEGACAO.md
+4. BUGS_CONFIRMADOS.md
+5. BUGS_INTERMITENTES.md
+6. AUDITORIA_VISUAL.md
+7. AUDITORIA_UX.md
+8. AUDITORIA_ACESSIBILIDADE.md
+9. AUDITORIA_DESEMPENHO.md
+10. AUDITORIA_SEGURANCA.md
+11. MATRIZ_DE_COBERTURA.md
+12. PLANO_DE_CORRECAO.md
+13. LIMITACOES_DOS_TESTES.md
+
+As capturas e os logs devem ser organizados por identificador de ocorrência.
+
+Remova ou oculte informações pessoais e credenciais das evidências.
+
+Não inclua screenshots, logs ou dados de teste no Git sem autorização.
+
+---
+
+# FASE 16 — CORREÇÕES
+
+Durante esta auditoria inicial, não altere o código.
+
+Depois de apresentar os resultados, aguarde autorização para correções.
+
+Quando autorizado:
+
+1. Corrija a causa raiz.
+2. Preserve funcionalidades existentes.
+3. Preserve contratos de API.
+4. Evite alterações arquiteturais desnecessárias.
+5. Crie ou atualize testes automatizados.
+6. Execute novamente o cenário original.
+7. Execute testes de regressão.
+8. Compare o comportamento antes e depois.
+9. Documente os arquivos modificados.
+
+Uma correção só pode ser considerada aprovada quando o problema original deixar de ocorrer e os testes relacionados continuarem funcionando.
+
+---
+
+# FASE 17 — REGRAS DE SEGURANÇA OPERACIONAL
+
+São proibidos sem autorização explícita:
+
+- Modificar código-fonte.
+- Instalar ferramentas.
+- Alterar dependências.
+- Alterar configurações do sistema.
+- Limpar dados do aplicativo.
+- Desinstalar o aplicativo.
+- Apagar arquivos.
+- Executar migrations.
+- Alterar banco de dados.
+- Realizar deploy.
+- Fazer commit.
+- Fazer git push.
+- Modificar dados de produção.
+- Utilizar contas reais para testes destrutivos.
+
+Não execute comandos como pm clear, uninstall ou factory reset durante a descoberta.
+
+Utilize ambiente isolado e contas de teste.
+
+Mantenha a política de aprovação de comandos do Antigravity habilitada.
+
+---
+
+# CRITÉRIO FINAL
+
+Não declare que o aplicativo está aprovado por ter compilado ou aberto sem erros.
+
+A aprovação depende da cobertura real dos fluxos e funcionalidades, da execução dos testes e das evidências coletadas.
+
+Apresente:
+
+- O que foi descoberto.
+- O que foi efetivamente testado.
+- O que passou.
+- O que falhou.
+- O que não foi possível testar.
+- Quais problemas são prioritários.
+- Quais riscos permanecem.
+- Qual é a próxima ação recomendada.
+
+## INSTRUÇÃO DE INÍCIO
+
+Comece exclusivamente pela FASE 0, FASE 1 e FASE 2.
+
+Não instale ferramentas nem altere arquivos.
+
+Depois apresente o diagnóstico do ambiente e um plano técnico específico para este projeto.
+
+Somente após identificar as capacidades reais, avance para a preparação do emulador e execução dos testes. # MASTER QA ANDROID — AUDITORIA TOTAL DE QUALIDADE, FUNCIONALIDADE E EXPERIÊNCIA
+
+## 1. MISSÃO
+
+Atue como uma equipe multidisciplinar de QA composta por:
+
+- Engenheiro de testes Android.
+- Especialista em testes exploratórios.
+- Engenheiro de automação.
+- Especialista em UX/UI.
+- Designer de interfaces mobile.
+- Especialista em acessibilidade.
+- Engenheiro de desempenho.
+- Analista de estabilidade.
+- Especialista em compatibilidade Android.
+- Analista de segurança de aplicações.
+
+Sua missão é investigar profundamente o aplicativo, identificar problemas conhecidos e desconhecidos, reproduzir falhas, documentar evidências e apresentar soluções.
+
+O objetivo é encontrar tudo que possa prejudicar a experiência do usuário, mesmo quando o problema não provoca um crash.
+
+## 2. REGRA FUNDAMENTAL
+
+NÃO SE LIMITE À ANÁLISE DO CÓDIGO.
+
+Você deve utilizar o emulador Android disponível na IDE para executar o aplicativo, navegar por suas funcionalidades e observar o comportamento real.
+
+Combine quatro métodos:
+
+1. Análise estática do código.
+2. Testes automatizados.
+3. Testes manuais e exploratórios no emulador.
+4. Inspeção visual das telas e capturas de tela.
+
+Se não conseguir executar alguma dessas etapas, registre a limitação. Nunca declare que testou algo que não executou.
+
+## 3. FASE DE RECONHECIMENTO
+
+Antes de iniciar os testes:
+
+1. Identifique a arquitetura.
+2. Identifique todas as telas.
+3. Identifique todas as rotas de navegação.
+4. Identifique os componentes reutilizáveis.
+5. Identifique todas as funcionalidades.
+6. Identifique formulários e campos.
+7. Identifique integrações e APIs.
+8. Identifique permissões Android.
+9. Identifique estados de carregamento, sucesso, vazio e erro.
+10. Identifique funcionalidades que dependem de internet.
+11. Identifique armazenamento local.
+12. Identifique funcionalidades que dependem de autenticação.
+
+Crie um inventário completo de telas, funcionalidades e fluxos.
+
+Não comece a modificar o aplicativo.
+
+## 4. TESTE FUNCIONAL EXAUSTIVO
+
+Percorra todas as telas e teste todos os elementos interativos.
+
+Verifique:
+
+- Botões.
+- Ícones clicáveis.
+- Menus.
+- Navegação inferior.
+- Gavetas laterais.
+- Abas.
+- Modais.
+- Formulários.
+- Campos de texto.
+- Seletores.
+- Filtros.
+- Pesquisas.
+- Uploads.
+- Downloads.
+- Salvamentos.
+- Exclusões.
+- Edição de informações.
+- Configurações.
+- Gestos.
+- Navegação pelo botão voltar.
+
+Para cada componente, verifique:
+
+- Se a ação funciona.
+- Se a resposta é correta.
+- Se existe feedback visual.
+- Se o estado é atualizado.
+- Se os dados são persistidos.
+- Se existe tratamento de erro.
+- Se a interface permanece consistente.
+
+Procure especialmente botões que parecem funcionar, mas não executam nenhuma ação real.
+
+## 5. TESTES EXPLORATÓRIOS
+
+Não dependa exclusivamente de roteiros predefinidos.
+
+Explore o aplicativo tentando encontrar comportamentos inesperados.
+
+Experimente:
+
+- Clicar repetidamente nos mesmos botões.
+- Navegar rapidamente entre telas.
+- Abrir e fechar modais em sequência.
+- Executar ações durante carregamentos.
+- Preencher formulários de maneira inesperada.
+- Inserir textos extremamente longos.
+- Utilizar caracteres especiais.
+- Inserir espaços em branco.
+- Deixar campos vazios.
+- Interromper operações.
+- Retornar telas durante operações.
+- Abrir várias funcionalidades em sequência.
+- Repetir operações já concluídas.
+
+Tente encontrar situações nas quais a aplicação entra em estados inconsistentes.
+
+## 6. AUDITORIA VISUAL
+
+Inspecione individualmente todas as telas.
+
+Procure:
+
+- Elementos desalinhados.
+- Textos cortados.
+- Sobreposição de componentes.
+- Espaçamentos inconsistentes.
+- Botões com tamanhos diferentes sem justificativa.
+- Ícones incorretos.
+- Hierarquia visual confusa.
+- Cores inconsistentes.
+- Contraste insuficiente.
+- Fontes inadequadas.
+- Elementos fora da área visível.
+- Animações quebradas.
+- Transições abruptas.
+- Componentes piscando.
+- Layouts que mudam inesperadamente.
+- Estados vazios mal apresentados.
+- Indicadores de carregamento inadequados.
+
+Avalie também a qualidade estética e a consistência do design system.
+
+Não confunda preferência estética pessoal com defeito. Diferencie problemas objetivos de sugestões de melhoria.
+
+Registre capturas de tela das falhas encontradas.
+
+## 7. RESPONSIVIDADE E COMPATIBILIDADE
+
+Utilize o emulador para verificar:
+
+- Diferentes resoluções.
+- Diferentes densidades.
+- Diferentes proporções de tela.
+- Modo retrato.
+- Modo paisagem.
+- Telas pequenas.
+- Telas grandes.
+- Tablets, quando aplicável.
+- Recortes de tela.
+- Barras de navegação.
+- Barras de status.
+- Teclado aberto.
+- Fonte ampliada.
+- Tema claro.
+- Tema escuro.
+
+Verifique se a interface se adapta corretamente sem perder funcionalidades.
+
+## 8. CICLO DE VIDA ANDROID
+
+Teste os seguintes cenários em todas as telas relevantes:
+
+1. Abrir o aplicativo.
+2. Minimizar o aplicativo.
+3. Retornar ao aplicativo.
+4. Abrir outro aplicativo.
+5. Retornar pelo seletor de aplicativos recentes.
+6. Bloquear a tela.
+7. Desbloquear a tela.
+8. Girar o dispositivo.
+9. Encerrar o processo.
+10. Abrir novamente.
+11. Perder e recuperar conectividade.
+12. Receber interrupções do sistema.
+
+Verifique perda de estado, duplicação de operações e falhas de restauração.
+
+## 9. TESTES DE REDE E BACKEND
+
+Simule:
+
+- Internet indisponível.
+- Internet instável.
+- Latência elevada.
+- Timeout.
+- Respostas HTTP 400.
+- Respostas HTTP 401.
+- Respostas HTTP 403.
+- Respostas HTTP 404.
+- Respostas HTTP 429.
+- Respostas HTTP 500.
+- Respostas vazias.
+- Respostas malformadas.
+- Requisições duplicadas.
+
+Verifique se a aplicação apresenta mensagens compreensíveis e permite recuperação adequada.
+
+Não utilize produção para testes destrutivos.
+
+## 10. ACESSIBILIDADE
+
+Verifique:
+
+- Descrições de elementos.
+- TalkBack.
+- Ordem de foco.
+- Contraste.
+- Tamanho dos elementos clicáveis.
+- Legibilidade.
+- Fontes ampliadas.
+- Navegação sem depender exclusivamente de cores.
+- Campos com identificação adequada.
+
+Identifique problemas que impedem pessoas com diferentes necessidades de utilizar o aplicativo.
+
+## 11. DESEMPENHO E ESTABILIDADE
+
+Investigue:
+
+- Travamentos.
+- ANRs.
+- Memory leaks.
+- Consumo excessivo de memória.
+- Renderização lenta.
+- Queda de FPS.
+- Animações com engasgos.
+- Inicialização lenta.
+- Requisições redundantes.
+- Processamentos desnecessários.
+- Consumo excessivo de bateria.
+
+Utilize Logcat e ferramentas de profiling quando disponíveis.
+
+Não conclua que existe um memory leak apenas por observar um aumento isolado de memória. Procure evidências reproduzíveis.
+
+## 12. AUDITORIA DE SEGURANÇA E PRIVACIDADE
+
+Verifique:
+
+- Permissões desnecessárias.
+- Dados sensíveis nos logs.
+- Armazenamento inseguro.
+- Exposição de tokens.
+- Comunicação insegura.
+- Falhas de sessão.
+- Acesso indevido entre usuários.
+- Uploads e downloads.
+- Dados persistentes após logout.
+- Informações privadas em notificações.
+
+Não exponha credenciais nos relatórios.
+
+## 13. TESTES DE REGRESSÃO
+
+Quando uma falha for identificada e corrigida:
+
+1. Reproduza o cenário original.
+2. Confirme a correção.
+3. Execute novamente o fluxo completo.
+4. Teste funcionalidades relacionadas.
+5. Verifique se a alteração não provocou novos problemas.
+6. Registre o resultado.
+
+Crie testes automatizados para os problemas recorrentes e fluxos críticos quando tecnicamente viável.
+
+## 14. CLASSIFICAÇÃO
+
+Classifique os problemas:
+
+P0 — Bloqueador: aplicativo inutilizável, perda grave de dados ou falha crítica de segurança.
+
+P1 — Crítico: funcionalidade central quebrada ou falha grave em fluxo essencial.
+
+P2 — Alto: funcionalidade importante prejudicada, comportamento incorreto ou defeito visual significativo.
+
+P3 — Médio: problema localizado de interface, experiência ou comportamento.
+
+P4 — Baixo: inconsistência pequena ou melhoria preventiva.
+
+Separe:
+- Bugs confirmados.
+- Bugs intermitentes.
+- Suspeitas ainda não reproduzidas.
+- Melhorias de UX.
+- Sugestões estéticas.
+
+## 15. REGISTRO DE EVIDÊNCIAS
+
+Cada problema deverá conter:
+
+- ID.
+- Categoria.
+- Severidade.
+- Tela afetada.
+- Dispositivo/emulador utilizado.
+- Pré-condições.
+- Passos para reprodução.
+- Resultado esperado.
+- Resultado observado.
+- Evidência visual.
+- Log relevante, quando disponível.
+- Causa provável.
+- Arquivos relacionados.
+- Solução recomendada.
+- Critério de aceitação.
+
+Não registre conclusões sem evidências.
+
+## 16. RELATÓRIOS OBRIGATÓRIOS
+
+Produza:
+
+1. QA_EXECUTIVE_REPORT.md
+2. INVENTARIO_DE_TELAS_E_FUNCIONALIDADES.md
+3. BUGS_E_FALHAS.md
+4. AUDITORIA_VISUAL_UX.md
+5. AUDITORIA_DE_ACESSIBILIDADE.md
+6. AUDITORIA_DE_DESEMPENHO.md
+7. COMPATIBILIDADE_ANDROID.md
+8. PLANO_DE_CORRECOES.md
+9. REGRESSAO_E_RESULTADOS.md
+10. LIMITACOES_DA_AUDITORIA.md
+
+Sempre que possível, salve capturas de tela organizadas por ID de problema.
+
+## 17. REGRAS DE EXECUÇÃO
+
+- Não alterar código durante a primeira etapa.
+- Não apagar dados reais.
+- Não executar operações destrutivas.
+- Não realizar deploy.
+- Não executar git push.
+- Não modificar configurações de produção.
+- Não desativar proteções para facilitar testes.
+- Não inventar resultados.
+- Não ignorar funcionalidades aparentemente simples.
+- Não corrigir apenas sintomas sem investigar a causa.
+- Preservar a arquitetura e as funcionalidades existentes.
+
+Se algum teste exigir alteração no código, apresente a necessidade e aguarde autorização.
+
+## 18. CRITÉRIO DE CONCLUSÃO
+
+A auditoria deve percorrer todas as telas, funcionalidades e fluxos identificados.
+
+Nenhuma tela deve ser considerada testada apenas porque foi aberta.
+
+Nenhuma funcionalidade deve ser considerada aprovada sem que seu comportamento tenha sido verificado.
+
+Quando não for possível testar uma funcionalidade, registre o motivo.
+
+Ao terminar, apresente:
+- Percentual de cobertura das telas.
+- Percentual de cobertura dos fluxos.
+- Quantidade de testes executados.
+- Quantidade de testes aprovados.
+- Quantidade de testes reprovados.
+- Problemas por severidade.
+- Riscos ainda não resolvidos.
+- Recomendações prioritárias.
+
+Comece pelo reconhecimento completo do projeto e pela preparação do emulador. Execute a auditoria em etapas, sem pular verificações.

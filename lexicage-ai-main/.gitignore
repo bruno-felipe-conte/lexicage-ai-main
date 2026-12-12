@@ -1,0 +1,46 @@
+*.iml
+.gradle
+.kotlin
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build/
+/captures
+__pycache__/
+*.pyc
+.externalNativeBuild
+.cxx
+app/.cxx
+local.properties
+.env
+debug.keystore
+
+# Android build outputs and binaries
+*.apk
+*.aab
+*.so
+build/
+app/build/
+
+# Local LLM weights and cache binaries
+*.gguf
+*.litertlm
+*.bin
+
+
+# Segredos locais (variantes de .env)
+.env-*
+.harness_state.json
+graphify-out/
+.idea/
+.agents/
+
+# Banco local do server.py
+lexicage.db
+
+

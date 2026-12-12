@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 240" width="1200" height="240" role="img" aria-label="6 Temas Visuais Elegantes do LexiCage AI">
+  <rect x="0" y="0" width="1200" height="240" rx="20" fill="#0A0D14" stroke="#1E293B" stroke-width="1.5" />
+
+  <!-- 1. Cupertino Pure Light -->
+  <g transform="translate(30, 22)">
+    <rect x="0" y="0" width="174" height="196" rx="16" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1.5" />
+    <rect x="0" y="0" width="174" height="10" rx="5" fill="#005BBF" />
+    <text x="14" y="36" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#1D1D1F">Cupertino Pure</text>
+    <rect x="14" y="48" width="114" height="20" rx="8" fill="#E1F0FF" />
+    <text x="71" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#005BBF">Claro Minimalista</text>
+    <rect x="14" y="80" width="146" height="44" rx="10" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1" />
+    <text x="24" y="100" font-family="Georgia, serif" font-size="11.5" fill="#1D1D1F">Buongiorno!</text>
+    <text x="24" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-style="italic" fill="#5E5E63">Leitura cristalina</text>
+    <circle cx="28" cy="148" r="10" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1.5" />
+    <circle cx="56" cy="148" r="10" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1.5" />
+    <circle cx="84" cy="148" r="10" fill="#005BBF" />
+    <circle cx="112" cy="148" r="10" fill="#147A38" />
+    <text x="14" y="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#5E5E63">Dia • Foco Limpo</text>
+  </g>
+
+  <!-- 2. Pergaminho & Ambar -->
+  <g transform="translate(223, 22)">
+    <rect x="0" y="0" width="174" height="196" rx="16" fill="#FCF9F3" stroke="#E6DDD0" stroke-width="1.5" />
+    <rect x="0" y="0" width="174" height="10" rx="5" fill="#A34A08" />
+    <text x="14" y="36" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#1C1C18">Pergaminho</text>
+    <rect x="14" y="48" width="102" height="20" rx="8" fill="#FEF3C7" />
+    <text x="65" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#A34A08">Claro Editorial</text>
+    <rect x="14" y="80" width="146" height="44" rx="10" fill="#F6F3ED" stroke="#E6DDD0" stroke-width="1" />
+    <text x="24" y="100" font-family="Georgia, serif" font-size="11.5" fill="#1C1C18">Il Gattopardo</text>
+    <text x="24" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-style="italic" fill="#564338">Papel &amp; Âmbar</text>
+    <circle cx="28" cy="148" r="10" fill="#FCF9F3" stroke="#E6DDD0" stroke-width="1.5" />
+    <circle cx="56" cy="148" r="10" fill="#F6F3ED" stroke="#E6DDD0" stroke-width="1.5" />
+    <circle cx="84" cy="148" r="10" fill="#A34A08" />
+    <circle cx="112" cy="148" r="10" fill="#225C42" />
+    <text x="14" y="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#564338">Dia • Clássico de Livro</text>
+  </g>
+
+  <!-- 3. Salvia Nordico -->
+  <g transform="translate(416, 22)">
+    <rect x="0" y="0" width="174" height="196" rx="16" fill="#F2F6F4" stroke="#D4DFD9" stroke-width="1.5" />
+    <rect x="0" y="0" width="174" height="10" rx="5" fill="#2F5946" />
+    <text x="14" y="36" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#1F2923">Sálvia Nórdico</text>
+    <rect x="14" y="48" width="102" height="20" rx="8" fill="#DFECE6" />
+    <text x="65" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2F5946">Claro Botânico</text>
+    <rect x="14" y="80" width="146" height="44" rx="10" fill="#E3ECE7" stroke="#D4DFD9" stroke-width="1" />
+    <text x="24" y="100" font-family="Georgia, serif" font-size="11.5" fill="#1F2923">Giardino antico</text>
+    <text x="24" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-style="italic" fill="#4A5B52">Névoa Mineral</text>
+    <circle cx="28" cy="148" r="10" fill="#F2F6F4" stroke="#D4DFD9" stroke-width="1.5" />
+    <circle cx="56" cy="148" r="10" fill="#E3ECE7" stroke="#D4DFD9" stroke-width="1.5" />
+    <circle cx="84" cy="148" r="10" fill="#2F5946" />
+    <circle cx="112" cy="148" r="10" fill="#225C42" />
+    <text x="14" y="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#4A5B52">Dia • Conforto Visual</text>
+  </g>
+
+  <!-- 4. Espresso Dark -->
+  <g transform="translate(609, 22)">
+    <rect x="0" y="0" width="174" height="196" rx="16" fill="#140F0C" stroke="#3D3029" stroke-width="1.5" />
+    <rect x="0" y="0" width="174" height="10" rx="5" fill="#F59E0B" />
+    <text x="14" y="36" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#F4EBE4">Espresso Dark</text>
+    <rect x="14" y="48" width="114" height="20" rx="8" fill="#3D2B05" />
+    <text x="71" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#F59E0B">Escuro Acolhedor</text>
+    <rect x="14" y="80" width="146" height="44" rx="10" fill="#2A211C" stroke="#3D3029" stroke-width="1" />
+    <text x="24" y="100" font-family="Georgia, serif" font-size="11.5" fill="#F4EBE4">Un caffè forte</text>
+    <text x="24" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-style="italic" fill="#C7B9B0">Mogno &amp; Âmbar</text>
+    <circle cx="28" cy="148" r="10" fill="#140F0C" stroke="#3D3029" stroke-width="1.5" />
+    <circle cx="56" cy="148" r="10" fill="#2A211C" stroke="#3D3029" stroke-width="1.5" />
+    <circle cx="84" cy="148" r="10" fill="#F59E0B" />
+    <circle cx="112" cy="148" r="10" fill="#34D399" />
+    <text x="14" y="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#C7B9B0">Noite • Cafeteria Quente</text>
+  </g>
+
+  <!-- 5. Midnight Obsidian -->
+  <g transform="translate(802, 22)">
+    <rect x="0" y="0" width="174" height="196" rx="16" fill="#0A0D14" stroke="#1E293B" stroke-width="1.5" />
+    <rect x="0" y="0" width="174" height="10" rx="5" fill="#38BDF8" />
+    <text x="14" y="36" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#FFFFFF">Midnight Obsidian</text>
+    <rect x="14" y="48" width="106" height="20" rx="8" fill="#0C2D48" />
+    <text x="67" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#38BDF8">Escuro Noturno</text>
+    <rect x="14" y="80" width="146" height="44" rx="10" fill="#182238" stroke="#1E293B" stroke-width="1" />
+    <text x="24" y="100" font-family="Georgia, serif" font-size="11.5" fill="#FFFFFF">Notte stellata</text>
+    <text x="24" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-style="italic" fill="#94A3B8">Safira &amp; Ardósia</text>
+    <circle cx="28" cy="148" r="10" fill="#0A0D14" stroke="#1E293B" stroke-width="1.5" />
+    <circle cx="56" cy="148" r="10" fill="#182238" stroke="#1E293B" stroke-width="1.5" />
+    <circle cx="84" cy="148" r="10" fill="#38BDF8" />
+    <circle cx="112" cy="148" r="10" fill="#F59E0B" />
+    <text x="14" y="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#94A3B8">Noite • Contraste Alto</text>
+  </g>
+
+  <!-- 6. Floresta Nordica -->
+  <g transform="translate(995, 22)">
+    <rect x="0" y="0" width="174" height="196" rx="16" fill="#0D1813" stroke="#294437" stroke-width="1.5" />
+    <rect x="0" y="0" width="174" height="10" rx="5" fill="#4ADE80" />
+    <text x="14" y="36" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#E1EEE7">Floresta Nórdica</text>
+    <rect x="14" y="48" width="102" height="20" rx="8" fill="#133826" />
+    <text x="65" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#4ADE80">Escuro Sereno</text>
+    <rect x="14" y="80" width="146" height="44" rx="10" fill="#1A2F26" stroke="#294437" stroke-width="1" />
+    <text x="24" y="100" font-family="Georgia, serif" font-size="11.5" fill="#E1EEE7">Bosco silenzioso</text>
+    <text x="24" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-style="italic" fill="#85A596">Pinho &amp; Esmeralda</text>
+    <circle cx="28" cy="148" r="10" fill="#0D1813" stroke="#294437" stroke-width="1.5" />
+    <circle cx="56" cy="148" r="10" fill="#1A2F26" stroke="#294437" stroke-width="1.5" />
+    <circle cx="84" cy="148" r="10" fill="#4ADE80" />
+    <circle cx="112" cy="148" r="10" fill="#6EE7B7" />
+    <text x="14" y="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#85A596">Noite • Calma Profunda</text>
+  </g>
+</svg>

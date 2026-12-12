@@ -1,0 +1,8 @@
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="widget_due_cards_bg">#FBF8F3</color>
+    <color name="widget_due_cards_title">#4E4A43</color>
+    <color name="widget_due_cards_count">#9C4A1A</color>
+    <color name="widget_due_cards_subtitle">#6F6A61</color>
+</resources>

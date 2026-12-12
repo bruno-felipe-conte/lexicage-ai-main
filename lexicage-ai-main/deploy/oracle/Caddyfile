@@ -1,0 +1,39 @@
+{$LEXICAGE_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	@ollama_authorized {
+		path /v1/* /ollama/*
+		header Authorization "Bearer {$LEXICAGE_OLLAMA_TOKEN}"
+	}
+	@ollama_any path /v1/* /ollama/*
+
+	handle @ollama_authorized {
+		uri strip_prefix /ollama
+		reverse_proxy 127.0.0.1:11434
+	}
+	handle @ollama_any {
+		respond "Unauthorized" 401
+	}
+
+	handle /assets/* {
+		uri strip_prefix /assets
+		root * /var/www/lexicage-assets
+		file_server
+	}
+
+	handle {
+		respond "LexiCage AI" 200
+	}
+}
