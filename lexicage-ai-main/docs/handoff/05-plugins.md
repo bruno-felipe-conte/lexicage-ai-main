@@ -1,7 +1,7 @@
 # LexiCage AI — Área 05: Loja de Plugins, PluginRegistry, LexiCoreBridge e Workspaces (Handoff 05)
 
 > **Pré-requisito:** Leia junto com [`./00-arquitetura-global-e-navegacao.md`](./00-arquitetura-global-e-navegacao.md).  
-> **Escopo:** Aba **Plugins** (`activeTab == 4`), catálogo `PluginRegistry`, barramento reativo `LexiCoreBridge`, modal `ActivePluginWorkspaceModal` e os 12 workspaces registrados (+ 1 fallback legado).
+> **Escopo:** Aba **Plugins** (`activeTab == 4`), catálogo `PluginRegistry`, barramento reativo `LexiCoreBridge`, modal `ActivePluginWorkspaceModal` e os 13 workspaces registrados (+ 1 fallback legado).
 
 ---
 
@@ -27,7 +27,7 @@ flowchart TD
     Bridge --> VM["BaseViewModel -> LexiCageDatabase + LemmaCacheDatabase + SpeechManager"]
 ```
 
-### 1.2 Inventário Canônico dos 12 Plugins Registrados (+ Fallback)
+### 1.2 Inventário Canônico dos 13 Plugins Registrados (+ Fallback)
 
 | # | Constante (`PluginRegistry`) | Categoria | Workspace (`ui/screens/plugins/`) | Idioma do Acervo |
 | :-: | :--- | :--- | :--- | :--- |
@@ -43,7 +43,20 @@ flowchart TD
 | 10 | `PLUGIN_SHADOWING_LAB` | `AUDIO_IMMERSION` | `ShadowingProsodyLabWorkspace` | 🇮🇹 Acervo IT |
 | 11 | `PLUGIN_ANKI_NOTION` | `CONNECTOR` | `AnkiNotionConnectorWorkspace` | Dinâmico (exige `https://` + `SecretCipher`) |
 | 12 | `PLUGIN_OBSIDIAN_VAULT` | `CONNECTOR` | `ObsidianVaultSyncWorkspace` | Dinâmico (exportação SAF `.md`) |
+| 13 | `PLUGIN_GOOGLE_DOCS` *(EXPERIMENTAL)* | `CONNECTOR` | `GoogleDocsConnectorWorkspace` | Dinâmico (OAuth 2.0, escopo `drive.file`) |
 | — | *(fallback `else` em `RenderPluginContractContent`)* | — | `Flashcards3Plus2Workspace` | Fallback legado para ID não mapeado |
+
+### 1.2b Contratos Escritos (ADR + RF) — Fase 6
+
+| Plugin | ADR | RF |
+| :--- | :--- | :--- |
+| `PLUGIN_VOCABOLARIO` | [ADR-0059](../adr/0059-plugin-vocabolario-contrato-e-integracao-chat.md) | RF-231 |
+| `PLUGIN_IMITAZIONE` | [ADR-0060](../adr/0060-plugin-imitazione-contrato-e-integracao-chat.md) | RF-232 |
+| `PLUGIN_DIALOGHI` | [ADR-0061](../adr/0061-plugin-dialoghi-contrato-e-integracao-chat.md) | RF-233 |
+| `PLUGIN_ITALIAN_READER` | [ADR-0062](../adr/0062-plugin-leitor-artigos-contrato-e-integracao-chat.md) | RF-234 |
+| `PLUGIN_SOCRATIC_CAGE` | [ADR-0063](../adr/0063-plugin-roleplay-socratico-contrato-e-integracao-chat.md) | RF-235 |
+| `PLUGIN_GRADED_STORY` | [ADR-0064](../adr/0064-plugin-contos-graduados-contrato-e-integracao-chat.md) | RF-236 |
+| `PLUGIN_SHADOWING_LAB` | [ADR-0065](../adr/0065-plugin-shadowing-lab-contrato-e-integracao-chat.md) | RF-237 |
 
 ### 1.3 Comportamento Vigente
 - **Scroll da Loja (`PluginStoreScreen`):** usa `rememberLazyListState()` com `LaunchedEffect(selectedMainTab, selectedFilter) { listState.scrollToItem(0) }`.

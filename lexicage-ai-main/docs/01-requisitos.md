@@ -1039,3 +1039,21 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 | :--- | :---: | :--- | :---: |
 | **RF-226..RF-230** | E66 | `E66TetrisLiquidGravityTest` (`7/7`: rotações, área `0°..360°`, slosh, `360dp` BOM `16/16`, switch, `setTargetLanguage` e `"Registro de problemas"` inline em Dados) + `E60SettingsDrawerAndAutoDetectTest` (`8/8`) | Verificado / Aguardando decisão git (`e66-fechada`) |
 | **RNF-71** | E66 | `E66TetrisLiquidGravityTest` (Dual Verification `360dp`) + `scripts/check_design.sh` (`0`) + `node scripts/verificar-mapa.js` (`49` nós / `65` conexões) + `:app:assembleDebug` (`app-debug.apk` `117.504.206` B) + `e66_tetris_liquid_gravity_angles.png` | Verificado / Aguardando decisão git (`e66-fechada`) |
+
+### Requisitos da Fase 6 (Relatório 2026-12-12)
+
+| ID | Etapa | Título | Critério |
+| :--- | :---: | :--- | :--- |
+| **RF-231** | F6 | Vocabolario: busca, filtros e auto-teste | Contrato em ADR-0059: busca bidirecional, filtros por nível/favoritos/difíceis, auto-teste PT/alvo. |
+| **RF-232** | F6 | Imitazione: avaliação fonética | Contrato em ADR-0060: pontuação 0–100% e IPA; XP efêmero de sessão. |
+| **RF-233** | F6 | Dialoghi: cenários offline | Contrato em ADR-0061: templates locais costurados aos lemas, sem LLM. |
+| **RF-234** | F6 | Leitor Curado: extração de até 10 palavras | Contrato em ADR-0062: acervo local curado e extração para o léxico com enriquecimento PL2. |
+| **RF-235** | F6 | Roleplay Socrático: cobertura de alvo | Contrato em ADR-0063: cobertura exibida, sem `AUDIO_MIC`, aceita tema/palavras do chat. |
+| **RF-236** | F6 | Contos Graduados: seleção por dificuldade | Contrato em ADR-0064: `recentWords` primeiro, depois retenção/lapsos/vencimento. |
+| **RF-237** | F6 | Shadowing Lab: treino e avaliação | Contrato em ADR-0065: modelo TTS, gravação e avaliação com limiar 80. |
+
+### Matriz de Rastreabilidade — Fase 6
+
+| Requisito | Etapa | Teste Alvo | Status |
+| :--- | :---: | :--- | :---: |
+| **RF-231..RF-237** | F6 | `AllTwelvePluginsEndToEndTest` + `PluginsMultiLanguageE21Test` | Em verificação |
