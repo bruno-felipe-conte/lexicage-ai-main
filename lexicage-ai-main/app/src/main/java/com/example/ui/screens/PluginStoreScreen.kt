@@ -815,10 +815,7 @@ fun ActivePluginWorkspaceModal(
                     ) {
                         if (pluginId == PluginRegistry.PLUGIN_STORIE_STUDIO) {
                             StorieFilosofiaWorkspace(bridge = bridge, theme = currentTheme)
-                        } else if (pluginId == PluginRegistry.PLUGIN_FLASHCARDS &&
-                            (!fsrsInitialFilter.isNullOrBlank() || !fsrsInitialCardId.isNullOrBlank() ||
-                                launchContext?.hasDocuments == true)
-                        ) {
+                        } else if (pluginId == PluginRegistry.PLUGIN_FLASHCARDS) {
                             FSRSFlashcardsWorkspace(
                                 bridge = bridge,
                                 theme = currentTheme,
@@ -835,6 +832,34 @@ fun ActivePluginWorkspaceModal(
                                 currentTheme = currentTheme
                             )
                         }
+                    }
+                } else if (pluginId == PluginRegistry.PLUGIN_SOCRATIC_CAGE) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp)
+                    ) {
+                        SocraticCageRoleplayWorkspace(
+                            bridge = bridge,
+                            currentTheme = currentTheme,
+                            launchContext = launchContext
+                        )
+                    }
+                } else if (pluginId == PluginRegistry.PLUGIN_GRADED_STORY) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp)
+                    ) {
+                        GradedStorytellerWorkspace(
+                            bridge = bridge,
+                            currentTheme = currentTheme,
+                            launchContext = launchContext
+                        )
                     }
                 } else if (contract != null) {
                     Column(

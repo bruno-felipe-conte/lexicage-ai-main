@@ -1056,6 +1056,8 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 
 | **RF-239** | F6 | C9 parte 2: regeneração automática on-device | Em `NATIVE`/`OLLAMA` loopback, resposta fora do idioma-alvo dispara 1 regeneração reforçada silenciosa com sinal de reset de streaming e toggle `switch_native_language_regen`. |
 
+| **RF-240** | F6 | PL4b: intenção no chat abrindo plugin com payload | `ChatIntentDetector` reconhece pedido explícito antes de chamar o LLM, confirma na faixa `chat_intent_banner` e envia `PluginLaunchContext` (`recentWords`, `topicHint`, `sourceIntentText`) aos workspaces. |
+
 ### Matriz de Rastreabilidade — Fase 6
 
 | Requisito | Etapa | Teste Alvo | Status |
@@ -1063,3 +1065,4 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 | **RF-231..RF-237** | F6 | `AllTwelvePluginsEndToEndTest` + `PluginsMultiLanguageE21Test` | Verificado (`5/5` OK) |
 | **RF-238** | F6 | `Fase6ReportarRespostaTest` + `DocumentArchitectureAndMigrationI02Test` | Verificado (`20/20` OK) |
 | **RF-239** | F6 | `Fase6C9RegenIdiomaTest` + `Fase5QualidadeTest` + `Fase1ChatConfiavelTest` | Verificado (`21/21` OK) |
+| **RF-240** | F6 | `Fase6PL4bChatIntentTest` + `Fase3PluginsIntegradosTest` | Verificado (`7/7` OK) |

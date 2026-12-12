@@ -154,6 +154,9 @@ fun FSRSFlashcardsWorkspace(
     val serifFont = LexiFonts.Reading
     val monoFont = LexiFonts.Mono
     val contextDocIds = launchContext?.documentIds.orEmpty()
+    val requestedWordsLower = remember(launchContext?.recentWords) {
+        launchContext?.recentWords.orEmpty().map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+    }
 
     val lemmasFromBridge by bridge.lemmasState.collectAsState()
     val favoritesSet by bridge.favoritesSetState.collectAsState()
@@ -167,9 +170,6 @@ fun FSRSFlashcardsWorkspace(
 
     var showPasteDialog by remember { mutableStateOf(false) }
     var selectedMode by remember { mutableStateOf(FSRSStudyMode.NORMAL) }
-    var selectedDeckFilter by remember(initialFilterOverride, contextDocIds) {
-        mutableStateOf(initialFilterOverride ?: if (contextDocIds.isNotEmpty()) DECK_THIS_CONVERSATION else "Todas")
-    }
     var shadowingTargetPhrase by remember { mutableStateOf<String?>(null) }
 
     // Converte os lemas reais do usuário em cartões FSRS dinâmicos
@@ -184,6 +184,22 @@ fun FSRSFlashcardsWorkspace(
     val todayEpochDay = remember { FlashcardAdaptiveEngine.epochDay() }
     val activeBaseCards = remember(cardsDeck, todayEpochDay) {
         cardsDeck.filter { !it.isSuspended && !it.isIgnored && it.buriedUntilEpochDay < todayEpochDay }
+    }
+    val requestedDeckTitle = remember(activeBaseCards, requestedWordsLower) {
+        if (requestedWordsLower.isEmpty()) null
+        else "✨ Pedidas no chat (${activeBaseCards.count { it.lemma.trim().lowercase() in requestedWordsLower }})"
+    }
+    var selectedDeckFilter by remember(initialFilterOverride, contextDocIds, requestedDeckTitle, launchContext?.sourceIntentText) {
+        val requestedCount = if (requestedWordsLower.isEmpty()) 0 else activeBaseCards.count {
+            it.lemma.trim().lowercase() in requestedWordsLower
+        }
+        val autoDeck = when {
+            initialFilterOverride != null -> initialFilterOverride
+            launchContext?.sourceIntentText != null && requestedDeckTitle != null && requestedCount > 0 -> requestedDeckTitle
+            contextDocIds.isNotEmpty() -> DECK_THIS_CONVERSATION
+            else -> "Todas"
+        }
+        mutableStateOf(autoDeck)
     }
     val countFav = remember(activeBaseCards, favoritesSet) {
         activeBaseCards.count { favoritesSet.contains(it.id) || favoritesSet.contains(it.lemma.lowercase()) }
@@ -258,6 +274,9 @@ fun FSRSFlashcardsWorkspace(
             selectedDeckFilter == "Nicho / Detalhes" -> activeBaseCards.filter { it.deckTag.contains("Nicho") }
             selectedDeckFilter == "Revisão Devida" -> activeBaseCards.filter { it.nextReview <= now }
             selectedDeckFilter == DECK_THIS_CONVERSATION -> activeBaseCards.filter { it.documentoId in contextDocIds }
+            requestedDeckTitle != null && selectedDeckFilter == requestedDeckTitle -> activeBaseCards.filter {
+                it.lemma.trim().lowercase() in requestedWordsLower
+            }
             else -> activeBaseCards
         }.let { deck ->
             // PL2: nos modos que perguntam pela tradução/frase, cards ainda não enriquecidos ficam de fora.
@@ -591,7 +610,11 @@ fun FSRSFlashcardsWorkspace(
                     "Revisão Devida",
                     "Suspensos ($countSuspended)"
                 ).let { base ->
-                    if (contextDocIds.isNotEmpty()) listOf(DECK_THIS_CONVERSATION) + base else base
+                    val prefix = buildList {
+                        if (requestedDeckTitle != null) add(requestedDeckTitle)
+                        if (contextDocIds.isNotEmpty()) add(DECK_THIS_CONVERSATION)
+                    }
+                    prefix + base
                 }.forEach { deckName ->
                     val isDeckSelected = selectedDeckFilter == deckName
                     Box(

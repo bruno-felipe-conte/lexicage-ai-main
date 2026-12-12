@@ -144,9 +144,13 @@ data class FSRSCard(
 data class PluginLaunchContext(
     val conversaId: String? = null,
     val documentIds: Set<String> = emptySet(),
-    val documentTitle: String? = null
+    val documentTitle: String? = null,
+    val recentWords: List<String> = emptyList(),
+    val topicHint: String? = null,
+    val sourceIntentText: String? = null
 ) {
     val hasDocuments: Boolean get() = documentIds.isNotEmpty()
+    val hasRecentWords: Boolean get() = recentWords.isNotEmpty()
 }
 
 /** Modos em que um card placeholder (PL2) não pode ser estudado. */

@@ -47,6 +47,7 @@
 | `LexiCageDatabase` | `data` | [`app/src/main/java/com/example/data/local/LexiCageDatabase.kt`](../app/src/main/java/com/example/data/local/LexiCageDatabase.kt) | Banco Room v18 e migrations aditivas `v1..v18` |
 | `ChatDao` | `data` | [`app/src/main/java/com/example/data/local/ChatDao.kt`](../app/src/main/java/com/example/data/local/ChatDao.kt) | DAOs Room para Conversa, Mensagem FTS4, Lema, Documento e Logs |
 | `ChatRepository` | `data` | [`app/src/main/java/com/example/data/ChatRepository.kt`](../app/src/main/java/com/example/data/ChatRepository.kt) | Fluxo conversacional, anexos N:N multi-documento, FTS4 e triggers SRS |
+| `ChatIntentDetector` | `data` | [`app/src/main/java/com/example/data/intent/ChatIntentDetector.kt`](../app/src/main/java/com/example/data/intent/ChatIntentDetector.kt) | Classificador offline de intenções no chat para abrir plugins com payload |
 | `DocumentContextRetriever` | `data` | [`app/src/main/java/com/example/data/document/DocumentContextRetriever.kt`](../app/src/main/java/com/example/data/document/DocumentContextRetriever.kt) | Recuperação FTS4 e orçamento de contexto para um ou múltiplos documentos por chat |
 | `VocabularyRepository` | `data` | [`app/src/main/java/com/example/data/VocabularyRepository.kt`](../app/src/main/java/com/example/data/VocabularyRepository.kt) | Gerência de lemas, ingestão com guarda `extractToLexicon`, revisões FSRS e Palácio |
 | `LocalBackupManager` | `data` | [`app/src/main/java/com/example/data/backup/LocalBackupManager.kt`](../app/src/main/java/com/example/data/backup/LocalBackupManager.kt) | Exportação e restauração SAF merge-only de todo o acervo |
@@ -73,6 +74,7 @@ flowchart LR
     ConversaOverlays --> LexiLanguageDrawerSelector
     ConversaOverlays --> WordDropPopover
     WritingLabViewModel --> VoiceConversationManager
+    BaseViewModel --> ChatIntentDetector
     BaseViewModel --> ChatRepository
     BaseViewModel --> VocabularyRepository
     BaseViewModel --> StudyLanguageSettings

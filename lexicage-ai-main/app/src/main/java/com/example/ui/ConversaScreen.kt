@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
@@ -206,6 +207,9 @@ fun ConversaScreen(
     // P15: plugins instalados (sheet "Ferramentas da sessão" e "@nome" no composer) e abertura do workspace.
     installedPlugins: List<com.example.data.PluginDescriptor> = emptyList(),
     onOpenPlugin: (String) -> Unit = {},
+    pendingPluginIntent: com.example.data.intent.ChatPluginIntent? = null,
+    onConfirmPluginIntent: () -> Unit = {},
+    onDismissPluginIntent: (Boolean) -> Unit = {},
     // P10: 1º chip do estado vazio vem do Percurso Diário; null = calcula a partir de dailySlots.
     journeyRecommendation: DailyJourneyRecommendation? = null,
     // P10: ação do chip do percurso (null = chip oculto).
@@ -1098,6 +1102,82 @@ fun ConversaScreen(
                             onJourneyClick = { onStartOrResumeDailySession?.invoke() },
                             onSendSuggestion = onSendMessage
                         )
+                    }
+
+                    val intentReducedMotion = com.example.ui.ux.LocalReducedMotion.current
+                    AnimatedVisibility(
+                        visible = pendingPluginIntent != null,
+                        enter = if (intentReducedMotion) androidx.compose.animation.EnterTransition.None else fadeIn() + expandVertically(),
+                        exit = if (intentReducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut() + shrinkVertically()
+                    ) {
+                        pendingPluginIntent?.let { intent ->
+                            val pluginName = installedPlugins.firstOrNull { it.id == intent.pluginId }?.namePt ?: "plugin"
+                            com.example.ui.components.LexiSurfaceCard(
+                                theme = theme,
+                                translucent = true,
+                                cornerRadius = tokens.radiusMedium,
+                                contentPadding = tokens.spacingSm,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    .testTag("chat_intent_banner")
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = intent.labelPt,
+                                            fontFamily = uiFont,
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = colors.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        androidx.compose.material3.IconButton(
+                                            onClick = { onDismissPluginIntent(false) },
+                                            modifier = Modifier
+                                                .size(tokens.touchTargetMin)
+                                                .testTag("chat_intent_dismiss")
+                                        ) {
+                                            Icon(
+                                                imageVector = androidx.compose.material.icons.Icons.Filled.Close,
+                                                contentDescription = "Dispensar sugestão de plugin",
+                                                tint = colors.textSecondary
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+                                    ) {
+                                        com.example.ui.components.LexiActionButton(
+                                            text = "Abrir $pluginName",
+                                            onClick = onConfirmPluginIntent,
+                                            theme = theme,
+                                            compact = true,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = tokens.touchTargetMin)
+                                                .testTag("chat_intent_open_plugin")
+                                        )
+                                        com.example.ui.components.LexiActionButton(
+                                            text = "Perguntar ao tutor mesmo assim",
+                                            onClick = { onDismissPluginIntent(true) },
+                                            theme = theme,
+                                            outlined = true,
+                                            compact = true,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = tokens.touchTargetMin)
+                                                .testTag("chat_intent_send_anyway")
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     val lastAiSuggested = remember(messages) {

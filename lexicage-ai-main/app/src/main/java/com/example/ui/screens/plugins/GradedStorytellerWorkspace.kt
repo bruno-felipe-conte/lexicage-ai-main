@@ -59,7 +59,8 @@ import org.json.JSONObject
 @Composable
 fun GradedStorytellerWorkspace(
     bridge: LexiCoreBridge,
-    currentTheme: ThemeConfig
+    currentTheme: ThemeConfig,
+    launchContext: com.example.model.PluginLaunchContext? = null
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -67,8 +68,33 @@ fun GradedStorytellerWorkspace(
     val scope = rememberCoroutineScope()
     val colors = currentTheme.colors
     val tokens = LocalLexiTokens.current
-    val targetLemmas = remember(bridge.lemmas) {
-        bridge.lemmas.sortedBy { it.retentionState }.take(5)
+    val targetLemmas = remember(bridge.lemmas, launchContext?.recentWords) {
+        val requested = launchContext?.recentWords.orEmpty().map { it.trim() }.filter { it.isNotBlank() }.take(5)
+        if (requested.isNotEmpty()) {
+            requested.map { word ->
+                bridge.lemmas.firstOrNull { it.lemma.equals(word, ignoreCase = true) } ?: LemmaItem(
+                    id = "intent_${word.lowercase()}",
+                    lemma = word,
+                    pos = "termo",
+                    translation = word,
+                    textShare = 0.0,
+                    globalUtility = 0,
+                    priorityScore = 0.0,
+                    tier = com.example.model.Tier.ESSENTIAL,
+                    retentionState = 0,
+                    variations = emptyList(),
+                    exampleSentence = ""
+                )
+            }
+        } else {
+            bridge.lemmas
+                .sortedWith(
+                    compareBy<LemmaItem> { it.retentionState }
+                        .thenByDescending { it.lapses }
+                        .thenBy { it.dueAt }
+                )
+                .take(5)
+        }
     }
 
     var storyIt by remember(targetLemmas, bridge.activeTargetLanguage) {

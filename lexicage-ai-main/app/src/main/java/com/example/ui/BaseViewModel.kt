@@ -2482,12 +2482,89 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val _pendingPluginIntent = MutableStateFlow<com.example.data.intent.ChatPluginIntent?>(null)
+    val pendingPluginIntent: StateFlow<com.example.data.intent.ChatPluginIntent?> = _pendingPluginIntent.asStateFlow()
+    private var pendingIntentRawText: String = ""
+    private var pendingIntentOnReply: ((String) -> Unit)? = null
+
+    fun confirmPluginIntent() {
+        val intent = _pendingPluginIntent.value ?: return
+        val rawText = pendingIntentRawText
+        _pendingPluginIntent.value = null
+        pendingIntentRawText = ""
+        pendingIntentOnReply = null
+
+        val docs = activeConversaDocumentos.value
+        val docIds = docs.map { it.id }.toSet()
+        val docTitle = docs.firstOrNull()?.nome
+        val recentWords = (intent.words + usedTargetLemmas.value.take(12))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+        val ctx = com.example.model.PluginLaunchContext(
+            conversaId = activeConversaId.value.takeIf { it.isNotBlank() },
+            documentIds = docIds,
+            documentTitle = docTitle,
+            recentWords = recentWords,
+            topicHint = intent.topic,
+            sourceIntentText = rawText.takeIf { it.isNotBlank() }
+        )
+        com.example.data.diagnostics.AppMetricsTracker.record(
+            category = com.example.data.diagnostics.MetricCategory.SYSTEM,
+            operation = "chat_intent_detected",
+            durationMs = 0L,
+            success = true,
+            detail = "pluginId=${intent.pluginId} confirmed=true"
+        )
+        pluginRegistry.openPluginWorkspace(intent.pluginId, ctx)
+    }
+
+    fun dismissPluginIntent(sendAnyway: Boolean) {
+        val intent = _pendingPluginIntent.value
+        val rawText = pendingIntentRawText
+        val callback = pendingIntentOnReply
+        _pendingPluginIntent.value = null
+        pendingIntentRawText = ""
+        pendingIntentOnReply = null
+        if (intent != null) {
+            com.example.data.diagnostics.AppMetricsTracker.record(
+                category = com.example.data.diagnostics.MetricCategory.SYSTEM,
+                operation = "chat_intent_detected",
+                durationMs = 0L,
+                success = sendAnyway,
+                detail = "pluginId=${intent.pluginId} confirmed=false"
+            )
+        }
+        if (sendAnyway && rawText.isNotBlank()) {
+            sendMessageInternal(
+                text = rawText,
+                skipUserInsert = false,
+                alreadyReserved = false,
+                onAiReplyReady = callback ?: {}
+            )
+        }
+    }
+
     // Send Message and query LLM via ChatRepository com ContextPack, guarda atômica e erro recuperável
     fun sendMessage(
         text: String,
         skipUserInsert: Boolean = false,
         onAiReplyReady: (String) -> Unit
-    ): Boolean = sendMessageInternal(text, skipUserInsert, alreadyReserved = false, onAiReplyReady)
+    ): Boolean {
+        if (!skipUserInsert) {
+            val detected = com.example.data.intent.ChatIntentDetector.detect(text)
+            if (detected != null &&
+                detected.confidence >= com.example.data.intent.ChatIntentDetector.MIN_CONFIDENCE &&
+                pluginRegistry.plugins.value.any { it.id == detected.pluginId && it.isInstalled }
+            ) {
+                pendingIntentRawText = text
+                pendingIntentOnReply = onAiReplyReady
+                _pendingPluginIntent.value = detected
+                return false
+            }
+        }
+        return sendMessageInternal(text, skipUserInsert, alreadyReserved = false, onAiReplyReady)
+    }
 
     /**
      * C3: reserva a geração antes de qualquer escrita no Room. Regenerar/editar chamam isto

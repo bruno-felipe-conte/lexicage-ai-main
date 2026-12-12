@@ -2247,6 +2247,9 @@ private fun ConversaTabHost(
         },
         installedPlugins = installedPlugins,
         onOpenPlugin = onOpenPlugin,
+        pendingPluginIntent = viewModel.pendingPluginIntent.collectAsStateWithLifecycle().value,
+        onConfirmPluginIntent = { viewModel.confirmPluginIntent() },
+        onDismissPluginIntent = { sendAnyway -> viewModel.dismissPluginIntent(sendAnyway) },
         journeyRecommendation = journeyRecommendation,
         onStartOrResumeDailySession = { viewModel.startOrResumeDailySession() },
         onCompleteOnboarding = { result ->

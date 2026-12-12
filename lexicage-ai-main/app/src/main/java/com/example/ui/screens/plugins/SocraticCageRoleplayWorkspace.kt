@@ -68,7 +68,8 @@ import com.example.ui.theme.chatBody
 @Composable
 fun SocraticCageRoleplayWorkspace(
     bridge: LexiCoreBridge,
-    currentTheme: ThemeConfig
+    currentTheme: ThemeConfig,
+    launchContext: com.example.model.PluginLaunchContext? = null
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -86,9 +87,9 @@ fun SocraticCageRoleplayWorkspace(
         )
         return
     }
-    val scenarios = remember(bridge.activeTargetLanguage, activeEntry) {
+    val scenarios = remember(bridge.activeTargetLanguage, activeEntry, launchContext?.topicHint) {
         val raw = com.example.core.language.LanguageCatalog.socraticScenariosFor(bridge.activeTargetLanguage)
-        if (raw.isNotEmpty()) {
+        val baseList = if (raw.isNotEmpty()) {
             raw.map { s ->
                 com.example.data.SocraticScenario(
                     id = s.id,
@@ -111,6 +112,26 @@ fun SocraticCageRoleplayWorkspace(
                 )
             )
         }
+        val hint = launchContext?.topicHint?.trim()?.takeIf { it.isNotBlank() }
+        if (hint != null) {
+            val titled = hint.replaceFirstChar { it.uppercase() }
+            val existing = baseList.firstOrNull { it.titlePt.contains(hint, ignoreCase = true) || it.titleIt.contains(hint, ignoreCase = true) }
+            if (existing != null) {
+                listOf(existing) + baseList.filter { it.id != existing.id }
+            } else {
+                val customScenario = com.example.data.SocraticScenario(
+                    id = "scen_intent_${hint.lowercase().replace(Regex("[^a-z0-9]+"), "_")}",
+                    titlePt = titled,
+                    titleIt = titled,
+                    personaName = "Tutor ${activeEntry.displayNamePt}",
+                    openingPromptIt = activeEntry.welcomeGreeting,
+                    openingTranslationPt = "Vamos praticar a situação: $titled."
+                )
+                listOf(customScenario) + baseList
+            }
+        } else {
+            baseList
+        }
     }
     var activeScenario by remember(scenarios) { mutableStateOf(scenarios.first()) }
     var userInput by remember { mutableStateOf("") }
@@ -124,9 +145,17 @@ fun SocraticCageRoleplayWorkspace(
         )
     }
 
-    val allowedLemmas = remember(bridge.lemmas) {
-        bridge.lemmas.take(30)
+    val allowedLemmas = remember(bridge.lemmas, launchContext?.recentWords) {
+        val hintSet = launchContext?.recentWords.orEmpty().map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+        if (hintSet.isEmpty()) {
+            bridge.lemmas.take(30)
+        } else {
+            val prioritized = bridge.lemmas.filter { it.lemma.trim().lowercase() in hintSet }
+            val rest = bridge.lemmas.filterNot { it.lemma.trim().lowercase() in hintSet }
+            (prioritized + rest).take(30)
+        }
     }
+    var usedLemmaIds by remember(activeScenario.id) { mutableStateOf(emptySet<String>()) }
 
     val llmManager = remember(bridge.sharedLlmManager) { bridge.sharedLlmManager ?: LLMManager() }
 
@@ -176,6 +205,16 @@ fun SocraticCageRoleplayWorkspace(
             }
         }
 
+        val totalTargets = allowedLemmas.size
+        val usedCount = usedLemmaIds.size
+        val coveragePct = if (totalTargets > 0) (usedCount * 100) / totalTargets else 0
+        Text(
+            text = "Cobertura lexical na sessão: $usedCount/$totalTargets ($coveragePct%)",
+            fontFamily = LexiFonts.Mono,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary,
+            modifier = Modifier.testTag("socratic_coverage_badge")
+        )
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             dialogueTurns.forEach { (speaker, line) ->
                 val isTutor = speaker == activeScenario.personaName
@@ -302,8 +341,11 @@ fun SocraticCageRoleplayWorkspace(
                                     buildLocalSocraticReply(sent, allowedLemmas, bridge.activeTargetLanguage)
                                 }
                                 dialogueTurns.add(activeScenario.personaName to tutorReply)
-                                allowedLemmas.firstOrNull { sent.contains(it.lemma, ignoreCase = true) }
-                                    ?.let { matched -> bridge.onAdvanceRetention(matched.id) }
+                                allowedLemmas.filter { sent.contains(it.lemma, ignoreCase = true) }
+                                    .forEach { matched ->
+                                        usedLemmaIds = usedLemmaIds + matched.id
+                                        bridge.onAdvanceRetention(matched.id)
+                                    }
                             } catch (ce: CancellationException) {
                                 statusNotice = "Geração cancelada."
                                 throw ce
