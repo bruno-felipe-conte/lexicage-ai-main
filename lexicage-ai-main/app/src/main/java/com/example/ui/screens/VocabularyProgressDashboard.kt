@@ -4,8 +4,6 @@ import com.example.ui.theme.LexiFonts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,15 +19,12 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,7 +49,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.core.language.LanguageCatalog
 import com.example.data.ParetoAnalysisResult
 import com.example.data.RetentionPhase
@@ -63,6 +57,9 @@ import com.example.data.local.DailyRetentionSnapshot
 import com.example.model.ThemeConfig
 import androidx.compose.material3.MaterialTheme
 import com.example.ui.theme.chipLabel
+import com.example.ui.components.LexiSurfaceCard
+import com.example.ui.theme.LocalLexiTokens
+import com.example.ui.theme.bouncingClickable
 import com.example.ui.theme.chatBody
 
 /**
@@ -77,6 +74,7 @@ fun LexicalCageEvolutionChart(
     theme: ThemeConfig,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalLexiTokens.current
     val colors = theme.colors
     val uiFont = LexiFonts.Ui
     val monoFont = LexiFonts.Mono
@@ -90,15 +88,14 @@ fun LexicalCageEvolutionChart(
         selectedDayIndex.coerceIn(0, (effectiveSnapshots.size - 1).coerceAtLeast(0))
     )
 
-    Surface(
-        color = colors.background,
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, colors.border),
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("chart_lexical_cage_evolution")
+    LexiSurfaceCard(
+        theme = theme,
+        containerColor = colors.background,
+        cornerRadius = tokens.radiusSmall,
+        contentPadding = tokens.spacingSm,
+        modifier = modifier.testTag("chart_lexical_cage_evolution")
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -187,7 +184,7 @@ fun LexicalCageEvolutionChart(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(125.dp)
+                    .height(125.dp) // A8: literal intencional (altura de gráfico)
                     .testTag("canvas_lexical_cage_d3")
             ) {
                 Canvas(modifier = Modifier.matchParentSize()) {
@@ -346,21 +343,21 @@ fun LexicalCageEvolutionChart(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
             ) {
                 effectiveSnapshots.forEachIndexed { idx, snap ->
                     val isSelected = idx == selectedDayIndex
                     Surface(
                         color = if (isSelected) colors.accentSoft else Color.Transparent,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .clickable { selectedDayIndex = idx }
+                            .sizeIn(minWidth = tokens.touchTargetMin, minHeight = tokens.touchTargetMin)
+                            .bouncingClickable { selectedDayIndex = idx }
                             .testTag("cage_chart_day_${snap.dayLabel}")
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = tokens.spacingSm, vertical = tokens.spacingXs)
                         ) {
                             Text(
                                 text = snap.dayLabel,
@@ -433,23 +430,21 @@ fun VocabularyProgressDashboard(
     onSyncOfflineToRoom: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalLexiTokens.current
     val colors = theme.colors
     val uiFont = LexiFonts.Ui
     val serifFont = LexiFonts.Reading
+    val seriesColors = remember(theme) {
+        listOf(colors.accent, colors.success, colors.warning, colors.textSecondary)
+    }
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .border(1.dp, colors.border, MaterialTheme.shapes.small)
-            .testTag("vocabulary_progress_dashboard"),
-        colors = CardDefaults.cardColors(containerColor = colors.card),
-        shape = MaterialTheme.shapes.small
+    LexiSurfaceCard(
+        theme = theme,
+        cornerRadius = tokens.radiusSmall,
+        contentPadding = tokens.spacingMd,
+        modifier = modifier.testTag("vocabulary_progress_dashboard")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             // Header Row with Offline Room Status & Sync Action
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -488,10 +483,10 @@ fun VocabularyProgressDashboard(
                     Surface(
                         color = colors.accentSoft,
                         shape = MaterialTheme.shapes.extraSmall,
-                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.4f)),
+                        border = BorderStroke(tokens.borderHairline, colors.accent.copy(alpha = 0.4f)),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable { onSyncOfflineToRoom() }
+                            .heightIn(min = tokens.touchTargetMin)
+                            .bouncingClickable { onSyncOfflineToRoom() }
                             .testTag("button_sync_offline_room")
                     ) {
                         Row(
@@ -605,7 +600,7 @@ fun VocabularyProgressDashboard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(110.dp)
+                            .height(110.dp) // A8: literal intencional (altura de gráfico)
                             .testTag("chart_retention_3_plus_2")
                     ) {
                         Canvas(modifier = Modifier.matchParentSize()) {
@@ -638,12 +633,12 @@ fun VocabularyProgressDashboard(
                                 val top = height - barHeight
 
                                 val barColor = when (phases[i]) {
-                                    RetentionPhase.NOVA -> colors.textSecondary.copy(alpha = 0.45f)
+                                    RetentionPhase.NOVA -> seriesColors[3].copy(alpha = 0.45f)
                                     RetentionPhase.REVISAO_1,
                                     RetentionPhase.REVISAO_2,
-                                    RetentionPhase.REVISAO_3 -> colors.warning
-                                    RetentionPhase.CONSOLIDACAO_1 -> colors.accent
-                                    RetentionPhase.CONSOLIDACAO_2 -> colors.success
+                                    RetentionPhase.REVISAO_3 -> seriesColors[2]
+                                    RetentionPhase.CONSOLIDACAO_1 -> seriesColors[0]
+                                    RetentionPhase.CONSOLIDACAO_2 -> seriesColors[1]
                                 }
 
                                 drawRoundRect(
@@ -711,7 +706,7 @@ fun VocabularyProgressDashboard(
                                 Text(
                                     text = phase.shortLabel,
                                     fontFamily = uiFont,
-                                    fontSize = 9.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
                             }
@@ -784,8 +779,7 @@ fun VocabularyProgressDashboard(
                         text = "O top 20% dos lemas essenciais (${paretoResult.paretoTop20Count} de ${paretoResult.uniqueLemmasCount}) responde por ${paretoResult.paretoCoveragePercent}% de todas as ${paretoResult.totalTokens} palavras redigidas.",
                         fontFamily = uiFont,
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary,
-                        lineHeight = 15.sp
+                        color = colors.textSecondary
                     )
 
                     val chartTokens = paretoResult.lemmas.take(10)
@@ -796,7 +790,7 @@ fun VocabularyProgressDashboard(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(105.dp)
+                                .height(105.dp) // A8: literal intencional (altura de gráfico)
                                 .testTag("chart_pareto_curve")
                         ) {
                             Canvas(modifier = Modifier.matchParentSize()) {
@@ -881,7 +875,7 @@ fun VocabularyProgressDashboard(
                             paretoResult.lemmas.take(8).forEach { token ->
                                 Surface(
                                     color = if (token.isParetoEssential) colors.accentSoft else colors.card,
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = MaterialTheme.shapes.extraSmall,
                                     border = BorderStroke(
                                         1.dp,
                                         if (token.isParetoEssential) colors.accent.copy(alpha = 0.4f) else colors.border
