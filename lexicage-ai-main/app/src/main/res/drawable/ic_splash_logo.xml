@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A2/A6: marca vetorial do LexiCage — "L" editorial dentro de um balão de conversa.
+     Usada na splash (animada) e como camada monocromática do ícone adaptativo.
+     Substituível pelo logo oficial vetorizado sem mexer em código. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:name="mark" android:pivotX="54" android:pivotY="54">
+        <!-- Balão de conversa (contorno) -->
+        <path
+            android:name="bubble"
+            android:fillColor="#00000000"
+            android:strokeColor="#B45309"
+            android:strokeWidth="5"
+            android:strokeLineJoin="round"
+            android:pathData="M30,28 H78 A10,10 0 0 1 88,38 V62 A10,10 0 0 1 78,72 H52 L38,84 V72 H30 A10,10 0 0 1 20,62 V38 A10,10 0 0 1 30,28 Z" />
+        <!-- "L" -->
+        <path
+            android:name="letter"
+            android:fillColor="#B45309"
+            android:pathData="M44,38 H51 V58 H66 V65 H44 Z" />
+    </group>
+</vector>

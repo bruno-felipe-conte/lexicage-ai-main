@@ -1,0 +1,75 @@
+# D6 (relatório 2026-12-12): CI mínima — design lint + suíte unitária + lintVitalRelease.
+# Roda em push/PR para main. Sem assinatura nem publicação (keystore é do usuário).
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK 28.2.13676358 (16 KB page size)
+        run: yes | sdkmanager --install "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Design-system lint (baseline 0)
+        run: bash scripts/check_design.sh
+
+      - name: Unit tests (serial — regra AGENTS.md)
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+
+      - name: Lint vital (release)
+        run: ./gradlew :app:lintVitalRelease --no-daemon --console=plain
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest
+            app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 14
+
+  assemble-debug:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - run: yes | sdkmanager --install "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7

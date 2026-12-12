@@ -74,6 +74,7 @@ import com.example.ui.ux.LocalLexiHapticsEnabled
 import com.example.data.analytics.lexiClarityMask
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.example.ui.theme.chipLabel
 
 /**
  * Conector Google Docs API v1 (ADR-0021):
@@ -138,6 +139,13 @@ fun GoogleDocsConnectorWorkspace(
     }
 
     val isConnected = tokenInput.isNotBlank()
+    // PL7: o token digitado manualmente é cifrado/persistido 600 ms após a última tecla.
+    androidx.compose.runtime.LaunchedEffect(tokenInput) {
+        if (tokenInput != bridge.googleDocsAccessToken) {
+            kotlinx.coroutines.delay(600L)
+            bridge.onUpdateGoogleDocsToken(tokenInput)
+        }
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -260,10 +268,9 @@ fun GoogleDocsConnectorWorkspace(
                 AnimatedVisibility(visible = showManualToken) {
                     OutlinedTextField(
                         value = tokenInput,
-                        onValueChange = {
-                            tokenInput = it
-                            bridge.onUpdateGoogleDocsToken(it)
-                        },
+                        // PL7: persistir (cifrar no Keystore) só depois de 600 ms sem digitação,
+                        // não a cada tecla.
+                        onValueChange = { tokenInput = it },
                         label = { Text("Access Token OAuth 2.0 (ya29...)", style = MaterialTheme.typography.bodySmall) },
                         singleLine = true,
                         visualTransformation = if (showToken) {
@@ -316,7 +323,7 @@ fun GoogleDocsConnectorWorkspace(
                         Text(
                             text = label,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             fontWeight = FontWeight.Bold,
                             color = if (selected) (if (currentTheme.isDark) colors.background else Color.White) else colors.textPrimary,
                             softWrap = false

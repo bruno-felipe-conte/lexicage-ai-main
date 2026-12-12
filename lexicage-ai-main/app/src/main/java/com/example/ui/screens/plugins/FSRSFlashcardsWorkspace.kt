@@ -87,6 +87,7 @@ import com.example.model.FSRSStudyMode
 import com.example.model.LemmaItem
 import com.example.model.ThemeConfig
 import com.example.model.Tier
+import com.example.model.requiresRealTranslation
 import com.example.ui.components.ActionEmphasis
 import com.example.ui.components.ImportTextDialog
 import com.example.ui.components.LexiActionButton
@@ -110,6 +111,11 @@ import com.example.ui.ux.LocalReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
+
+/** PL4a: nome do deck com os lemas dos documentos anexados à conversa que abriu o plugin. */
+internal const val DECK_THIS_CONVERSATION = "📎 Desta conversa"
 
 private data class FsrsUndoSnapshot(
     val previousCard: FSRSCard,
@@ -138,13 +144,16 @@ fun FSRSFlashcardsWorkspace(
     bridge: LexiCoreBridge,
     theme: ThemeConfig,
     initialFilterOverride: String? = null,
-    initialCardId: String? = null
+    initialCardId: String? = null,
+    /** PL4a: aberto a partir do chat → deck "Desta conversa" com os lemas dos documentos anexados. */
+    launchContext: com.example.model.PluginLaunchContext? = null
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
     val uiFont = LexiFonts.Ui
     val serifFont = LexiFonts.Reading
     val monoFont = LexiFonts.Mono
+    val contextDocIds = launchContext?.documentIds.orEmpty()
 
     val lemmasFromBridge by bridge.lemmasState.collectAsState()
     val favoritesSet by bridge.favoritesSetState.collectAsState()
@@ -158,8 +167,8 @@ fun FSRSFlashcardsWorkspace(
 
     var showPasteDialog by remember { mutableStateOf(false) }
     var selectedMode by remember { mutableStateOf(FSRSStudyMode.NORMAL) }
-    var selectedDeckFilter by remember(initialFilterOverride) {
-        mutableStateOf(initialFilterOverride ?: "Todas")
+    var selectedDeckFilter by remember(initialFilterOverride, contextDocIds) {
+        mutableStateOf(initialFilterOverride ?: if (contextDocIds.isNotEmpty()) DECK_THIS_CONVERSATION else "Todas")
     }
     var shadowingTargetPhrase by remember { mutableStateOf<String?>(null) }
 
@@ -184,6 +193,9 @@ fun FSRSFlashcardsWorkspace(
     }
     val countSuspended = remember(cardsDeck) {
         cardsDeck.count { it.isSuspended }
+    }
+    val countThisConversation = remember(activeBaseCards, contextDocIds) {
+        if (contextDocIds.isEmpty()) 0 else activeBaseCards.count { it.documentoId in contextDocIds }
     }
 
     // Estado de sessão, undo (C1), resumo (C2), bury siblings (C3) e menu ⋯ / edição (C5-C6)
@@ -245,10 +257,15 @@ fun FSRSFlashcardsWorkspace(
             selectedDeckFilter == "Essenciais (80/20)" -> activeBaseCards.filter { it.deckTag.contains("Essenciais") }
             selectedDeckFilter == "Nicho / Detalhes" -> activeBaseCards.filter { it.deckTag.contains("Nicho") }
             selectedDeckFilter == "Revisão Devida" -> activeBaseCards.filter { it.nextReview <= now }
+            selectedDeckFilter == DECK_THIS_CONVERSATION -> activeBaseCards.filter { it.documentoId in contextDocIds }
             else -> activeBaseCards
+        }.let { deck ->
+            // PL2: nos modos que perguntam pela tradução/frase, cards ainda não enriquecidos ficam de fora.
+            if (selectedMode.requiresRealTranslation) deck.filterNot { it.isPlaceholderTranslation } else deck
         }
         val newRem = (studyPrefs.newCardsPerDay - newDoneToday).coerceAtLeast(0)
-        val revRem = (studyPrefs.reviewsPerDay - totalDoneToday).coerceAtLeast(0)
+        // PL5: cards novos já consomem `newCardsPerDay`; não contam de novo no limite de revisões.
+        val revRem = (studyPrefs.reviewsPerDay - (totalDoneToday - newDoneToday).coerceAtLeast(0)).coerceAtLeast(0)
         val siblingsToday = if (selectedMode == FSRSStudyMode.MIXED) {
             reviewedLemmasTodayFromLogs + sessionReviewedLemmas
         } else {
@@ -505,7 +522,7 @@ fun FSRSFlashcardsWorkspace(
                 ) {
                     Surface(
                         color = if (isSelected) colors.accent else colors.card,
-                        shape = RoundedCornerShape(9999.dp),
+                        shape = CircleShape,
                         border = BorderStroke(1.dp, if (isSelected) colors.accent else colors.border),
                         modifier = Modifier.heightIn(min = tokens.visualChipHeight)
                     ) {
@@ -573,7 +590,9 @@ fun FSRSFlashcardsWorkspace(
                     "Nicho / Detalhes",
                     "Revisão Devida",
                     "Suspensos ($countSuspended)"
-                ).forEach { deckName ->
+                ).let { base ->
+                    if (contextDocIds.isNotEmpty()) listOf(DECK_THIS_CONVERSATION) + base else base
+                }.forEach { deckName ->
                     val isDeckSelected = selectedDeckFilter == deckName
                     Box(
                         modifier = Modifier
@@ -736,7 +755,7 @@ fun FSRSFlashcardsWorkspace(
                     )
                 ),
                 shadowElevation = tokens.elevationCard,
-                shape = RoundedCornerShape(24.dp)
+                shape = MaterialTheme.shapes.large
             ) {
                 Box(
                     modifier = Modifier
@@ -769,7 +788,7 @@ fun FSRSFlashcardsWorkspace(
                                     Text(
                                         text = "⚠️ Difícil",
                                         fontFamily = uiFont,
-                                        fontSize = 10.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.warning,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -786,7 +805,7 @@ fun FSRSFlashcardsWorkspace(
                                     Text(
                                         text = stringResource(R.string.flashcard_leech_badge, activeCard.lapses),
                                         fontFamily = uiFont,
-                                        fontSize = 10.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.warning,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -801,7 +820,7 @@ fun FSRSFlashcardsWorkspace(
                                     Text(
                                         text = activeCard.sourceOrigin,
                                         fontFamily = uiFont,
-                                        fontSize = 10.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.accent,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -918,7 +937,7 @@ fun FSRSFlashcardsWorkspace(
                         Text(
                             text = "Tradução & Contexto:",
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.accent
                         )
@@ -926,14 +945,14 @@ fun FSRSFlashcardsWorkspace(
                         Text(
                             text = activeCard.translation,
                             fontFamily = serifFont,
-                            fontSize = 22.sp,
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Surface(
                             color = colors.card,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             border = BorderStroke(1.dp, colors.border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -946,7 +965,7 @@ fun FSRSFlashcardsWorkspace(
                                     Text(
                                         text = "“${activeCard.exampleSentence}”",
                                         fontFamily = serifFont,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.chipLabel,
                                         color = colors.textPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -966,7 +985,7 @@ fun FSRSFlashcardsWorkspace(
                                 Text(
                                     text = activeCard.exampleTranslation,
                                     fontFamily = uiFont,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
                             }
@@ -1005,7 +1024,7 @@ fun FSRSFlashcardsWorkspace(
                         Text(
                             text = "📖 Origem: ${activeCard.culturalNote}",
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary,
                             lineHeight = 15.sp
                         )
@@ -1024,20 +1043,20 @@ fun FSRSFlashcardsWorkspace(
                                 Text(
                                     text = activeCard.lemma,
                                     fontFamily = serifFont,
-                                    fontSize = 30.sp,
+                                    style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Surface(
                                     color = colors.accentSoft,
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = MaterialTheme.shapes.extraSmall,
                                     border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.25f))
                                 ) {
                                     Text(
                                         text = "${activeCard.pos} • ${activeCard.ipa}",
                                         fontFamily = monoFont,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Medium,
                                         color = colors.accent,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1048,7 +1067,7 @@ fun FSRSFlashcardsWorkspace(
                                 Text(
                                     text = activeCard.translation,
                                     fontFamily = serifFont,
-                                    fontSize = 22.sp,
+                                    style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary
                                 )
@@ -1059,7 +1078,7 @@ fun FSRSFlashcardsWorkspace(
                                         LanguageCatalog.nameOf(bridge.activeTargetLanguage)
                                     ),
                                     fontFamily = uiFont,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = colors.textSecondary
                                 )
                             }
@@ -1071,7 +1090,7 @@ fun FSRSFlashcardsWorkspace(
                                 Text(
                                     text = "“$cloze”",
                                     fontFamily = serifFont,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.chatBody,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary,
                                     lineHeight = 21.sp
@@ -1080,7 +1099,7 @@ fun FSRSFlashcardsWorkspace(
                                 Text(
                                     text = "Dica: ${activeCard.translation}",
                                     fontFamily = uiFont,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = colors.accent
                                 )
                             }
@@ -1088,7 +1107,7 @@ fun FSRSFlashcardsWorkspace(
                                 Text(
                                     text = "🎧 Modo Escuta",
                                     fontFamily = uiFont,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.accent
                                 )
@@ -1134,7 +1153,7 @@ fun FSRSFlashcardsWorkspace(
                                     Text(
                                         text = "Não reconheci o áudio",
                                         fontFamily = uiFont,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = colors.warning,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -1312,9 +1331,10 @@ fun FSRSFlashcardsWorkspace(
                 spellingEvaluation = null
                 leechFeedback = null
 
-                bridge.onReviewLemmaOptimistic(
+                bridge.onReviewLemmaOptimisticInMode(
                     cardSnapshot.id,
                     rating,
+                    effectiveMode.name,
                     {
                         optimisticQueue.markSettled(cardSnapshot.id)
                         val latestReceipt = bridge.lastReviewReceiptState.value
@@ -1342,11 +1362,9 @@ fun FSRSFlashcardsWorkspace(
                         )
                     }
                 )
-                if (isFlashcardsPlugged) {
-                    bridge.onSetDifficult(
-                        cardSnapshot.id,
-                        rating == FSRSRating.AGAIN || rating == FSRSRating.HARD
-                    )
+                // PL5: só marca como difícil; nunca desmarca automaticamente (preserva a marcação manual).
+                if (isFlashcardsPlugged && (rating == FSRSRating.AGAIN || rating == FSRSRating.HARD)) {
+                    bridge.onSetDifficult(cardSnapshot.id, true)
                 }
                 if (optimisticQueue.filterVisible(filteredCards) { it.id }.isEmpty()) {
                     showSessionSummary = true
@@ -1453,14 +1471,14 @@ fun FSRSFlashcardsWorkspace(
                             text = stringResource(R.string.flashcard_leech_badge, activeCard.lapses),
                             fontFamily = uiFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = colors.warning
                         )
                         if (activeCard.mnemonicText.isNotBlank()) {
                             Text(
                                 text = "Mnemônico: ${activeCard.mnemonicText}",
                                 fontFamily = serifFont,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textPrimary,
                                 modifier = Modifier.testTag("fsrs_leech_mnemonic_text")
                             )
@@ -1548,7 +1566,7 @@ fun FSRSFlashcardsWorkspace(
                             Text(
                                 text = msg,
                                 fontFamily = uiFont,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.accent
                             )
                         }
@@ -1604,7 +1622,7 @@ fun FSRSFlashcardsWorkspace(
                     Text(
                         text = "Fórmula Ebbinghaus: R = (1 + 0.2345 · t / S)^(-0.5). O FSRS recalcula o intervalo ótimo individual de cada palavra estudada.",
                         fontFamily = uiFont,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary,
                         lineHeight = 15.sp
                     )
@@ -1625,7 +1643,7 @@ fun FSRSFlashcardsWorkspace(
                     Text(
                         text = "Frase registrada:",
                         fontFamily = uiFont,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.accent
                     )
@@ -1633,14 +1651,14 @@ fun FSRSFlashcardsWorkspace(
                     Text(
                         text = "“${activeCard.exampleSentence}”",
                         fontFamily = serifFont,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         color = colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Lema: ${activeCard.lemma} | Classe: ${activeCard.pos} | Repetições acumuladas: ${activeCard.reps}",
                         fontFamily = monoFont,
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                 }
@@ -1674,14 +1692,14 @@ fun FSRSFlashcardsWorkspace(
                             stats.reviewCount
                         ),
                         fontFamily = monoFont,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textPrimary
                     )
                     Text(
                         text = stringResource(R.string.flashcard_stats_heatmap),
                         fontFamily = uiFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                     Row(
@@ -1708,7 +1726,7 @@ fun FSRSFlashcardsWorkspace(
                         text = stringResource(R.string.flashcard_stats_forecast) +
                             ": " + stats.forecastNext7Days.joinToString(" · "),
                         fontFamily = monoFont,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                 }
@@ -1736,7 +1754,7 @@ fun FSRSFlashcardsWorkspace(
                             stringResource(R.string.flashcard_summary_time, elapsedSec) + " · " +
                             stringResource(R.string.flashcard_summary_streak, stats.currentStreakDays),
                         fontFamily = monoFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.accent
                     )
                     if (sessionHardestCards.isNotEmpty()) {
@@ -1744,14 +1762,14 @@ fun FSRSFlashcardsWorkspace(
                             text = stringResource(R.string.flashcard_summary_hardest),
                             fontFamily = uiFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = colors.textPrimary
                         )
                         sessionHardestCards.take(5).forEach { hardCard ->
                             Text(
                                 text = "• ${hardCard.lemma} — ${hardCard.translation}",
                                 fontFamily = uiFont,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textSecondary
                             )
                         }
@@ -1942,6 +1960,7 @@ private fun LemmaItem.toFSRSCard(languageCode: String? = null): FSRSCard {
         buriedUntilEpochDay = buriedUntilEpochDay,
         isIgnored = isIgnored,
         mnemonicText = mnemonicText,
-        sourceOrigin = sourceOrigin
+        sourceOrigin = sourceOrigin,
+        documentoId = documentoId
     )
 }

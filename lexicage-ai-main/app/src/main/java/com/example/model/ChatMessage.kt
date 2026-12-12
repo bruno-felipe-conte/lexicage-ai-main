@@ -48,7 +48,9 @@ data class ChatTurnError(
     val message: String,
     val canConfigureAi: Boolean = false,
     val diagnosticCode: String? = null,
-    val diagnosticEventId: String? = null
+    val diagnosticEventId: String? = null,
+    /** Conversa em que o erro ocorreu (C6): a tela só exibe erros da conversa ativa. */
+    val conversaId: String? = null
 )
 
 @Immutable

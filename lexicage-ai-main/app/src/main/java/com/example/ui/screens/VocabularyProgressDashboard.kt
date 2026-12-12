@@ -61,6 +61,9 @@ import com.example.data.RetentionPhase
 import com.example.data.RetentionStats
 import com.example.data.local.DailyRetentionSnapshot
 import com.example.model.ThemeConfig
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 /**
  * LexicalCageEvolutionChart
@@ -89,7 +92,7 @@ fun LexicalCageEvolutionChart(
 
     Surface(
         color = colors.background,
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, colors.border),
         modifier = modifier
             .fillMaxWidth()
@@ -117,7 +120,7 @@ fun LexicalCageEvolutionChart(
                         Text(
                             text = "Evolução Diária",
                             fontFamily = uiFont,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
                             maxLines = 1
@@ -131,7 +134,7 @@ fun LexicalCageEvolutionChart(
                         Text(
                             text = langHeaderText,
                             fontFamily = uiFont,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary,
                             maxLines = 1
                         )
@@ -143,13 +146,13 @@ fun LexicalCageEvolutionChart(
                 if (activeSnapshot != null) {
                     Surface(
                         color = colors.successSoft,
-                        shape = RoundedCornerShape(9999.dp),
+                        shape = CircleShape,
                         border = BorderStroke(1.dp, colors.success.copy(alpha = 0.35f))
                     ) {
                         Text(
                             text = "${activeSnapshot.dayLabel}: ${activeSnapshot.coveragePercent.toInt()}%",
                             fontFamily = monoFont,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.success,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -164,7 +167,7 @@ fun LexicalCageEvolutionChart(
                 Text(
                     text = "Sem histórico diário registrado ainda. Complete revisões para acompanhar sua curva real.",
                     fontFamily = uiFont,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -362,7 +365,7 @@ fun LexicalCageEvolutionChart(
                             Text(
                                 text = snap.dayLabel,
                                 fontFamily = monoFont,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isSelected) colors.accent else colors.textSecondary
                             )
@@ -376,7 +379,7 @@ fun LexicalCageEvolutionChart(
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
                     color = colors.card,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -437,10 +440,10 @@ fun VocabularyProgressDashboard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+            .border(1.dp, colors.border, MaterialTheme.shapes.small)
             .testTag("vocabulary_progress_dashboard"),
         colors = CardDefaults.cardColors(containerColor = colors.card),
-        shape = RoundedCornerShape(12.dp)
+        shape = MaterialTheme.shapes.small
     ) {
         Column(
             modifier = Modifier
@@ -468,14 +471,14 @@ fun VocabularyProgressDashboard(
                         Text(
                             text = "Progresso do Vocabulário",
                             fontFamily = serifFont,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "${retentionStats.totalCount} lemas persistidos offline no Room",
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
                     }
@@ -484,7 +487,7 @@ fun VocabularyProgressDashboard(
                 if (onSyncOfflineToRoom != null) {
                     Surface(
                         color = colors.accentSoft,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.4f)),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -505,7 +508,7 @@ fun VocabularyProgressDashboard(
                             Text(
                                 text = "Salvar Offline",
                                 fontFamily = uiFont,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.accent,
                                 maxLines = 1,
@@ -516,7 +519,7 @@ fun VocabularyProgressDashboard(
                 } else {
                     Surface(
                         color = colors.successSoft,
-                        shape = RoundedCornerShape(9999.dp)
+                        shape = CircleShape
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -532,7 +535,7 @@ fun VocabularyProgressDashboard(
                             Text(
                                 text = "Room Offline",
                                 fontFamily = uiFont,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.success
                             )
@@ -559,7 +562,7 @@ fun VocabularyProgressDashboard(
             // =========================================================
             Surface(
                 color = colors.background,
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -570,7 +573,7 @@ fun VocabularyProgressDashboard(
                         Text(
                             text = "Domínio das Palavras",
                             fontFamily = uiFont,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
@@ -578,7 +581,7 @@ fun VocabularyProgressDashboard(
                         Text(
                             text = "Revisões e palavras dominadas",
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
                     }
@@ -701,7 +704,7 @@ fun VocabularyProgressDashboard(
                                 Text(
                                     text = "${counts[idx]}",
                                     fontFamily = uiFont,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary
                                 )
@@ -724,7 +727,7 @@ fun VocabularyProgressDashboard(
             // =========================================================
             Surface(
                 color = colors.background,
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -750,7 +753,7 @@ fun VocabularyProgressDashboard(
                             Text(
                                 text = "Cobertura de Pareto (80/20)",
                                 fontFamily = uiFont,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary,
                                 maxLines = 1
@@ -761,12 +764,12 @@ fun VocabularyProgressDashboard(
 
                         Surface(
                             color = colors.accentSoft,
-                            shape = RoundedCornerShape(9999.dp)
+                            shape = CircleShape
                         ) {
                             Text(
                                 text = "${paretoResult.paretoCoveragePercent}% cobertura",
                                 fontFamily = uiFont,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.accent,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -780,7 +783,7 @@ fun VocabularyProgressDashboard(
                     Text(
                         text = "O top 20% dos lemas essenciais (${paretoResult.paretoTop20Count} de ${paretoResult.uniqueLemmasCount}) responde por ${paretoResult.paretoCoveragePercent}% de todas as ${paretoResult.totalTokens} palavras redigidas.",
                         fontFamily = uiFont,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary,
                         lineHeight = 15.sp
                     )
@@ -891,7 +894,7 @@ fun VocabularyProgressDashboard(
                                         Text(
                                             text = token.lemma,
                                             fontFamily = uiFont,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = if (token.isParetoEssential) FontWeight.Bold else FontWeight.Normal,
                                             color = if (token.isParetoEssential) colors.accent else colors.textPrimary
                                         )
@@ -899,7 +902,7 @@ fun VocabularyProgressDashboard(
                                         Text(
                                             text = "×${token.occurrences} (${token.cumulativePercent.toInt()}%)",
                                             fontFamily = uiFont,
-                                            fontSize = 10.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = colors.textSecondary
                                         )
                                     }
@@ -930,7 +933,7 @@ private fun LegendDot(
         Text(
             text = label,
             fontFamily = font,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.labelSmall,
             color = textColor
         )
     }

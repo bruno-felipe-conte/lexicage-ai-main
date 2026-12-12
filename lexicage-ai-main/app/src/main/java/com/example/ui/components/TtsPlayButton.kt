@@ -29,6 +29,7 @@ import com.example.ui.perf.intentPrefetch
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import androidx.compose.material3.MaterialTheme
 
 /**
  * Botão reutilizável de reprodução TTS com alvo mínimo de 48dp e suporte a prefetch (Parte B).
@@ -101,7 +102,7 @@ fun TtsPlayButton(
                 Text(
                     text = label,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.accent,
                     maxLines = 1,

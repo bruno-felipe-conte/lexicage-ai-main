@@ -214,14 +214,14 @@ fun ItalianArticleReaderWorkspace(
             ) {
                 extractedWords.forEach { w ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         color = colors.accentSoft,
                         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.3f))
                     ) {
                         Text(
                             text = w,
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.accent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

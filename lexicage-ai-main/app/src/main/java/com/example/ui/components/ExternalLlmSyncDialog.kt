@@ -65,12 +65,19 @@ import com.example.data.analytics.lexiClarityMask
 import com.example.data.sync.ExternalPromptOptions
 import com.example.data.sync.ExternalSyncCommitResult
 import com.example.data.sync.ExternalSyncDryRunPreview
+import com.example.data.tasks.BackgroundTaskCenter
 import com.example.model.ThemeConfig
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bounceClick
 import com.example.ui.theme.bouncingClickable
 import kotlinx.coroutines.delay
+import androidx.compose.material3.MaterialTheme
+
+/** Ids estáveis das tarefas da sincronização com LLM externa no sheet "Tarefas" (P15). */
+const val EXTERNAL_SYNC_ANALYZE_TASK_ID = "external-llm-sync:analyze"
+const val EXTERNAL_SYNC_COMMIT_TASK_ID = "external-llm-sync:commit"
+private const val EXTERNAL_SYNC_TASK_TITLE = "Sincronizar LLM externa"
 
 /**
  * Modal Liquid Glass da Ponte de Estudo em LLM Externa (E52 / RF-133..136).
@@ -97,7 +104,10 @@ fun ExternalLlmSyncDialog(
     initialTabIndex: Int = 0,
     externalJsonFromPicker: String? = null,
     onConsumeExternalJsonFromPicker: () -> Unit = {},
-    onPickJsonFile: (() -> Unit)? = null
+    onPickJsonFile: (() -> Unit)? = null,
+    // P15: análise e oficialização reportam progresso/conclusão/falha ao sheet "Tarefas".
+    // Mesma instância de BaseViewModel.backgroundTaskCenter; null desliga o relatório.
+    taskCenter: BackgroundTaskCenter? = BackgroundTaskCenter.global
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
@@ -146,6 +156,132 @@ fun ExternalLlmSyncDialog(
     var saveConversation by rememberSaveable { mutableStateOf(true) }
     var allowDuplicateOverride by remember { mutableStateOf(false) }
     var commitResult by remember { mutableStateOf<ExternalSyncCommitResult?>(null) }
+
+    // P15: execução de análise atual; resultados de execuções canceladas no sheet "Tarefas"
+    // (ou substituídas por uma nova análise) são descartados.
+    var analyzeGeneration by remember { mutableIntStateOf(0) }
+
+    fun runAnalyze(json: String) {
+        val generation = analyzeGeneration + 1
+        analyzeGeneration = generation
+        isAnalyzing = true
+        errorMessage = null
+        commitResult = null
+        allowDuplicateOverride = false
+        taskCenter?.start(
+            title = com.example.data.I18n.tOr("task_external_sync_title", EXTERNAL_SYNC_TASK_TITLE),
+            id = EXTERNAL_SYNC_ANALYZE_TASK_ID,
+            detail = com.example.data.I18n.tOr("task_external_sync_analyzing", "Analisando JSON da LLM externa…"),
+            onCancel = {
+                if (analyzeGeneration == generation) {
+                    analyzeGeneration = generation + 1
+                    isAnalyzing = false
+                }
+            },
+            onRetry = { runAnalyze(json) }
+        )
+        val onAnalyzeResult: (Result<ExternalSyncDryRunPreview>) -> Unit = analyzeResult@{ result ->
+            if (analyzeGeneration != generation) return@analyzeResult
+            isAnalyzing = false
+            result.onSuccess { preview ->
+                dryRunPreview = preview
+                selectedWordIndices = preview.wordPreviews.map { it.index }.toSet()
+                selectedErrorIndices = preview.payload.grammarErrors.indices.toSet()
+                saveConversation = preview.payload.summary.isNotBlank() ||
+                    preview.payload.grammarErrors.isNotEmpty() ||
+                    preview.wordPreviews.isNotEmpty()
+                taskCenter?.finish(
+                    EXTERNAL_SYNC_ANALYZE_TASK_ID,
+                    detail = com.example.data.I18n.formatOr(
+                        "task_external_sync_preview_ready",
+                        "Pré-visualização pronta: ${preview.wordPreviews.size} palavra(s), " +
+                            "${preview.payload.grammarErrors.size} erro(s)",
+                        preview.wordPreviews.size,
+                        preview.payload.grammarErrors.size
+                    )
+                )
+            }.onFailure { err ->
+                dryRunPreview = null
+                errorMessage = err.message ?: "JSON inválido."
+                taskCenter?.fail(EXTERNAL_SYNC_ANALYZE_TASK_ID, errorMessage)
+            }
+        }
+        // Falha síncrona do callback também fecha a tarefa (nenhuma saída deixa "em execução").
+        try {
+            onAnalyzeJson(json, onAnalyzeResult)
+        } catch (e: Exception) {
+            onAnalyzeResult(Result.failure(e))
+        }
+    }
+
+    fun runCommit(
+        preview: ExternalSyncDryRunPreview,
+        wordIndices: Set<Int>,
+        errorIndices: Set<Int>,
+        saveSession: Boolean,
+        allowDuplicate: Boolean
+    ) {
+        isCommitting = true
+        errorMessage = null
+        taskCenter?.start(
+            title = com.example.data.I18n.tOr("task_external_sync_title", EXTERNAL_SYNC_TASK_TITLE),
+            id = EXTERNAL_SYNC_COMMIT_TASK_ID,
+            detail = com.example.data.I18n.formatOr(
+                "task_external_sync_committing",
+                "Oficializando ${wordIndices.size} palavra(s) e ${errorIndices.size} erro(s)…",
+                wordIndices.size,
+                errorIndices.size
+            ),
+            // A oficialização é uma transação curta no Room: sem cancelamento, só "tentar de novo".
+            onCancel = null,
+            onRetry = { runCommit(preview, wordIndices, errorIndices, saveSession, allowDuplicate) }
+        )
+        // O progresso real (itens gravados) é reportado pelo BaseViewModel.commitExternalLlmSync
+        // sob o mesmo id; aqui a tarefa é aberta e fechada em toda saída.
+        var commitSettled = false
+        val onCommitResult: (Result<ExternalSyncCommitResult>) -> Unit = onCommit@{ res ->
+            if (commitSettled) return@onCommit
+            commitSettled = true
+            isCommitting = false
+            res.onSuccess { outcome ->
+                commitResult = outcome
+                if (!outcome.skippedAsDuplicate) {
+                    dryRunPreview = null
+                }
+                taskCenter?.finish(
+                    EXTERNAL_SYNC_COMMIT_TASK_ID,
+                    detail = if (outcome.skippedAsDuplicate) {
+                        com.example.data.I18n.tOr(
+                            "task_external_sync_duplicate",
+                            "Sessão já importada anteriormente (nada alterado)"
+                        )
+                    } else {
+                        com.example.data.I18n.formatOr(
+                            "task_external_sync_done",
+                            "${outcome.newWordsInserted} nova(s), ${outcome.existingWordsUpdated} atualizada(s)",
+                            outcome.newWordsInserted,
+                            outcome.existingWordsUpdated
+                        )
+                    }
+                )
+            }.onFailure { err ->
+                errorMessage = err.message ?: "Falha ao oficializar."
+                taskCenter?.fail(EXTERNAL_SYNC_COMMIT_TASK_ID, errorMessage)
+            }
+        }
+        try {
+            onCommitSync(
+                preview,
+                wordIndices,
+                errorIndices,
+                saveSession,
+                allowDuplicate,
+                onCommitResult
+            )
+        } catch (e: Exception) {
+            onCommitResult(Result.failure(e))
+        }
+    }
 
     LaunchedEffect(externalJsonFromPicker) {
         val incoming = externalJsonFromPicker
@@ -233,14 +369,14 @@ fun ExternalLlmSyncDialog(
                                 Text(
                                     text = "LLM Externa (Prompt / JSON)",
                                     fontFamily = serifFont,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary
                                 )
                                 Text(
                                     text = "Idioma ativo: $activeLanguageLabel · Contrato v1",
                                     fontFamily = uiFont,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
                             }
@@ -277,7 +413,7 @@ fun ExternalLlmSyncDialog(
                         Text(
                             text = "Escolha o contexto que a LLM externa deve receber para continuar seu estudo:",
                             fontFamily = uiFont,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary
                         )
 
@@ -306,8 +442,8 @@ fun ExternalLlmSyncDialog(
                         OutlinedTextField(
                             value = topicHint,
                             onValueChange = { topicHint = it },
-                            label = { Text("Tema da conversa externa (opcional)", fontSize = 12.sp) },
-                            placeholder = { Text("Ex: café em Roma, entrevista de trabalho", fontSize = 12.sp) },
+                            label = { Text("Tema da conversa externa (opcional)", style = MaterialTheme.typography.labelMedium) },
+                            placeholder = { Text("Ex: café em Roma, entrevista de trabalho", style = MaterialTheme.typography.labelMedium) },
                             singleLine = true,
                             shape = RoundedCornerShape(tokens.radiusMedium),
                             colors = textFieldColors,
@@ -326,7 +462,7 @@ fun ExternalLlmSyncDialog(
                             Text(
                                 text = "Privacidade: nenhuma chave de API ou histórico completo é incluído no prompt. Ao encerrar fora do app, peça `/exportar`.",
                                 fontFamily = uiFont,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 modifier = Modifier.padding(10.dp)
                             )
@@ -350,7 +486,7 @@ fun ExternalLlmSyncDialog(
                                 Text(
                                     text = generatedPrompt,
                                     fontFamily = monoFont,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     lineHeight = 16.sp,
                                     color = colors.textPrimary
                                 )
@@ -422,11 +558,11 @@ fun ExternalLlmSyncDialog(
                                 dryRunPreview = null
                                 commitResult = null
                             },
-                            label = { Text("JSON `lexicage_sync_v1` da LLM externa", fontSize = 12.sp) },
+                            label = { Text("JSON `lexicage_sync_v1` da LLM externa", style = MaterialTheme.typography.labelMedium) },
                             placeholder = {
                                 Text(
                                     "Cole aqui o bloco JSON gerado ao digitar /exportar...",
-                                    fontSize = 12.sp
+                                    style = MaterialTheme.typography.labelMedium
                                 )
                             },
                             shape = RoundedCornerShape(tokens.radiusMedium),
@@ -443,26 +579,7 @@ fun ExternalLlmSyncDialog(
                             icon = Icons.Default.AutoAwesome,
                             isLoading = isAnalyzing,
                             enabled = rawJsonInput.isNotBlank() && !isAnalyzing && !isCommitting,
-                            onClick = {
-                                isAnalyzing = true
-                                errorMessage = null
-                                commitResult = null
-                                allowDuplicateOverride = false
-                                onAnalyzeJson(rawJsonInput) { result ->
-                                    isAnalyzing = false
-                                    result.onSuccess { preview ->
-                                        dryRunPreview = preview
-                                        selectedWordIndices = preview.wordPreviews.map { it.index }.toSet()
-                                        selectedErrorIndices = preview.payload.grammarErrors.indices.toSet()
-                                        saveConversation = preview.payload.summary.isNotBlank() ||
-                                            preview.payload.grammarErrors.isNotEmpty() ||
-                                            preview.wordPreviews.isNotEmpty()
-                                    }.onFailure { err ->
-                                        dryRunPreview = null
-                                        errorMessage = err.message ?: "JSON inválido."
-                                    }
-                                }
-                            },
+                            onClick = { runAnalyze(rawJsonInput) },
                             theme = theme,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -493,7 +610,7 @@ fun ExternalLlmSyncDialog(
                                     Text(
                                         text = errText,
                                         fontFamily = uiFont,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = colors.textPrimary
                                     )
                                 }
@@ -518,7 +635,7 @@ fun ExternalLlmSyncDialog(
                                             text = "Sessão já importada anteriormente (idempotência).",
                                             fontFamily = uiFont,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = colors.textPrimary
                                         )
                                         SyncCheckboxRow(
@@ -548,20 +665,20 @@ fun ExternalLlmSyncDialog(
                                         text = "Pré-visualização: ${preview.payload.title}",
                                         fontFamily = serifFont,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = colors.textPrimary
                                     )
                                     Text(
                                         text = "$newCount nova(s) · $updateCount atualização(ões) · $errCount erro(s) · idioma ${preview.payload.language.uppercase()}",
                                         fontFamily = monoFont,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = colors.accent
                                     )
                                     if (preview.payload.summary.isNotBlank()) {
                                         Text(
                                             text = preview.payload.summary,
                                             fontFamily = uiFont,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = colors.textSecondary,
                                             maxLines = 3,
                                             overflow = TextOverflow.Ellipsis
@@ -581,7 +698,7 @@ fun ExternalLlmSyncDialog(
                                             text = "Palavras detectadas:",
                                             fontFamily = uiFont,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = colors.textPrimary
                                         )
                                         preview.wordPreviews.forEach { wp ->
@@ -623,7 +740,7 @@ fun ExternalLlmSyncDialog(
                                                         },
                                                         fontFamily = uiFont,
                                                         fontWeight = FontWeight.Medium,
-                                                        fontSize = 12.sp,
+                                                        style = MaterialTheme.typography.labelMedium,
                                                         color = colors.textPrimary,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
@@ -632,7 +749,7 @@ fun ExternalLlmSyncDialog(
                                                         Text(
                                                             text = wp.input.example,
                                                             fontFamily = uiFont,
-                                                            fontSize = 11.sp,
+                                                            style = MaterialTheme.typography.labelSmall,
                                                             color = colors.textSecondary,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
@@ -654,7 +771,7 @@ fun ExternalLlmSyncDialog(
                                             text = "Erros gramaticais:",
                                             fontFamily = uiFont,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = colors.textPrimary
                                         )
                                         preview.payload.grammarErrors.forEachIndexed { idx, errItem ->
@@ -686,7 +803,7 @@ fun ExternalLlmSyncDialog(
                                                         text = "${errItem.rule}: ${errItem.snippet} → ${errItem.correction}",
                                                         fontFamily = uiFont,
                                                         fontWeight = FontWeight.Medium,
-                                                        fontSize = 12.sp,
+                                                        style = MaterialTheme.typography.labelMedium,
                                                         color = colors.textPrimary,
                                                         maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis
@@ -695,7 +812,7 @@ fun ExternalLlmSyncDialog(
                                                         Text(
                                                             text = errItem.explanation,
                                                             fontFamily = uiFont,
-                                                            fontSize = 11.sp,
+                                                            style = MaterialTheme.typography.labelSmall,
                                                             color = colors.textSecondary,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
@@ -717,25 +834,13 @@ fun ExternalLlmSyncDialog(
                                         isLoading = isCommitting,
                                         enabled = canCommit,
                                         onClick = {
-                                            isCommitting = true
-                                            errorMessage = null
-                                            onCommitSync(
+                                            runCommit(
                                                 preview,
                                                 selectedWordIndices,
                                                 selectedErrorIndices,
                                                 saveConversation,
                                                 allowDuplicateOverride
-                                            ) { res ->
-                                                isCommitting = false
-                                                res.onSuccess { outcome ->
-                                                    commitResult = outcome
-                                                    if (!outcome.skippedAsDuplicate) {
-                                                        dryRunPreview = null
-                                                    }
-                                                }.onFailure { err ->
-                                                    errorMessage = err.message ?: "Falha ao oficializar."
-                                                }
-                                            }
+                                            )
                                         },
                                         theme = theme,
                                         modifier = Modifier
@@ -772,7 +877,7 @@ fun ExternalLlmSyncDialog(
                                             text = "Oficializado! ${outcome.newWordsInserted} nova(s), ${outcome.existingWordsUpdated} atualizada(s), ${outcome.fsrsReviewsApplied} FSRS, ${outcome.grammarErrorsRecorded} erro(s).",
                                             fontFamily = uiFont,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = colors.textPrimary
                                         )
                                     }
@@ -815,7 +920,7 @@ private fun SyncCheckboxRow(
         Text(
             text = label,
             fontFamily = LexiFonts.Ui,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelMedium,
             color = colors.textPrimary,
             modifier = Modifier.weight(1f)
         )

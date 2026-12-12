@@ -50,7 +50,8 @@ class ThemeContrastAccessibilityTest {
         ThemeConfig.fromJson(ThemeConfig.NORDIC_SAGE_LIGHT_JSON),
         ThemeConfig.fromJson(ThemeConfig.ESPRESSO_DARK_JSON),
         ThemeConfig.fromJson(ThemeConfig.MIDNIGHT_OBSIDIAN_DARK_JSON),
-        ThemeConfig.fromJson(ThemeConfig.NORDIC_FOREST_DARK_JSON)
+        ThemeConfig.fromJson(ThemeConfig.NORDIC_FOREST_DARK_JSON),
+        ThemeConfig.fromJson(ThemeConfig.AGENT_DARK_JSON)
     )
 
     @Test

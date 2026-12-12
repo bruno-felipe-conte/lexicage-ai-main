@@ -260,7 +260,7 @@ fun GradedStorytellerWorkspace(
                 Text(
                     text = notice,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )

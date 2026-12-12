@@ -61,6 +61,7 @@ import com.example.speech.VoiceConversationManager
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import kotlin.math.roundToInt
+import com.example.ui.theme.chipLabel
 
 /**
  * Modal de prática de Shadowing genérico no idioma-alvo ativo (D1 / RF-154).
@@ -182,7 +183,7 @@ fun ShadowingPracticeDialog(
                 Text(
                     text = stringResource(R.string.shadowing_no_target_lang),
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     color = colors.warning
                 )
             }
@@ -205,7 +206,7 @@ fun ShadowingPracticeDialog(
                         Text(
                             text = stringResource(R.string.shadowing_reference_label),
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textSecondary
                         )
@@ -223,7 +224,7 @@ fun ShadowingPracticeDialog(
                         Text(
                             text = referenceText,
                             fontFamily = LexiFonts.Reading,
-                            fontSize = 16.sp,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary
                         )
                     } else {
@@ -251,7 +252,7 @@ fun ShadowingPracticeDialog(
                                     Text(
                                         text = token.displayWord,
                                         fontFamily = LexiFonts.Reading,
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = fg,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -279,7 +280,7 @@ fun ShadowingPracticeDialog(
                         Text(
                             text = stringResource(R.string.shadowing_score_label, eval.score, werPercent),
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             fontWeight = FontWeight.Bold,
                             color = if (eval.score >= 80) colors.success else colors.warning
                         )
@@ -287,7 +288,7 @@ fun ShadowingPracticeDialog(
                             Text(
                                 text = "${stringResource(R.string.shadowing_spoken_label)} ${eval.spokenText}",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textSecondary
                             )
                         }
@@ -300,7 +301,7 @@ fun ShadowingPracticeDialog(
                 Text(
                     text = err,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.error
                 )
             }

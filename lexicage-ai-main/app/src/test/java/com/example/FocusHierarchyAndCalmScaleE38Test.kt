@@ -12,10 +12,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -161,8 +167,7 @@ class FocusHierarchyAndCalmScaleE38Test {
 
         val tags = listOf(
             "chat_doc_language_chip",
-            "chat_word_count_pill",
-            "chat_audio_controls_toggle"
+            "chat_word_count_pill"
         )
         val tops = tags.map { tag ->
             val node = composeRule.onNodeWithTag(tag)
@@ -175,6 +180,51 @@ class FocusHierarchyAndCalmScaleE38Test {
         }
         val maxTopDiff = (tops.maxOrNull() ?: 0f) - (tops.minOrNull() ?: 0f)
         assertTrue("Header controls wrapped across rows: topDiff=$maxTopDiff", abs(maxTopDiff) <= 4f)
+
+        // O antigo "⚙ Ações do chat" (chat_audio_controls_toggle) saiu do cabeçalho (estilo Gemini):
+        // a tag agora envolve o "+" do composer, que abre o sheet "Ferramentas da sessão".
+        val audioToggle = composeRule.onNodeWithTag("chat_audio_controls_toggle")
+        audioToggle.assertIsDisplayed()
+        val audioBounds = audioToggle.getUnclippedBoundsInRoot()
+        assertTrue("chat_audio_controls_toggle height=${audioBounds.height} < 48dp", audioBounds.height >= 47.9.dp)
+        assertTrue("chat_audio_controls_toggle width=${audioBounds.width} < 48dp", audioBounds.width >= 47.9.dp)
+        assertTrue("chat_audio_controls_toggle clipped right=${audioBounds.right} > 361dp", audioBounds.right <= 361.dp)
+        assertTrue("chat_audio_controls_toggle clipped left=${audioBounds.left} < -0.5dp", audioBounds.left >= (-0.5).dp)
+        assertTrue(
+            "chat_audio_controls_toggle should sit below the header (composer), top=${audioBounds.top} header bottom=${headerBounds.bottom}",
+            audioBounds.top >= headerBounds.bottom - 0.5.dp
+        )
+        assertTrue(
+            composeRule.onAllNodesWithTag("chat_tetris_toggle_btn").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithTag("chat_global_translation_toggle").fetchSemanticsNodes().isEmpty()
+        )
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        listOf(
+            "chat_tetris_toggle_btn",
+            "chat_global_translation_toggle",
+            "audio_hint_button",
+            "auditory_focus_toggle"
+        ).forEach { tag ->
+            val b = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertTrue("$tag height=${b.height} < 48dp", b.height >= 47.9.dp)
+            assertTrue("$tag clipped right=${b.right} > 361dp", b.right <= 361.dp)
+            assertTrue("$tag clipped left=${b.left} < -0.5dp", b.left >= (-0.5).dp)
+            assertTrue("$tag should not live in the header", b.top >= headerBounds.bottom - 0.5.dp)
+        }
+        // Tag padrão (contêiner externo) e tag legada (linha clicável) existem uma única vez cada.
+        composeRule.onAllNodesWithTag("session_tool_tetris").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("chat_tetris_toggle_btn").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("session_tool_auditory_focus").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("auditory_focus_toggle").assertCountEquals(1)
+        // Linhas liga/desliga são anunciadas como Switch com estado (TalkBack / assertIsOn/Off).
+        composeRule.onNodeWithTag("auditory_focus_toggle")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+        // Ações únicas (não toggle) continuam como botão, sem estado liga/desliga.
+        composeRule.onNodeWithTag("audio_hint_button")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
     }
 }
 
@@ -201,22 +251,27 @@ class MainActivityFocusHierarchyE38Test {
     fun mainActivity_topBarContextualAndSilentDockAllFiveTabs48dp() {
         activityRule.waitForIdle()
 
-        // 5 abas no Drawer todas >= 48dp (Bottom Dock oculto em NAV_STYLE=DRAWER)
+        // P13: 3 destinos no Drawer (Biblioteca, Conversa, Você) todos >= 48dp (Bottom Dock oculto
+        // em NAV_STYLE=DRAWER). Escrita é sub-aba da Biblioteca; a loja de plugins fica no "Todos"
+        // da faixa de plugins do drawer (recolhida por padrão) e na sub-aba Ferramentas de Você.
         activityRule.onNodeWithTag("lexi_bottom_dock_container").assertDoesNotExist()
         activityRule.onNodeWithTag("chat_sessions_button").performClick()
         activityRule.waitForIdle()
 
-        val allTabs = listOf(
+        val drawerDestinations = listOf(
             "tab_button_lexico",
             "tab_button_conversa",
-            "tab_button_escrita",
-            "tab_button_ajustes",
-            "tab_button_plugins"
+            "tab_button_ajustes"
         )
-        allTabs.forEach { tabTag ->
+        drawerDestinations.forEach { tabTag ->
             val b = activityRule.onNodeWithTag(tabTag).getUnclippedBoundsInRoot()
             assertTrue("$tabTag height=${b.height} < 48dp", b.height >= 47.9.dp)
         }
+        // Expande a faixa de plugins para expor tab_button_plugins (permanece expandida).
+        activityRule.onNodeWithTag("drawer_plugins_expand_toggle").performClick()
+        activityRule.waitForIdle()
+        val pluginsBounds = activityRule.onNodeWithTag("tab_button_plugins").getUnclippedBoundsInRoot()
+        assertTrue("tab_button_plugins height=${pluginsBounds.height} < 48dp", pluginsBounds.height >= 47.9.dp)
 
         // Léxico exibe TopBar FULL com cobertura Pareto e botão + Conteúdo
         activityRule.onNodeWithTag("tab_button_lexico").performClick()
@@ -225,17 +280,25 @@ class MainActivityFocusHierarchyE38Test {
         activityRule.onNodeWithTag("import_doc_button").assertDoesNotExist()
         val fullTopBarHeight = activityRule.onNodeWithTag("global_top_bar").getUnclippedBoundsInRoot().height
 
-        // Demais abas usam TopBar COMPACT sem barra Pareto e estritamente mais baixa
+        // Sub-aba Escrita (seletor da Biblioteca) também com alvo >= 48dp
+        val escritaBounds = activityRule.onNodeWithTag("tab_button_escrita").getUnclippedBoundsInRoot()
+        assertTrue("tab_button_escrita height=${escritaBounds.height} < 48dp", escritaBounds.height >= 47.9.dp)
+
+        // Demais destinos/sub-abas usam TopBar COMPACT sem barra Pareto e estritamente mais baixa.
+        // Cada entrada é o caminho de tags tocado depois de abrir o Drawer.
         listOf(
-            "tab_button_conversa",
-            "tab_button_escrita",
-            "tab_button_ajustes",
-            "tab_button_plugins"
-        ).forEach { tabTag ->
+            listOf("tab_button_conversa"),
+            listOf("tab_button_lexico", "tab_button_escrita"),
+            listOf("tab_button_ajustes", "voce_subtab_ajustes"),
+            listOf("tab_button_plugins")
+        ).forEach { path ->
+            val tabTag = path.last()
             activityRule.onNodeWithTag("chat_sessions_button").performClick()
             activityRule.waitForIdle()
-            activityRule.onNodeWithTag(tabTag).performClick()
-            activityRule.waitForIdle()
+            path.forEach { step ->
+                activityRule.onNodeWithTag(step).performClick()
+                activityRule.waitForIdle()
+            }
             activityRule.onNodeWithTag("top_bar_pareto_coverage_section").assertDoesNotExist()
             val compactHeight = activityRule.onNodeWithTag("global_top_bar").getUnclippedBoundsInRoot().height
             assertTrue(

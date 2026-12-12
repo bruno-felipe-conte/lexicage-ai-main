@@ -94,7 +94,12 @@ class ExternalLlmSyncManager(
         selectedErrorIndices: Set<Int>,
         saveConversation: Boolean,
         boardSize: TetrisBoardSize = TetrisBoardSize.STANDARD_8X8,
-        allowDuplicateOverride: Boolean = false
+        allowDuplicateOverride: Boolean = false,
+        /**
+         * Progresso real da oficialização (itens gravados / total de palavras + erros
+         * selecionados), chamado na thread de IO. O chamador limita a frequência na UI.
+         */
+        onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): Result<ExternalSyncCommitResult> = withContext(Dispatchers.IO) {
         try {
             val payload = preview.payload
@@ -124,6 +129,14 @@ class ExternalLlmSyncManager(
             var usagesRecorded = 0
             var grammarErrorsRecorded = 0
             var distinctPracticed: List<String> = emptyList()
+
+            val progressTotal = selectedWords.size + selectedErrors.size
+            var progressDone = 0
+            fun reportProgress() {
+                if (onProgress == null || progressTotal <= 0) return
+                runCatching { onProgress?.invoke(progressDone, progressTotal) }
+            }
+            reportProgress()
 
             db.withTransaction {
                 if (selectedWords.isNotEmpty() || saveConversation) {
@@ -302,6 +315,8 @@ class ExternalLlmSyncManager(
                     if (w.usedCorrectly == true || w.rating != null) {
                         practicedWords.add(w.lemma)
                     }
+                    progressDone++
+                    reportProgress()
                 }
 
                 distinctPracticed = practicedWords
@@ -335,9 +350,16 @@ class ExternalLlmSyncManager(
                                 )
                             )
                             grammarErrorsRecorded++
+                            progressDone++
+                            reportProgress()
                         }
                     }
                 }
+            }
+            if (progressDone < progressTotal) {
+                // Erros sem conversa de destino não são gravados; a barra fecha mesmo assim.
+                progressDone = progressTotal
+                reportProgress()
             }
 
             markImported(payload.sessionKey, payload.contentHash)

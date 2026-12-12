@@ -168,7 +168,8 @@ class DocumentArchitectureAndMigrationI02Test {
 
     @Test
     fun migration_8_to_9_preservesAllDataSetsWordCountSentinelAndEnablesFts4Triggers() = runBlocking {
-        val dbName = "test_migration_v8_v9_${UUID.randomUUID()}.db"
+        // Nome curto: no Windows o caminho do .db não pode passar de 260 caracteres (MAX_PATH).
+        val dbName = "m89_${UUID.randomUUID().toString().take(8)}.db"
         createdDbNames.add(dbName)
 
         val helper = object : SQLiteOpenHelper(context, dbName, null, 8) {
@@ -478,7 +479,8 @@ class DocumentArchitectureAndMigrationI02Test {
 
     @Test
     fun rf208_migration16to17_preservesWordCardCache_andAddsPtBrPronunciationColumnsIdempotently() {
-        val dbName = "mig_16_17_${UUID.randomUUID()}.db"
+        // Nome curto: no Windows o caminho do .db não pode passar de 260 caracteres (MAX_PATH).
+        val dbName = "m1617_${UUID.randomUUID().toString().take(8)}.db"
         createdDbNames += dbName
         val v16SchemaFile = listOf(
             java.io.File("schemas/com.example.data.local.LexiCageDatabase/16.json"),

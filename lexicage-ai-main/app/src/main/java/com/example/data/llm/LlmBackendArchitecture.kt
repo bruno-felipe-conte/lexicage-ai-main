@@ -6,8 +6,19 @@ import com.example.data.diagnostics.AppErrorReporter
 import com.example.data.diagnostics.ErrorDomain
 import com.example.data.diagnostics.ErrorSeverity
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
@@ -65,8 +76,173 @@ data class LlmRequest(
     val temperature: Double = 0.6,
     val maxTokens: Int = 500,
     val json: Boolean = false,
-    val schema: JSONObject? = null
+    val schema: JSONObject? = null,
+    /**
+     * Orçamento de raciocínio solicitado (ADR 0058). Só é enviado como
+     * `generationConfig.thinkingConfig.thinkingBudget` para modelos Gemini da allowlist
+     * [GeminiThinkingPolicy]; nunca é injetado globalmente.
+     */
+    val thinkingBudget: Int? = null,
+    /**
+     * Modelo Gemini a usar no lugar de `LLMConfig.geminiSelectedModel` (ex.: modelo de análise da Fase 2).
+     * Ignorado pelos demais backends. Não dispara troca automática do modelo salvo do usuário.
+     */
+    val geminiModelOverride: String? = null,
+    /**
+     * Piso de `maxTokens` aplicado quando a requisição cai num backend de nuvem/remoto (não-NATIVE).
+     * Permite usar orçamento curto on-device sem violar `maxTokens >= 2048` em nuvem (AGENTS.md).
+     */
+    val cloudMaxTokens: Int? = null
 )
+
+/** Ajusta a requisição ao backend que vai executá-la (piso de tokens em nuvem). */
+internal fun LlmRequest.forBackend(backendId: String): LlmRequest {
+    val cloudFloor = cloudMaxTokens ?: return this
+    if (backendId == LlmBackend.ID_NATIVE) return this
+    return if (maxTokens >= cloudFloor) this else copy(maxTokens = cloudFloor)
+}
+
+/**
+ * Allowlist explícita para `thinkingConfig` (ADR 0058, revisa sem revogar a regra do AGENTS.md):
+ * o campo só é enviado para IDs exatos sabidamente compatíveis. Modelos fora da lista
+ * (ex.: `gemini-3.5-flash-lite`, `gemini-4-hydrogen`) nunca recebem o campo.
+ */
+object GeminiThinkingPolicy {
+    val THINKING_BUDGET_ALLOWLIST: Set<String> = setOf(
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite"
+    )
+
+    fun supportsThinkingBudget(model: String): Boolean =
+        model.trim().lowercase(java.util.Locale.ROOT).removePrefix("models/") in THINKING_BUDGET_ALLOWLIST
+
+    /** HTTP 400 cujo detalhe menciona o campo de raciocínio (ex.: `thinking_config`, `thinkingBudget`). */
+    fun isThinkingConfigRejection(detail: String?): Boolean {
+        val lower = detail?.lowercase(java.util.Locale.ROOT).orEmpty()
+        if (lower.isBlank()) return false
+        return lower.contains("thinking")
+    }
+}
+
+/**
+ * Cão de guarda do primeiro chunk SSE (ADR 0058): se nenhum evento `data:` chegar em
+ * [timeoutMs] desde o envio, cancela a [Call] para que a cadeia avance sem esperar o readTimeout.
+ */
+internal class FirstChunkWatchdog private constructor(private val call: Call) {
+    @Volatile
+    var timedOut: Boolean = false
+        private set
+
+    @Volatile
+    private var received: Boolean = false
+
+    @Volatile
+    private var job: Job? = null
+
+    fun markReceived() {
+        if (!received) {
+            received = true
+            job?.cancel()
+        }
+    }
+
+    fun cancel() {
+        job?.cancel()
+    }
+
+    companion object {
+        private val watchdogScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        fun start(call: Call, timeoutMs: Long): FirstChunkWatchdog {
+            val watchdog = FirstChunkWatchdog(call)
+            if (timeoutMs > 0L) {
+                watchdog.job = watchdogScope.launch {
+                    delay(timeoutMs)
+                    if (!watchdog.received) {
+                        watchdog.timedOut = true
+                        runCatching { call.cancel() }
+                    }
+                }
+            }
+            return watchdog
+        }
+    }
+}
+
+internal const val DEFAULT_MAX_CANDIDATE_MODELS = 3
+internal const val DEFAULT_FIRST_CHUNK_TIMEOUT_MS = 8_000L
+
+/** Prazo do 1º chunk para modelos que pensam antes de responder (equivale ao readTimeout de 25s). */
+internal const val THINKING_FIRST_CHUNK_TIMEOUT_MS = 25_000L
+
+/** Prazo maior para provedores com fila (OpenRouter free envia só comentários SSE enquanto espera). */
+internal const val QUEUED_PROVIDER_FIRST_CHUNK_TIMEOUT_MS = 20_000L
+
+/**
+ * Prazo do watchdog de 1º chunk no Gemini: o prazo curto só vale quando o pedido leva
+ * `thinkingBudget` (allowlist); demais modelos pensam antes do 1º evento SSE. `<= 0` mantém desligado.
+ */
+internal fun geminiFirstChunkTimeoutMs(baseTimeoutMs: Long, attemptWithThinking: Boolean): Long = when {
+    baseTimeoutMs <= 0L -> 0L
+    attemptWithThinking -> baseTimeoutMs
+    else -> maxOf(baseTimeoutMs, THINKING_FIRST_CHUNK_TIMEOUT_MS)
+}
+
+/**
+ * Prazo do watchdog de 1º chunk em APIs OpenAI-compat: desligado (0) para endpoints locais/LAN
+ * (prefill em CPU pode passar de 8s) e mais longo para OpenRouter (fila). `<= 0` mantém desligado.
+ */
+internal fun openAiCompatFirstChunkTimeoutMs(baseTimeoutMs: Long, isRemote: Boolean, baseUrl: String): Long = when {
+    baseTimeoutMs <= 0L || !isRemote -> 0L
+    baseUrl.contains("openrouter.ai", ignoreCase = true) -> maxOf(baseTimeoutMs, QUEUED_PROVIDER_FIRST_CHUNK_TIMEOUT_MS)
+    else -> baseTimeoutMs
+}
+
+/**
+ * C1 (relatório 2026-12-12): o streaming não tem mais prazo global. Cada tentativa tem
+ * (a) prazo até o 1º texto = `timeoutMs` do chamador e (b) prazo de inatividade entre deltas.
+ * Ao estourar (b) com texto já acumulado, a tentativa é concluída como `Ok(parcial)` em vez de
+ * descartar o que o aluno já leu.
+ */
+internal const val STREAM_INACTIVITY_TIMEOUT_MS = 20_000L
+internal const val NATIVE_STREAM_INACTIVITY_TIMEOUT_MS = 45_000L
+internal const val STREAM_WATCHDOG_TICK_MS = 250L
+
+/**
+ * S1: corpo de erro HTTP só entra em log depois de redigido (chaves/tokens) e truncado — em release
+ * `Log.w` é removido pelo R8 (`-assumenosideeffects`), mas em debug/logcat compartilhado isso evita vazar
+ * a chave ecoada por alguns provedores em respostas 401/403.
+ */
+internal fun redactedHttpDetail(detail: String?): String =
+    com.example.data.diagnostics.SensitiveDataRedactor.redact(detail.orEmpty()).take(240)
+
+/**
+ * C7: executa [block] garantindo que, se a coroutine atual for cancelada enquanto o corpo estiver
+ * bloqueado em leitura síncrona (`readUtf8Line`), a [Call] OkHttp seja cancelada imediatamente,
+ * liberando o socket em vez de esperar o `readTimeout`.
+ */
+internal suspend inline fun <T> Call.cancelOnCoroutineCancellation(block: () -> T): T {
+    val ctx = currentCoroutineContext()
+    val parent = ctx[Job]
+    val call = this
+    val watcher = CoroutineScope(ctx).launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            awaitCancellation()
+        } catch (ce: CancellationException) {
+            if (parent?.isCancelled == true) runCatching { call.cancel() }
+            throw ce
+        }
+    }
+    try {
+        return block()
+    } finally {
+        watcher.cancel()
+    }
+}
+
+/** Intervalo mínimo entre snapshots acumulados emitidos pelo streaming (#14 / ADR 0058). */
+internal const val STREAM_EMIT_INTERVAL_MS = 48L
+private const val STREAM_EMIT_INTERVAL_NS = STREAM_EMIT_INTERVAL_MS * 1_000_000L
 
 /**
  * Execução assíncrona de [Call] com cancelamento cooperativo real de coroutines.
@@ -269,7 +445,15 @@ class GeminiLlmBackend(
     private val maxNon404Attempts: Int = 2,
     private val perAttemptTimeoutMs: Long = 25_000L,
     private val clockMs: () -> Long = System::currentTimeMillis,
-    private val delayFn: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) }
+    private val delayFn: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    /** Máximo de modelos candidatos na lista inicial de fallback (ADR 0058). */
+    private val maxCandidateModels: Int = DEFAULT_MAX_CANDIDATE_MODELS,
+    /** Tempo máximo até o 1º chunk SSE no streaming (ADR 0058). `<= 0` desliga. */
+    private val firstChunkTimeoutMs: Long = DEFAULT_FIRST_CHUNK_TIMEOUT_MS,
+    /** Leitura do último modelo que funcionou para uma chave de provedor (persistência opcional). */
+    private val lastWorkingModelLoader: (String) -> String? = { null },
+    /** Gravação do último modelo que funcionou para uma chave de provedor (persistência opcional). */
+    private val lastWorkingModelSaver: (String, String) -> Unit = { _, _ -> }
 ) : LlmBackend {
 
     override val id: String = LlmBackend.ID_GEMINI
@@ -277,6 +461,9 @@ class GeminiLlmBackend(
 
     @Volatile
     private var lastHealthyModel: String? = null
+
+    /** Modelo saudável memorizado por modelo primário (evita que a Fase 2 contamine a Fase 1). */
+    private val healthyByPrimary = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private val modelCooldownUntilMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
@@ -289,9 +476,26 @@ class GeminiLlmBackend(
 
     internal fun currentHealthyModel(): String? = lastHealthyModel
 
-    private fun recordModelHealthy(model: String) {
+    private fun primaryKey(primary: String): String = primary.trim().lowercase(java.util.Locale.ROOT)
+
+    private fun storeKey(primary: String): String = "${LlmBackend.ID_GEMINI}::${primaryKey(primary)}"
+
+    private fun resolvePrimaryModel(req: LlmRequest, cfg: LLMConfig): String =
+        req.geminiModelOverride?.trim()?.takeIf { it.isNotBlank() }
+            ?: cfg.geminiSelectedModel.trim().ifBlank { LLMManager.DEFAULT_GEMINI_FALLBACK_MODEL }
+
+    /**
+     * @param bindToPrimary `false` quando o primário só falhou pelo watchdog de 1º chunk (falha
+     * transitória, não definitiva): o fallback não passa à frente da escolha do usuário.
+     */
+    private fun recordModelHealthy(primary: String, model: String, bindToPrimary: Boolean = true) {
         lastHealthyModel = model
         modelCooldownUntilMs.remove(model)
+        if (!bindToPrimary) return
+        val previous = healthyByPrimary.put(primaryKey(primary), model)
+        if (previous == null || !previous.equals(model, ignoreCase = true)) {
+            runCatching { lastWorkingModelSaver(storeKey(primary), model) }
+        }
     }
 
     private fun recordModelCooldown(model: String, httpCode: Int, retryAfterHeader: String?): Long {
@@ -308,10 +512,14 @@ class GeminiLlmBackend(
         return retryAfterSec?.let { (it * 1_000L).coerceIn(100L, 2_000L) } ?: (250L + (jitterMs % 250L))
     }
 
-    private fun initialCandidateModels(cfg: LLMConfig): List<String> {
-        val primary = cfg.geminiSelectedModel.trim().ifBlank { LLMManager.DEFAULT_GEMINI_FALLBACK_MODEL }
+    private fun initialCandidateModels(primary: String): List<String> {
         val discovered = runCatching { discoveredModelsProvider() }.getOrDefault(emptyList())
-        val healthy = lastHealthyModel?.takeIf { it.isNotBlank() && !isModelInCooldown(it) }
+        val healthy = healthyByPrimary[primaryKey(primary)]?.takeIf { it.isNotBlank() && !isModelInCooldown(it) }
+        // Último modelo que funcionou em sessões anteriores: dica secundária logo após o primário
+        // (nunca à frente da escolha do usuário após reiniciar o app).
+        val remembered = runCatching { lastWorkingModelLoader(storeKey(primary)) }.getOrNull()
+            ?.trim()
+            ?.takeIf { it.isNotBlank() && !isModelInCooldown(it) }
         val stableFallbacks = listOf(
             LLMManager.DEFAULT_GEMINI_FALLBACK_MODEL,
             "gemini-3.5-flash-lite",
@@ -321,22 +529,23 @@ class GeminiLlmBackend(
             "gemini-2.5-flash-lite",
             "gemini-flash-latest"
         )
-        val raw = (listOfNotNull(healthy) + listOf(primary) + discovered + stableFallbacks)
+        val raw = (listOfNotNull(healthy) + listOf(primary) + listOfNotNull(remembered) + discovered + stableFallbacks)
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .distinct()
             .take(12)
         val ready = raw.filterNot { isModelInCooldown(it) }
         val cooling = raw.filter { isModelInCooldown(it) }
-        return (ready + cooling)
+        return (ready + cooling).take(maxCandidateModels.coerceAtLeast(1))
     }
 
     override suspend fun complete(req: LlmRequest, cfg: LLMConfig): LlmResult {
         val apiKey = keyResolver(cfg).trim()
         if (apiKey.isBlank()) return LlmResult.Fail(LlmError.NotConfigured, id)
 
-        val primary = cfg.geminiSelectedModel.trim().ifBlank { LLMManager.DEFAULT_GEMINI_FALLBACK_MODEL }
-        val candidates = initialCandidateModels(cfg).toMutableList()
+        val primary = resolvePrimaryModel(req, cfg)
+        val notifyAutoSwitch = req.geminiModelOverride.isNullOrBlank()
+        val candidates = initialCandidateModels(primary).toMutableList()
         val tried = mutableSetOf<String>()
         var refreshedOn404 = false
 
@@ -350,6 +559,8 @@ class GeminiLlmBackend(
             try {
                 var attemptWithSchema = req.schema != null
                 var attemptWithJsonMime = req.json
+                var attemptWithThinking = req.thinkingBudget != null &&
+                    GeminiThinkingPolicy.supportsThinkingBudget(model)
                 var backoffWaitMs = 0L
                 var stopAfterFailure = false
                 var retrySameModel: Boolean
@@ -359,7 +570,8 @@ class GeminiLlmBackend(
                     val bodyStr = buildGeminiRequestBody(
                         req = req,
                         includeJsonMimeType = attemptWithJsonMime,
-                        includeSchema = attemptWithSchema
+                        includeSchema = attemptWithSchema,
+                        includeThinkingConfig = attemptWithThinking
                     ) ?: return LlmResult.Fail(LlmError.Parse, id)
 
                     val request = Request.Builder()
@@ -387,12 +599,18 @@ class GeminiLlmBackend(
                             val retryHeader = resp.header("Retry-After")
                             val mapped = mapHttpError(resp.code, retryHeader, detail)
                             lastError = mapped
-                            Log.w(TAG, "Gemini ($model) HTTP ${resp.code}: ${detail.orEmpty()}")
+                            Log.w(TAG, "Gemini ($model) HTTP ${resp.code}: ${redactedHttpDetail(detail)}")
                             if (mapped is LlmError.Auth) {
                                 earlyReturn = LlmResult.Fail(mapped, id)
                                 return@use
                             }
                             if (resp.code == 400) {
+                                if (attemptWithThinking && GeminiThinkingPolicy.isThinkingConfigRejection(detail)) {
+                                    // ADR 0058: refaz UMA vez sem thinkingConfig no mesmo modelo.
+                                    attemptWithThinking = false
+                                    retrySameModel = true
+                                    return@use
+                                }
                                 if (attemptWithSchema) {
                                     attemptWithSchema = false
                                     retrySameModel = true
@@ -410,7 +628,9 @@ class GeminiLlmBackend(
                                 if (!refreshedOn404) {
                                     refreshedOn404 = true
                                     val liveModels = runCatching { refreshModelsOn404(apiKey) }.getOrDefault(emptyList())
-                                    liveModels.filter { it !in tried }.take(5).forEach { candidates.add(it) }
+                                    liveModels.filter { it !in tried && it !in candidates }
+                                        .take(maxCandidateModels.coerceAtLeast(1))
+                                        .forEach { candidates.add(it) }
                                 }
                             } else {
                                 non404Attempts++
@@ -424,8 +644,8 @@ class GeminiLlmBackend(
 
                         val parsed = extractGeminiText(raw)
                         if (parsed is LlmResult.Ok) {
-                            recordModelHealthy(model)
-                            if (!model.equals(primary, ignoreCase = true)) {
+                            recordModelHealthy(primary, model)
+                            if (notifyAutoSwitch && !model.equals(primary, ignoreCase = true)) {
                                 runCatching { onModelAutoSwitched(model) }
                             }
                             earlyReturn = parsed.copy(label = "Gemini ($model)", backendId = id)
@@ -465,115 +685,160 @@ class GeminiLlmBackend(
         val apiKey = keyResolver(cfg).trim()
         if (apiKey.isBlank()) return LlmResult.Fail(LlmError.NotConfigured, id)
 
-        val primary = cfg.geminiSelectedModel.trim().ifBlank { LLMManager.DEFAULT_GEMINI_FALLBACK_MODEL }
-        val candidates = initialCandidateModels(cfg).toMutableList()
+        val primary = resolvePrimaryModel(req, cfg)
+        val notifyAutoSwitch = req.geminiModelOverride.isNullOrBlank()
+        val candidates = initialCandidateModels(primary).toMutableList()
         val tried = mutableSetOf<String>()
         var refreshedOn404 = false
-        val bodyStr = buildGeminiRequestBody(req) ?: return LlmResult.Fail(LlmError.Parse, id)
+        // Valida o corpo uma vez (turnos vazios => Parse) antes de iterar modelos.
+        buildGeminiRequestBody(req) ?: return LlmResult.Fail(LlmError.Parse, id)
 
         var lastError: LlmError = LlmError.Other("Sem resposta do Gemini (stream)")
         var non404Attempts = 0
+        // O primário falhou só pelo watchdog de 1º chunk (lentidão, não erro definitivo): o fallback
+        // atende o turno, mas não sobrescreve a escolha do usuário nem passa à frente dela.
+        var primaryTimedOutByWatchdog = false
         var idx = 0
         while (idx < candidates.size) {
             val model = candidates[idx++]
             if (!tried.add(model)) continue
             val url = "${baseUrl.trimEnd('/')}/models/$model:streamGenerateContent?alt=sse"
+            var activeWatchdog: FirstChunkWatchdog? = null
             try {
-                val request = Request.Builder()
-                    .url(url)
-                    .addHeader("x-goog-api-key", apiKey)
-                    .addHeader("Accept", "text/event-stream")
-                    .addHeader("Accept-Encoding", "identity")
-                    .post(bodyStr.toRequestBody("application/json".toMediaType()))
-                    .build()
-
+                var attemptWithThinking = req.thinkingBudget != null &&
+                    GeminiThinkingPolicy.supportsThinkingBudget(model)
                 var backoffWaitMs = 0L
                 var stopAfterFailure = false
-                val response = withTimeoutOrNull(perAttemptTimeoutMs) {
-                    client.newCall(request).await()
-                }
-                if (response == null) {
-                    Log.w(TAG, "Gemini ($model) timeout após ${perAttemptTimeoutMs}ms; avançando fallback.")
-                    lastError = LlmError.Timeout
-                    non404Attempts++
-                    recordModelCooldown(model, 503, null)
-                    if (non404Attempts >= maxNon404Attempts) break
-                    continue
-                }
-                response.use { response ->
-                    if (!response.isSuccessful) {
-                        val rawErr = runCatching { response.body?.string() }.getOrNull()
-                        val detail = extractApiErrorDetail(rawErr)
-                        val retryHeader = response.header("Retry-After")
-                        val mapped = mapHttpError(response.code, retryHeader, detail)
-                        lastError = mapped
-                        Log.w(TAG, "Gemini stream ($model) HTTP ${response.code}: ${detail.orEmpty()}")
-                        if (mapped is LlmError.Auth || response.code == 400) {
-                            return LlmResult.Fail(mapped, id)
+                var retrySameModel: Boolean
+
+                do {
+                    retrySameModel = false
+                    val bodyStr = buildGeminiRequestBody(
+                        req = req,
+                        includeThinkingConfig = attemptWithThinking
+                    ) ?: return LlmResult.Fail(LlmError.Parse, id)
+                    val request = Request.Builder()
+                        .url(url)
+                        .addHeader("x-goog-api-key", apiKey)
+                        .addHeader("Accept", "text/event-stream")
+                        .addHeader("Accept-Encoding", "identity")
+                        .post(bodyStr.toRequestBody("application/json".toMediaType()))
+                        .build()
+
+                    val call = client.newCall(request)
+                    // Só modelos com thinkingBudget=0 (allowlist) devem mandar o 1º token rápido;
+                    // os demais (ex.: *-pro, gemini-flash-latest) pensam antes do 1º evento SSE.
+                    val chunkTimeoutMs = geminiFirstChunkTimeoutMs(firstChunkTimeoutMs, attemptWithThinking)
+                    val watchdog = FirstChunkWatchdog.start(call, chunkTimeoutMs)
+                    activeWatchdog = watchdog
+                    try {
+                        val response = withTimeoutOrNull(perAttemptTimeoutMs) {
+                            call.await()
                         }
-                        if (response.code == 404) {
-                            if (!refreshedOn404) {
-                                refreshedOn404 = true
-                                val liveModels = runCatching { refreshModelsOn404(apiKey) }.getOrDefault(emptyList())
-                                liveModels.filter { it !in tried }.take(5).forEach { candidates.add(it) }
-                            }
-                        } else {
+                        if (response == null) {
+                            Log.w(TAG, "Gemini ($model) timeout após ${perAttemptTimeoutMs}ms; avançando fallback.")
+                            lastError = LlmError.Timeout
                             non404Attempts++
-                            backoffWaitMs = recordModelCooldown(model, response.code, retryHeader)
-                            if (non404Attempts >= maxNon404Attempts) {
-                                stopAfterFailure = true
-                            }
+                            recordModelCooldown(model, 503, null)
+                            if (non404Attempts >= maxNon404Attempts) stopAfterFailure = true
+                            break
                         }
-                        return@use
-                    }
+                        call.cancelOnCoroutineCancellation { response.use { response ->
+                            if (!response.isSuccessful) {
+                                watchdog.markReceived()
+                                val rawErr = runCatching { response.body?.string() }.getOrNull()
+                                val detail = extractApiErrorDetail(rawErr)
+                                val retryHeader = response.header("Retry-After")
+                                val mapped = mapHttpError(response.code, retryHeader, detail)
+                                lastError = mapped
+                                Log.w(TAG, "Gemini stream ($model) HTTP ${response.code}: ${redactedHttpDetail(detail)}")
+                                if (response.code == 400 && attemptWithThinking &&
+                                    GeminiThinkingPolicy.isThinkingConfigRejection(detail)
+                                ) {
+                                    // ADR 0058: refaz UMA vez sem thinkingConfig no mesmo modelo.
+                                    attemptWithThinking = false
+                                    retrySameModel = true
+                                    return@use
+                                }
+                                if (mapped is LlmError.Auth || response.code == 400) {
+                                    return LlmResult.Fail(mapped, id)
+                                }
+                                if (response.code == 404) {
+                                    if (!refreshedOn404) {
+                                        refreshedOn404 = true
+                                        val liveModels = runCatching { refreshModelsOn404(apiKey) }.getOrDefault(emptyList())
+                                        liveModels.filter { it !in tried && it !in candidates }
+                                            .take(maxCandidateModels.coerceAtLeast(1))
+                                            .forEach { candidates.add(it) }
+                                    }
+                                } else {
+                                    non404Attempts++
+                                    backoffWaitMs = recordModelCooldown(model, response.code, retryHeader)
+                                    if (non404Attempts >= maxNon404Attempts) {
+                                        stopAfterFailure = true
+                                    }
+                                }
+                                return@use
+                            }
 
-                    val source = response.body?.source() ?: run {
-                        lastError = LlmError.Parse
-                        return@use
-                    }
-                    val filter = ThinkTagStreamFilter()
-                    val fullText = StringBuilder()
+                            val source = response.body?.source() ?: run {
+                                lastError = LlmError.Parse
+                                return@use
+                            }
+                            val filter = ThinkTagStreamFilter()
+                            val fullText = StringBuilder()
 
-                    while (!source.exhausted()) {
-                        currentCoroutineContext().ensureActive()
-                        val line = source.readUtf8Line() ?: break
-                        val trimmed = line.trim()
-                        if (!trimmed.startsWith("data:")) continue
-                        val dataPayload = trimmed.removePrefix("data:").trim()
-                        if (dataPayload.isBlank() || dataPayload == "[DONE]") continue
+                            while (!source.exhausted()) {
+                                currentCoroutineContext().ensureActive()
+                                val line = source.readUtf8Line() ?: break
+                                val trimmed = line.trim()
+                                if (!trimmed.startsWith("data:")) continue
+                                watchdog.markReceived()
+                                val dataPayload = trimmed.removePrefix("data:").trim()
+                                if (dataPayload.isBlank() || dataPayload == "[DONE]") continue
 
-                        when (val parsedChunk = extractGeminiChunk(dataPayload)) {
-                            is LlmResult.Fail -> {
-                                if (parsedChunk.error is LlmError.Blocked) {
-                                    return parsedChunk
+                                when (val parsedChunk = extractGeminiChunk(dataPayload)) {
+                                    is LlmResult.Fail -> {
+                                        if (parsedChunk.error is LlmError.Blocked) {
+                                            return parsedChunk
+                                        }
+                                    }
+                                    is LlmResult.Ok -> {
+                                        val cleanDelta = filter.feed(parsedChunk.text)
+                                        if (cleanDelta.isNotEmpty()) {
+                                            fullText.append(cleanDelta)
+                                            onDelta(cleanDelta)
+                                        }
+                                    }
                                 }
                             }
-                            is LlmResult.Ok -> {
-                                val cleanDelta = filter.feed(parsedChunk.text)
-                                if (cleanDelta.isNotEmpty()) {
-                                    fullText.append(cleanDelta)
-                                    onDelta(cleanDelta)
-                                }
+
+                            val tail = filter.flush()
+                            if (tail.isNotEmpty()) {
+                                fullText.append(tail)
+                                onDelta(tail)
                             }
-                        }
-                    }
 
-                    val tail = filter.flush()
-                    if (tail.isNotEmpty()) {
-                        fullText.append(tail)
-                        onDelta(tail)
+                            val finalText = fullText.toString().trim()
+                            if (finalText.isNotBlank()) {
+                                val isPrimary = model.equals(primary, ignoreCase = true)
+                                recordModelHealthy(
+                                    primary,
+                                    model,
+                                    bindToPrimary = isPrimary || !primaryTimedOutByWatchdog
+                                )
+                                if (notifyAutoSwitch && !isPrimary && !primaryTimedOutByWatchdog) {
+                                    runCatching { onModelAutoSwitched(model) }
+                                }
+                                return LlmResult.Ok(finalText, label = "Gemini ($model)", backendId = id)
+                            }
+                            lastError = LlmError.Parse
+                        } }
+                    } finally {
+                        watchdog.cancel()
                     }
+                } while (retrySameModel)
 
-                    val finalText = fullText.toString().trim()
-                    if (finalText.isNotBlank()) {
-                        recordModelHealthy(model)
-                        if (!model.equals(primary, ignoreCase = true)) {
-                            runCatching { onModelAutoSwitched(model) }
-                        }
-                        return LlmResult.Ok(finalText, label = "Gemini ($model)", backendId = id)
-                    }
-                    lastError = LlmError.Parse
-                }
                 if (stopAfterFailure) break
                 if (backoffWaitMs > 0L && idx < candidates.size) {
                     delayFn(backoffWaitMs)
@@ -581,8 +846,15 @@ class GeminiLlmBackend(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                Log.w(TAG, "Gemini stream ($model) exception: ${e.message}")
-                lastError = LlmError.Other(e.message ?: "Erro de rede Gemini stream")
+                if (activeWatchdog?.timedOut == true) {
+                    Log.w(TAG, "Gemini stream ($model) sem 1º chunk dentro do prazo; avançando fallback.")
+                    lastError = LlmError.Timeout
+                    if (model.equals(primary, ignoreCase = true)) primaryTimedOutByWatchdog = true
+                    recordModelCooldown(model, 503, null)
+                } else {
+                    Log.w(TAG, "Gemini stream ($model) exception: ${e.message}")
+                    lastError = LlmError.Other(e.message ?: "Erro de rede Gemini stream")
+                }
                 non404Attempts++
                 if (non404Attempts >= maxNon404Attempts) break
             }
@@ -593,7 +865,8 @@ class GeminiLlmBackend(
     private fun buildGeminiRequestBody(
         req: LlmRequest,
         includeJsonMimeType: Boolean = req.json,
-        includeSchema: Boolean = req.schema != null
+        includeSchema: Boolean = req.schema != null,
+        includeThinkingConfig: Boolean = false
     ): String? {
         val contentsArray = JSONArray().apply {
             for ((role, text) in TurnNormalizer.normalize(req.turns)) {
@@ -613,6 +886,11 @@ class GeminiLlmBackend(
             }
             if (includeSchema && req.schema != null) {
                 put("responseSchema", req.schema)
+            }
+            val budget = req.thinkingBudget
+            if (includeThinkingConfig && budget != null) {
+                // Chamador já validou a allowlist (GeminiThinkingPolicy) para o modelo desta tentativa.
+                put("thinkingConfig", JSONObject().put("thinkingBudget", budget))
             }
         }
 
@@ -709,11 +987,51 @@ class GeminiLlmBackend(
  * Backend OpenAI-compatible (Groq, OpenRouter, Together, vLLM, etc.).
  */
 class OpenAiCompatLlmBackend(
-    private val client: OkHttpClient
+    private val client: OkHttpClient,
+    /** Máximo de modelos tentados por chamada (primário + fallbacks isolados por baseUrl) — ADR 0058. */
+    private val maxCandidateModels: Int = DEFAULT_MAX_CANDIDATE_MODELS,
+    /** Tempo máximo até o 1º chunk SSE no streaming (ADR 0058). `<= 0` desliga. */
+    private val firstChunkTimeoutMs: Long = DEFAULT_FIRST_CHUNK_TIMEOUT_MS,
+    private val lastWorkingModelLoader: (String) -> String? = { null },
+    private val lastWorkingModelSaver: (String, String) -> Unit = { _, _ -> }
 ) : LlmBackend {
 
     override val id: String = LlmBackend.ID_CUSTOM
     override val isOnline: Boolean = true
+
+    private val lastWorkingByKey = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun lastWorkingKey(baseUrl: String, primary: String): String =
+        "${LlmBackend.ID_CUSTOM}::${baseUrl.trim().trimEnd('/').lowercase(java.util.Locale.ROOT)}::" +
+            primary.trim().lowercase(java.util.Locale.ROOT)
+
+    /**
+     * Candidatos efetivos (ADR 0058): preserva a ordem configurada (primário em 1º, preservando o
+     * erro primário) limitada a [maxCandidateModels]. Se o último modelo que funcionou para esta
+     * baseUrl ficaria fora do corte, ele ocupa a última vaga — somente se ainda pertencer à lista
+     * isolada por provedor de [resolveCandidateCustomModels].
+     */
+    internal fun effectiveCandidateModels(cfg: LLMConfig, baseUrl: String): List<String> {
+        val resolved = resolveCandidateCustomModels(cfg, baseUrl)
+        if (resolved.isEmpty()) return resolved
+        val cap = maxCandidateModels.coerceAtLeast(1)
+        val capped = resolved.take(cap)
+        val key = lastWorkingKey(baseUrl, resolved.first())
+        val remembered = (lastWorkingByKey[key] ?: runCatching { lastWorkingModelLoader(key) }.getOrNull())
+            ?.trim()
+            ?.takeIf { candidate -> resolved.any { it == candidate } }
+        if (remembered == null || remembered in capped || cap < 2) return capped
+        return capped.take(cap - 1) + remembered
+    }
+
+    private fun recordWorkingModel(cfg: LLMConfig, baseUrl: String, model: String) {
+        val primary = resolveCandidateCustomModels(cfg, baseUrl).firstOrNull() ?: return
+        val key = lastWorkingKey(baseUrl, primary)
+        val previous = lastWorkingByKey.put(key, model)
+        if (previous != model) {
+            runCatching { lastWorkingModelSaver(key, model) }
+        }
+    }
 
     override fun requiresInternet(cfg: LLMConfig): Boolean {
         val url = cfg.customBaseUrl.lowercase()
@@ -747,7 +1065,7 @@ class OpenAiCompatLlmBackend(
             }
         }
 
-        val models = resolveCandidateCustomModels(cfg, baseUrl)
+        val models = effectiveCandidateModels(cfg, baseUrl)
         if (models.isEmpty()) return LlmResult.Fail(LlmError.NotConfigured, id)
 
         var primaryModelError: LlmError? = null
@@ -784,7 +1102,7 @@ class OpenAiCompatLlmBackend(
                             val mapped = mapHttpError(response.code, response.header("Retry-After"), detail)
                             lastError = mapped
                             if (primaryModelError == null) primaryModelError = mapped
-                            Log.w(TAG, "Custom API ($model) HTTP ${response.code}: ${detail.orEmpty()}")
+                            Log.w(TAG, "Custom API ($model) HTTP ${response.code}: ${redactedHttpDetail(detail)}")
                             if (attemptWithJsonFormat &&
                                 mapped !is LlmError.Auth &&
                                 response.code in setOf(400, 404, 422) &&
@@ -816,6 +1134,7 @@ class OpenAiCompatLlmBackend(
                         val cleanedContent = (thinkFilter.feed(rawContent) + thinkFilter.flush()).trim()
                         if (cleanedContent.isNotBlank()) {
                             val providerLabel = resolveProviderDisplayName(baseUrl)
+                            recordWorkingModel(cfg, baseUrl, model)
                             shouldReturnEarly = LlmResult.Ok(cleanedContent, label = "$providerLabel ($model)", backendId = id)
                             return@use
                         }
@@ -871,12 +1190,13 @@ class OpenAiCompatLlmBackend(
                 put(JSONObject().put("role", openAiRole).put("content", text))
             }
         }
-        val models = resolveCandidateCustomModels(cfg, baseUrl)
+        val models = effectiveCandidateModels(cfg, baseUrl)
         if (models.isEmpty()) return LlmResult.Fail(LlmError.NotConfigured, id)
 
         var primaryModelError: LlmError? = null
         var lastError: LlmError = LlmError.Other("Sem resposta Custom API (stream)")
         for (model in models) {
+            var activeWatchdog: FirstChunkWatchdog? = null
             try {
                 val payload = JSONObject().apply {
                     put("model", model)
@@ -894,14 +1214,26 @@ class OpenAiCompatLlmBackend(
                     .post(payload.toString().toRequestBody("application/json".toMediaType()))
                     .build()
 
-                client.newCall(request).await().use { response ->
+                val call = client.newCall(request)
+                // Endpoints locais/LAN (LM Studio, llama-server em CPU) podem levar > 8s de prefill
+                // antes do 1º `data:`; neles o watchdog fica desligado e vale só o readTimeout.
+                val chunkTimeoutMs = openAiCompatFirstChunkTimeoutMs(
+                    baseTimeoutMs = firstChunkTimeoutMs,
+                    isRemote = requiresInternet(cfg),
+                    baseUrl = baseUrl
+                )
+                val watchdog = FirstChunkWatchdog.start(call, chunkTimeoutMs)
+                activeWatchdog = watchdog
+                try {
+                call.cancelOnCoroutineCancellation { call.await().use { response ->
                     if (!response.isSuccessful) {
+                        watchdog.markReceived()
                         val rawErr = response.body?.string().orEmpty()
                         val detail = extractApiErrorDetail(rawErr)
                         val mapped = mapHttpError(response.code, response.header("Retry-After"), detail)
                         lastError = mapped
                         if (primaryModelError == null) primaryModelError = mapped
-                        Log.w(TAG, "Custom API stream ($model) HTTP ${response.code}: ${detail.orEmpty()}")
+                        Log.w(TAG, "Custom API stream ($model) HTTP ${response.code}: ${redactedHttpDetail(detail)}")
                         if (mapped is LlmError.Auth || (response.code == 400 && !isUpstreamModelUnavailableDetail(detail))) {
                             return LlmResult.Fail(mapped, id)
                         }
@@ -918,7 +1250,13 @@ class OpenAiCompatLlmBackend(
                         currentCoroutineContext().ensureActive()
                         val line = source.readUtf8Line() ?: break
                         val trimmed = line.trim()
+                        if (trimmed.startsWith(":")) {
+                            // Comentário SSE (ex.: ": OPENROUTER PROCESSING" na fila): servidor vivo.
+                            watchdog.markReceived()
+                            continue
+                        }
                         if (!trimmed.startsWith("data:")) continue
+                        watchdog.markReceived()
                         val dataPayload = trimmed.removePrefix("data:").trim()
                         if (dataPayload == "[DONE]") break
                         if (dataPayload.isBlank()) continue
@@ -949,17 +1287,26 @@ class OpenAiCompatLlmBackend(
                     val finalText = fullText.toString().trim()
                     if (finalText.isNotBlank()) {
                         val providerLabel = resolveProviderDisplayName(baseUrl)
+                        recordWorkingModel(cfg, baseUrl, model)
                         return LlmResult.Ok(finalText, label = "$providerLabel ($model)", backendId = id)
                     }
                     Log.w(TAG, "Custom API stream ($model) retornou HTTP 200 vazio após filtro <think>; avançando fallback.")
                     lastError = LlmError.Parse
                     if (primaryModelError == null) primaryModelError = lastError
+                } }
+                } finally {
+                    watchdog.cancel()
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                Log.w(TAG, "Custom API stream ($model) exception: ${e.message}")
-                lastError = LlmError.Other(e.message ?: "Erro de rede Custom API stream")
+                if (activeWatchdog?.timedOut == true) {
+                    Log.w(TAG, "Custom API stream ($model) sem 1º chunk dentro do prazo; avançando fallback.")
+                    lastError = LlmError.Timeout
+                } else {
+                    Log.w(TAG, "Custom API stream ($model) exception: ${e.message}")
+                    lastError = LlmError.Other(e.message ?: "Erro de rede Custom API stream")
+                }
                 if (primaryModelError == null) primaryModelError = lastError
             }
         }
@@ -1109,6 +1456,9 @@ class OllamaLlmBackend(
     override suspend fun complete(req: LlmRequest, cfg: LLMConfig): LlmResult {
         if (!isConfigured(cfg)) return LlmResult.Fail(LlmError.NotConfigured, id)
         val baseUrl = cfg.ollamaBaseUrl.trim().trimEnd('/')
+        if (!OpenAiCompatLlmBackend.isAllowedCustomEndpointUrl(baseUrl)) {
+            return LlmResult.Fail(LlmError.Other(OLLAMA_URL_ERROR), id)
+        }
         val endpoint = "$baseUrl/api/chat"
 
         val messagesArr = JSONArray().apply {
@@ -1175,6 +1525,9 @@ class OllamaLlmBackend(
     ): LlmResult {
         if (!isConfigured(cfg)) return LlmResult.Fail(LlmError.NotConfigured, id)
         val baseUrl = cfg.ollamaBaseUrl.trim().trimEnd('/')
+        if (!OpenAiCompatLlmBackend.isAllowedCustomEndpointUrl(baseUrl)) {
+            return LlmResult.Fail(LlmError.Other(OLLAMA_URL_ERROR), id)
+        }
         val endpoint = "$baseUrl/api/chat"
         val messagesArr = JSONArray().apply {
             if (req.system.isNotBlank()) {
@@ -1196,7 +1549,8 @@ class OllamaLlmBackend(
                 .post(payload.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
-            ollamaClient.newCall(request).await().use { response ->
+            val streamCall = ollamaClient.newCall(request)
+            streamCall.cancelOnCoroutineCancellation { streamCall.await().use { response ->
                 if (!response.isSuccessful) {
                     return LlmResult.Fail(mapHttpError(response.code, null), id)
                 }
@@ -1232,7 +1586,7 @@ class OllamaLlmBackend(
                 } else {
                     LlmResult.Ok(finalText, label = "Ollama (${cfg.ollamaModel})", backendId = id)
                 }
-            }
+            } }
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
@@ -1243,6 +1597,9 @@ class OllamaLlmBackend(
 
     companion object {
         private const val TAG = "OllamaLlmBackend"
+        // S4: mesma regra de borda da API customizada (https, ou http só para loopback/emulador).
+        private const val OLLAMA_URL_ERROR =
+            "URL do Ollama deve usar https:// (exceto localhost/127.0.0.1/10.0.2.2)."
     }
 }
 
@@ -1461,7 +1818,9 @@ class LlmCircuitBreaker(
 class FallbackChain(
     private val backends: Map<String, LlmBackend>,
     private val isOnlineProvider: () -> Boolean = { true },
-    private val circuitBreaker: LlmCircuitBreaker = LlmCircuitBreaker()
+    private val circuitBreaker: LlmCircuitBreaker = LlmCircuitBreaker(),
+    /** C1: prazo de inatividade entre deltas (nuvem); on-device usa [NATIVE_STREAM_INACTIVITY_TIMEOUT_MS]. */
+    private val streamInactivityTimeoutMs: Long = STREAM_INACTIVITY_TIMEOUT_MS
 ) {
     suspend fun run(
         req: LlmRequest,
@@ -1503,7 +1862,7 @@ class FallbackChain(
                     com.example.data.diagnostics.MetricCategory.LLM_CLOUD
                 }
                 val outcome = try {
-                    when (val rawOutcome = backend.complete(req, cfg)) {
+                    when (val rawOutcome = backend.complete(req.forBackend(backendId), cfg)) {
                         is LlmResult.Ok -> {
                             val cleanText = ThinkTagStreamFilter().let { f ->
                                 (f.feed(rawOutcome.text) + f.flush()).trim()
@@ -1588,8 +1947,7 @@ class FallbackChain(
         onAccumulatedText: (String) -> Unit
     ): LlmResult {
         var primaryFailure: LlmResult.Fail? = null
-        var currentAttemptBackendId: String? = null
-        val result = withTimeoutOrNull(timeoutMs) {
+        val result = run {
             var lastFailure: LlmResult.Fail = LlmResult.Fail(LlmError.NotConfigured)
             val online = isOnlineProvider()
 
@@ -1613,26 +1971,96 @@ class FallbackChain(
                     lastFailure = cbFail
                     continue
                 }
-                currentAttemptBackendId = backendId
                 val accumulated = StringBuilder()
                 val startMs = System.currentTimeMillis()
                 var firstDeltaMs: Long? = null
+                // C1: prazo até o 1º texto (= timeoutMs) e prazo de inatividade entre deltas.
+                val inactivityMs = if (backendId == LlmBackend.ID_NATIVE) {
+                    maxOf(NATIVE_STREAM_INACTIVITY_TIMEOUT_MS, streamInactivityTimeoutMs)
+                } else {
+                    streamInactivityTimeoutMs
+                }
+                val lastDeltaAtMs = java.util.concurrent.atomic.AtomicLong(startMs)
+                val watchdogFired = java.util.concurrent.atomic.AtomicBoolean(false)
                 val category = if (backendId == LlmBackend.ID_NATIVE) {
                     com.example.data.diagnostics.MetricCategory.LLM_NATIVE
                 } else {
                     com.example.data.diagnostics.MetricCategory.LLM_CLOUD
                 }
+                // #14 (ADR 0058): `accumulated.toString()` é O(n) por emissão; limita a 1 emissão a cada
+                // STREAM_EMIT_INTERVAL_MS e garante sempre a emissão final do texto completo.
+                var emittedOnce = false
+                var lastEmitNs = 0L
+                var pendingEmit = false
+                // C2: snapshots e texto final passam pela limpeza leve de Markdown.
+                val flushPendingEmit: () -> Unit = {
+                    if (pendingEmit && accumulated.isNotEmpty()) {
+                        pendingEmit = false
+                        onAccumulatedText(MarkdownLite.strip(accumulated.toString()))
+                    }
+                }
                 val outcome = try {
-                    when (val rawOutcome = backend.stream(req, cfg) { delta ->
-                        if (firstDeltaMs == null && delta.isNotEmpty()) {
-                            firstDeltaMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+                    val streamOutcome: LlmResult = try {
+                        coroutineScope {
+                            val streamJob = async {
+                                backend.stream(req.forBackend(backendId), cfg) { delta ->
+                                    if (firstDeltaMs == null && delta.isNotEmpty()) {
+                                        firstDeltaMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+                                    }
+                                    if (delta.isEmpty()) return@stream
+                                    synchronized(accumulated) { accumulated.append(delta) }
+                                    lastDeltaAtMs.set(System.currentTimeMillis())
+                                    val nowNs = System.nanoTime()
+                                    if (!emittedOnce || nowNs - lastEmitNs >= STREAM_EMIT_INTERVAL_NS) {
+                                        emittedOnce = true
+                                        lastEmitNs = nowNs
+                                        pendingEmit = false
+                                        onAccumulatedText(MarkdownLite.strip(synchronized(accumulated) { accumulated.toString() }))
+                                    } else {
+                                        pendingEmit = true
+                                    }
+                                }
+                            }
+                            val watchdog = launch {
+                                while (isActive) {
+                                    delay(STREAM_WATCHDOG_TICK_MS)
+                                    val nowMs = System.currentTimeMillis()
+                                    val hasText = synchronized(accumulated) { accumulated.isNotEmpty() }
+                                    val expired = if (!hasText) {
+                                        timeoutMs > 0L && nowMs - startMs >= timeoutMs
+                                    } else {
+                                        nowMs - lastDeltaAtMs.get() >= inactivityMs
+                                    }
+                                    if (expired) {
+                                        watchdogFired.set(true)
+                                        streamJob.cancel(CancellationException("stream watchdog"))
+                                        break
+                                    }
+                                }
+                            }
+                            try {
+                                streamJob.await()
+                            } catch (ce: CancellationException) {
+                                // Cancelamento externo (Parar/novo turno) propaga; o do watchdog vira resultado.
+                                currentCoroutineContext().ensureActive()
+                                if (!watchdogFired.get()) throw ce
+                                val partial = synchronized(accumulated) { accumulated.toString() }.trim()
+                                if (partial.isNotEmpty()) {
+                                    LlmResult.Ok(partial, label = backendId, backendId = backendId)
+                                } else {
+                                    LlmResult.Fail(LlmError.Timeout, backendId)
+                                }
+                            } finally {
+                                watchdog.cancel()
+                            }
                         }
-                        accumulated.append(delta)
-                        onAccumulatedText(accumulated.toString())
-                    }) {
+                    } finally {
+                        flushPendingEmit()
+                    }
+                    when (val rawOutcome = streamOutcome) {
                         is LlmResult.Ok -> {
                             val cleanText = ThinkTagStreamFilter().let { f ->
-                                (f.feed(rawOutcome.text) + f.flush()).trim()
+                                MarkdownLite.strip(f.feed(rawOutcome.text) + f.flush()).trim()
                             }
                             if (cleanText.isBlank()) {
                                 LlmResult.Fail(LlmError.Parse, backendId)
@@ -1665,7 +2093,7 @@ class FallbackChain(
                             provider = backendId,
                             model = attempt.label
                         )
-                        return@withTimeoutOrNull attempt
+                        return attempt
                     }
                     is LlmResult.Fail -> {
                         circuitBreaker.recordFailure(backendId, attempt.error)
@@ -1704,13 +2132,7 @@ class FallbackChain(
             }
             finalFailure
         }
-        return result ?: (primaryFailure ?: LlmResult.Fail(LlmError.Timeout, currentAttemptBackendId.orEmpty())).also {
-            reportLlmFailureToDiagnostics(
-                fail = it,
-                operation = "FallbackChain.runStream(timeout=${timeoutMs}ms)",
-                severity = ErrorSeverity.ERROR
-            )
-        }
+        return result
     }
 }
 

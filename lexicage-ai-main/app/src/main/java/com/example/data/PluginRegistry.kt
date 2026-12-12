@@ -37,6 +37,10 @@ class PluginRegistry(
     private val _activePluginWorkspaceId = MutableStateFlow<String?>(null)
     val activePluginWorkspaceId: StateFlow<String?> = _activePluginWorkspaceId.asStateFlow()
 
+    /** PL4a: contexto (conversa/documentos) com que o workspace ativo foi aberto; `null` fora do chat. */
+    private val _launchContext = MutableStateFlow<com.example.model.PluginLaunchContext?>(null)
+    val launchContext: StateFlow<com.example.model.PluginLaunchContext?> = _launchContext.asStateFlow()
+
     private val _notionWebhookUrl = MutableStateFlow(loadDecryptedNotionWebhook())
     val notionWebhookUrl: StateFlow<String> = _notionWebhookUrl.asStateFlow()
 
@@ -345,10 +349,14 @@ class PluginRegistry(
         savePersistedSets()
     }
 
-    fun openPluginWorkspace(pluginId: String) {
+    fun openPluginWorkspace(
+        pluginId: String,
+        launchContext: com.example.model.PluginLaunchContext? = null
+    ) {
         val descriptor = _plugins.value.firstOrNull { it.id == pluginId } ?: return
         val contract = getContract(pluginId) ?: return
         if (descriptor.isInstalled) {
+            _launchContext.value = launchContext
             val bridge = lastCoreBridge
             if (bridge != null && !isPluginInitialized(pluginId)) {
                 contract.onInitialize(bridge)
@@ -363,6 +371,7 @@ class PluginRegistry(
 
     fun closePluginWorkspace() {
         _activePluginWorkspaceId.value = null
+        _launchContext.value = null
     }
 
     fun togglePinToTopBar(pluginId: String) {
@@ -538,7 +547,7 @@ class PluginRegistry(
                 id = PLUGIN_ITALIAN_READER,
                 namePt = "Leitor de Artigos Curados",
                 shortBadgePt = "Leitor Curado",
-                descriptionPt = "Leitura com destaque da Gaiola Léxica em tempo real e extração Pareto 80/20 de novos lemas em 1-clique para o Room.",
+                descriptionPt = "Leitura com destaque da Gaiola Léxica em tempo real e extração em 1-clique das palavras mais frequentes do artigo para o seu léxico.",
                 iconGlyph = "📰",
                 category = PluginCategory.STUDY_TOOL,
                 version = "1.4.0",
@@ -583,7 +592,7 @@ class PluginRegistry(
                 id = PLUGIN_SOCRATIC_CAGE,
                 namePt = "Roleplay Socrático (Gaiola Estrita)",
                 shortBadgePt = "Roleplay Gaiola",
-                descriptionPt = "Diálogo situacional onde a IA restringe 85%+ das frases aos seus lemas 0..4 e avança o estágio 3+2 quando você aplica as 5 palavras-alvo.",
+                descriptionPt = "Diálogo situacional em que a IA prioriza os seus lemas em estudo e registra uma revisão (FSRS) sempre que você usa uma das palavras-alvo.",
                 iconGlyph = "🏛️",
                 category = PluginCategory.STUDY_TOOL,
                 version = "1.8.0",
@@ -598,7 +607,7 @@ class PluginRegistry(
                 id = PLUGIN_GRADED_STORY,
                 namePt = "Contos Graduados (Pareto Storyteller)",
                 shortBadgePt = "Contos Pareto",
-                descriptionPt = "Gera microcontos editoriais Papel & Café costurando obrigatoriamente os lemas mais difíceis da semana com leitura bilíngue lado a lado.",
+                descriptionPt = "Gera microcontos editoriais Papel & Café costurando os seus lemas de menor retenção, com leitura bilíngue lado a lado.",
                 iconGlyph = "📖",
                 category = PluginCategory.STUDY_TOOL,
                 version = "1.2.0",

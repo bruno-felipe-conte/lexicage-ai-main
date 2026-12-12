@@ -149,6 +149,9 @@ object AnkiNotionSyncManager {
                         return Result.failure(IOException("Erro cliente no webhook: HTTP ${response.code}"))
                     }
                 }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                // PL7: cancelamento do chamador não é falha de rede — não retenta nem engole.
+                throw ce
             } catch (e: Exception) {
                 lastException = e
                 attempt++

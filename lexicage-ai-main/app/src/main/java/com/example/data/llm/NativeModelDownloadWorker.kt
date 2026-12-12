@@ -148,12 +148,16 @@ class NativeModelDownloadWorker(
 
         fun enqueue(context: Context, modelId: String): Boolean {
             return runCatching {
-                val constraints = Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
+                // D3: Wi-Fi por padrão (UNMETERED) + armazenamento não crítico + backoff exponencial.
+                val constraints = com.example.data.DownloadNetworkPolicy.constraints(context)
                 val request = OneTimeWorkRequestBuilder<NativeModelDownloadWorker>()
                     .setInputData(buildInputData(modelId))
                     .setConstraints(constraints)
+                    .setBackoffCriteria(
+                        androidx.work.BackoffPolicy.EXPONENTIAL,
+                        com.example.data.DownloadNetworkPolicy.BACKOFF_INITIAL_SECONDS,
+                        java.util.concurrent.TimeUnit.SECONDS
+                    )
                     .addTag(uniqueWorkName(modelId))
                     .build()
                 WorkManager.getInstance(context.applicationContext)

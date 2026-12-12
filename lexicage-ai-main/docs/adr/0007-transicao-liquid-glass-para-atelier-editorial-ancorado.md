@@ -40,7 +40,7 @@ Ao inspecionar o aplicativo `lexicage-ai-v1.4.5-debug.apk` rodando ao vivo no em
 
 Adotar a **Opção 2 — Atelier Editorial Ancorado**, atualizando:
 1. [`LexiDesignTokens.kt`](../../app/src/main/java/com/example/ui/theme/LexiDesignTokens.kt):
-   - Escala de cantos travada (*Shape Lock*): `radiusSmall = 8.dp`, `radiusMedium = 16.dp`, `radiusLarge = 16.dp`, `radiusModal = 20.dp`.
+   - Escala de cantos travada (*Shape Lock*): `radiusSmall = 8.dp`, `radiusMedium = 16.dp`, `radiusLarge = 16.dp`, `radiusModal = 20.dp`. **Revisada em dez/2026 — ver seção 5.**
    - Superfícies sólidas (`alpha = 1.0f`): `surfaceTranslucent = c.surface`, `surfaceModalTranslucent = c.card`, `borderHairline = 1.dp`.
 2. [`LexiDesignComponents.kt`](../../app/src/main/java/com/example/ui/components/LexiDesignComponents.kt):
    - `Modifier.lexiWaterMeniscus` torna-se no-op limpo (`this`) para não desenhar reflexos de água.
@@ -59,3 +59,25 @@ Adotar a **Opção 2 — Atelier Editorial Ancorado**, atualizando:
 
 - **Positivas:** Eliminação definitiva de qualquer colisão/sobreposição entre a barra superior, o conteúdo das 5 abas e a barra inferior; legibilidade editorial cristalina nos 3 temas claros e 3 escuros; performance máxima de GPU (sem `alpha` compositing multi-camada sobre listas roláveis); aderência total ao `/appllama-app-design-skill`.
 - **Negativas / Trade-offs:** Descontinuação do efeito visual de vidro translúcido flutuante da Etapa 5, documentada neste ADR e refletida em `docs/02-roadmap.md` e `docs/03-arquitetura.md`.
+
+---
+
+## 5. Atualização (dez/2026): Shape Lock revisado, ColorScheme completo e 7º tema
+
+- **Status:** Aceito (relatório de design/UX, prompt P6 + parte de P15).
+- **Motivo:** a escala anterior tinha degraus repetidos (`radiusMedium = radiusLarge = 16.dp`) e uma "pílula" de `12.dp` que não era pílula; o `MaterialTheme` não recebia `shapes`, então componentes M3 (diálogos, menus, sheets) usavam os raios padrão; e ~200 `RoundedCornerShape(N.dp)` literais (10/14/18/999) fugiam da escala.
+- **Nova escala (Shape Lock v2)** em [`Shape.kt`](../../app/src/main/java/com/example/ui/theme/Shape.kt) (`LexiShapes`, passado ao `MaterialTheme`) e em [`LexiDesignTokens.kt`](../../app/src/main/java/com/example/ui/theme/LexiDesignTokens.kt):
+
+  | Slot M3 | Token | Raio | Uso |
+  |---|---|---|---|
+  | `extraSmall` | `radiusExtraSmall` | 8dp | badges, tags |
+  | `small` | `radiusSmall` | 12dp | botões, campos, chips retangulares |
+  | `medium` | `radiusMedium` | 16dp | cartões, balões |
+  | `large` | `radiusLarge` | 24dp | sheets, painéis, composer |
+  | `extraLarge` | `radiusModal` | 28dp | modais e diálogos |
+  | — | `LexiPillShape` | `CircleShape` | pílulas e botões circulares |
+
+  `radiusPill` foi mantido só por compatibilidade de API e vale `999.dp` (visualmente igual a `CircleShape`); código novo usa `LexiPillShape`. Migração dos literais (P7): `10→small`, `14/18→medium`, `999→CircleShape`.
+- **ColorScheme completo:** `Theme.kt` passa a mapear todos os slots do M3 a partir do tema (`secondary`, `tertiary`, `error`, `surfaceContainer*`, `outlineVariant`, `inverse*`, `surfaceTint` transparente), com `on*` calculado por luminância (`onColorFor`).
+- **7º tema "Agent Dark"** (escuro neutro estilo Antigravity, acento `#8AB4F8`) somado aos 3 claros e 3 escuros originais, e modo opcional "Seguir sistema" (`MyApplicationTheme(followSystem = true)`) que troca o tema pelo seu par de polaridade oposta sem alterar o comportamento padrão dos demais temas.
+- **Consequências:** superfícies e bordas hairline continuam iguais; os cantos de cartões grandes, sheets e modais ficam mais suaves (24/28dp) e as pílulas viram cápsulas reais. Telas que ainda usam literais seguem funcionando até a migração do P7.

@@ -191,12 +191,14 @@ class E59ConversationTetrisAndUiHygieneTest {
         composeRule.onNodeWithTag("tetris_mini_board_trigger").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("chat_open_summary_btn").fetchSemanticsNodes().isEmpty())
 
-        // 2. Popover ⚙ sem Velocidade (speech_rate_toggle) e com 🎧 Foco Auditivo
-        composeRule.onNodeWithTag("chat_audio_controls_toggle").performClick()
+        // 2. Sheet "Ferramentas da sessão" (via "+" do composer) sem Velocidade (speech_rate_toggle)
+        // e com 🎧 Foco Auditivo + Pedir Dica (substitui o antigo popover ⚙ do cabeçalho)
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("session_tools_sheet").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("speech_rate_toggle").fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("auditory_focus_toggle").assertIsDisplayed()
-        composeRule.onNodeWithTag("audio_hint_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("auditory_focus_toggle").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("audio_hint_button").performScrollTo().assertIsDisplayed()
 
         // 3. Abrir Sessão (Palavras | Resumo) e alternar para aba Resumo
         composeRule.onNodeWithTag("chat_word_count_pill").performClick()

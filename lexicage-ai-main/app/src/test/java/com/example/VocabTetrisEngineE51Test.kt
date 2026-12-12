@@ -242,7 +242,8 @@ class VocabTetrisEngineE51Test {
 
     @Test
     fun rnf45_migration11To12_preservesExistingDataAndCreatesTetrisTables() = runBlocking {
-        val dbName = "test_mig_v11_v12_${UUID.randomUUID()}.db"
+        // Nome curto: no Windows o caminho do .db não pode passar de 260 caracteres (MAX_PATH).
+        val dbName = "m1112_${UUID.randomUUID().toString().take(8)}.db"
         tempDbFiles.add(dbName)
 
         val schema11File = File("schemas/com.example.data.local.LexiCageDatabase/11.json")

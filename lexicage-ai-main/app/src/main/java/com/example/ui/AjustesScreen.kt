@@ -36,8 +36,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
@@ -106,12 +108,19 @@ import com.example.data.llm.OpenAiCompatLlmBackend
 import com.example.model.GeminiConnectionState
 import com.example.model.ThemeConfig
 import com.example.core.tts.HybridTtsRouter
+import com.example.ui.ajustes.ADVANCED_GROUP_SETTINGS_CATEGORIES
 import com.example.ui.ajustes.AdvancedSettingsScreen
 import com.example.ui.ajustes.DataSettingsSummaryCard
 import com.example.ui.ajustes.ChatPedagogySettingsCard
+import com.example.ui.ajustes.PRIMARY_SETTINGS_CATEGORIES
 import com.example.ui.ajustes.SettingsCategory
 import com.example.ui.ajustes.SettingsCategoryRow
 import com.example.ui.ajustes.SettingsCategorySubScreenHeader
+import com.example.ui.ajustes.SettingsCollapsibleGroupHeader
+import com.example.ui.ajustes.SettingsGroupLabel
+import com.example.ui.ajustes.SettingsNavigationRow
+import com.example.ui.ajustes.SettingsSelectableOptionPill
+import com.example.ui.ajustes.UiDensityPreferences
 import com.example.ui.ajustes.SrsLimitsAndReminderSettingsCard
 import com.example.ui.ajustes.StudyLanguagesManagerCard
 import com.example.ui.ajustes.TetrisAppearanceSlotCard
@@ -123,27 +132,28 @@ import com.example.ui.components.LexiGlassModalContainer
 import com.example.ui.components.LexiPillBadge
 import com.example.ui.components.LexiSurfaceCard
 import com.example.ui.components.NativeLlmCatalogCard
+import com.example.ui.theme.LexiDensity
+import com.example.ui.theme.ThemeModePreferences
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import kotlinx.coroutines.launch
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
-@Immutable
-enum class AjustesTabTier {
-    PREFERENCES,
-    ADVANCED
-}
-
-fun ajustesTierFor(tabIndex: Int): AjustesTabTier = when (tabIndex) {
-    0 -> AjustesTabTier.ADVANCED
-    else -> AjustesTabTier.PREFERENCES
-}
-
+/**
+ * Seções da tela cheia "Avançado". Ajustes é achatado (P14): não há mais camadas
+ * Preferências/Avançado; a raiz tem 5 categorias + Ferramentas + grupo recolhível "Avançado"
+ * que abre estas seções diretamente.
+ */
 @Immutable
 enum class AdvancedSettingsSection(val tabIndex: Int) {
     AI_PROVIDERS(0),
     OFFLINE_MODELS(1),
-    DATA_DIAGNOSTICS(2);
+    DATA_DIAGNOSTICS(2),
+
+    /** Voz na nuvem / TTS híbrido (antes o atalho "voz avançada" abria AI_PROVIDERS por engano). */
+    VOICE(3);
 
     companion object {
         fun fromTabIndex(index: Int): AdvancedSettingsSection =
@@ -205,6 +215,11 @@ fun AjustesScreen(
     drawerPluginsLayout: com.example.data.DrawerPluginsLayout = com.example.data.DrawerPluginsLayout.EXPANDABLE_DRAWER,
     onSetDrawerPluginsLayout: (com.example.data.DrawerPluginsLayout) -> Unit = {},
     initialCategory: SettingsCategory? = null,
+    /**
+     * N2: quando fornecido, a MainActivity (via `SettingsRoute`) é a única fonte de verdade da categoria
+     * ativa — [initialCategory] passa a ser o valor corrente e toda mudança (toque, Voltar) sai por aqui.
+     */
+    onCategoryChange: ((SettingsCategory?) -> Unit)? = null,
     writingPracticeMode: WritingPracticeMode = WritingPracticeMode.TYPED,
     onSetWritingPracticeMode: (WritingPracticeMode) -> Unit = {},
     userLanguagesState: UserLanguagesState = UserLanguagesState(),
@@ -236,12 +251,27 @@ fun AjustesScreen(
     onSetManualCefrLevel: (String) -> Unit = {},
     autoDetectState: AutoDetectUiState = AutoDetectUiState(),
     customAvailableModels: List<String> = emptyList(),
-    onAutoDetectAndSaveApiKey: (String) -> Unit = {}
+    onAutoDetectAndSaveApiKey: (String) -> Unit = {},
+    // P14: entrada "Ferramentas" (loja de plugins); oculta quando null.
+    onOpenPluginStore: (() -> Unit)? = null,
+    // Aparência > Densidade. null = usa/persiste via UiDensityPreferences (lexicage_ui_prefs).
+    uiDensity: LexiDensity? = null,
+    onSetUiDensity: ((LexiDensity) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val tokens = LocalLexiTokens.current
     val colors = currentTheme.colors
     val mutedColor = colors.textSecondary
+
+    val storedDensity by remember(context) { UiDensityPreferences.observe(context) }.collectAsState()
+    val effectiveDensity = uiDensity ?: storedDensity
+    val setDensity: (LexiDensity) -> Unit = { density ->
+        if (onSetUiDensity != null) {
+            onSetUiDensity(density)
+        } else {
+            UiDensityPreferences.save(context, density)
+        }
+    }
 
     val cacheManager = remember(context) { LemmaCacheManager.getInstance(context) }
     val nativeLlmManager = remember(context) { NativeLlmManager.getInstance(context) }
@@ -253,9 +283,16 @@ fun AjustesScreen(
 
     var localAdvancedFullscreen by rememberSaveable { mutableStateOf(false) }
     var localAdvancedSectionName by rememberSaveable { mutableStateOf(advancedSection.name) }
-    var activeCategoryName by rememberSaveable(initialCategory) { mutableStateOf(initialCategory?.name) }
-    val activeCategory = remember(activeCategoryName) {
-        activeCategoryName?.let { name -> runCatching { SettingsCategory.valueOf(name) }.getOrNull() }
+    var localCategoryName by rememberSaveable(initialCategory) { mutableStateOf(initialCategory?.name) }
+    val activeCategory = if (onCategoryChange != null) {
+        initialCategory
+    } else {
+        remember(localCategoryName) {
+            localCategoryName?.let { name -> runCatching { SettingsCategory.valueOf(name) }.getOrNull() }
+        }
+    }
+    val setActiveCategory: (SettingsCategory?) -> Unit = { category ->
+        if (onCategoryChange != null) onCategoryChange(category) else localCategoryName = category?.name
     }
     val effectiveIsAdvanced = isAdvancedFullscreen ?: localAdvancedFullscreen
     val effectiveSection = if (isAdvancedFullscreen != null) {
@@ -288,12 +325,14 @@ fun AjustesScreen(
         }
     }
 
-    // Suporte nativo ao botao Voltar quando AjustesScreen e hospedado isoladamente em testes
-    BackHandler(enabled = effectiveIsAdvanced && onCloseAdvancedSettings == null) {
+    // P14: "Avançado" é uma rota real — o Voltar do sistema sempre fecha a tela cheia, tanto
+    // hospedada isoladamente (estado local) quanto pela MainActivity (onCloseAdvancedSettings).
+    // Registrado depois do BackHandler da raiz do app, portanto tem prioridade sobre ele.
+    BackHandler(enabled = effectiveIsAdvanced) {
         closeAdvanced()
     }
     BackHandler(enabled = !effectiveIsAdvanced && activeCategory != null) {
-        activeCategoryName = null
+        setActiveCategory(null)
     }
 
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
@@ -353,7 +392,7 @@ fun AjustesScreen(
             drawerPluginsLayout = drawerPluginsLayout,
             onSetDrawerPluginsLayout = onSetDrawerPluginsLayout,
             activeCategory = activeCategory,
-            onSelectCategory = { activeCategoryName = it?.name },
+            onSelectCategory = { setActiveCategory(it) },
             writingPracticeMode = writingPracticeMode,
             onSetWritingPracticeMode = onSetWritingPracticeMode,
             userLanguagesState = userLanguagesState,
@@ -404,6 +443,9 @@ fun AjustesScreen(
             onSetCorrectionRigor = onSetCorrectionRigor,
             onSetResponseLength = onSetResponseLength,
             onSetManualCefrLevel = onSetManualCefrLevel,
+            onOpenPluginStore = onOpenPluginStore,
+            uiDensity = effectiveDensity,
+            onSetUiDensity = setDensity,
             modifier = modifier
         )
     }
@@ -425,7 +467,7 @@ fun AjustesScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
                         modifier = Modifier.size(36.dp)
                     ) {
@@ -442,7 +484,7 @@ fun AjustesScreen(
                         text = "Resetar Dados?",
                         fontFamily = LexiFonts.Reading,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         color = colors.textPrimary
                     )
                 }
@@ -452,7 +494,7 @@ fun AjustesScreen(
                 Text(
                     text = "Escolha se deseja zerar apenas o progresso de repetição espaçada (mantendo documentos e conversas) ou apagar todos os dados do aplicativo.",
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     lineHeight = 19.sp,
                     color = mutedColor
                 )
@@ -581,12 +623,16 @@ private fun CategorizedSettingsContent(
     onSetCorrectionRigor: (com.example.core.study.CorrectionRigor) -> Unit = {},
     onSetResponseLength: (com.example.core.study.ResponseLength) -> Unit = {},
     onSetManualCefrLevel: (String) -> Unit = {},
+    onOpenPluginStore: (() -> Unit)? = null,
+    uiDensity: LexiDensity = LexiDensity.Comfortable,
+    onSetUiDensity: (LexiDensity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalLexiTokens.current
     val colors = currentTheme.colors
     val primaryColor = colors.accent
     val mutedColor = colors.textSecondary
+    var advancedGroupExpanded by rememberSaveable { mutableStateOf(false) }
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = colors.accent,
@@ -708,16 +754,80 @@ private fun CategorizedSettingsContent(
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "Escolha uma categoria para ajustar prática, idiomas, aparência, voz, IA ou backup.",
+                        text = I18n.tOr(
+                            "settings_home_subtitle",
+                            "Progresso, idiomas, IA e modelos, voz e aparência em um só lugar.",
+                            currentLanguage
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = mutedColor
                     )
 
-                    categorySummaries.forEach { categoryModel ->
-                        SettingsCategoryRow(
-                            item = categoryModel,
+                    // P14: raiz achatada — 5 categorias principais.
+                    PRIMARY_SETTINGS_CATEGORIES.forEach { category ->
+                        categorySummaries.firstOrNull { it.category == category }?.let { categoryModel ->
+                            SettingsCategoryRow(
+                                item = categoryModel,
+                                theme = currentTheme,
+                                onClick = { onSelectCategory(categoryModel.category) }
+                            )
+                        }
+                    }
+
+                    // Ferramentas: entrada para a loja de plugins.
+                    if (onOpenPluginStore != null) {
+                        SettingsGroupLabel(
+                            title = I18n.tOr("settings_group_tools", "Ferramentas", currentLanguage),
+                            theme = currentTheme
+                        )
+                        SettingsNavigationRow(
+                            title = I18n.tOr("settings_tools_store_title", "Loja de ferramentas", currentLanguage),
+                            summary = I18n.tOr(
+                                "settings_tools_store_summary",
+                                "Plugins de estudo: flashcards, leitura, shadowing e mais",
+                                currentLanguage
+                            ),
+                            icon = Icons.Filled.Extension,
+                            testTag = "settings_tools_plugin_store_row",
                             theme = currentTheme,
-                            onClick = { onSelectCategory(categoryModel.category) }
+                            onClick = onOpenPluginStore
+                        )
+                    }
+
+                    // Avançado (recolhível): Dados e backup sempre à mão; atalhos técnicos ao expandir.
+                    SettingsCollapsibleGroupHeader(
+                        title = I18n.tOr("settings_group_advanced", "Avançado", currentLanguage),
+                        subtitle = if (advancedGroupExpanded) {
+                            I18n.tOr(
+                                "settings_group_advanced_expanded_summary",
+                                "Provedores, modelos offline, voz na nuvem e diagnóstico",
+                                currentLanguage
+                            )
+                        } else {
+                            I18n.tOr(
+                                "settings_group_advanced_collapsed_summary",
+                                "Dados, backup e opções técnicas",
+                                currentLanguage
+                            )
+                        },
+                        expanded = advancedGroupExpanded,
+                        onToggle = { advancedGroupExpanded = !advancedGroupExpanded },
+                        theme = currentTheme,
+                        testTag = "settings_advanced_group_toggle"
+                    )
+                    ADVANCED_GROUP_SETTINGS_CATEGORIES.forEach { category ->
+                        categorySummaries.firstOrNull { it.category == category }?.let { categoryModel ->
+                            SettingsCategoryRow(
+                                item = categoryModel,
+                                theme = currentTheme,
+                                onClick = { onSelectCategory(categoryModel.category) }
+                            )
+                        }
+                    }
+                    if (advancedGroupExpanded) {
+                        AdvancedShortcutRows(
+                            theme = currentTheme,
+                            onOpenAdvanced = onOpenAdvanced
                         )
                     }
                 }
@@ -779,6 +889,11 @@ private fun CategorizedSettingsContent(
                             currentTheme = currentTheme,
                             onApplyTheme = onApplyTheme
                         )
+                        DensitySelectorCard(
+                            currentTheme = currentTheme,
+                            density = uiDensity,
+                            onSelectDensity = onSetUiDensity
+                        )
                         AppearanceSensoryAndNavCard(
                             currentTheme = currentTheme,
                             currentLanguage = currentLanguage,
@@ -809,7 +924,8 @@ private fun CategorizedSettingsContent(
                             currentTheme = currentTheme,
                             router = hybridTtsRouter,
                             activeStudyLocale = activeStudyLocale,
-                            onOpenVoiceAdvanced = { onOpenAdvanced(AdvancedSettingsSection.AI_PROVIDERS) }
+                            // P14: abre a seção própria de voz (antes caía em AI_PROVIDERS).
+                            onOpenVoiceAdvanced = { onOpenAdvanced(AdvancedSettingsSection.VOICE) }
                         )
                     }
 
@@ -841,7 +957,6 @@ private fun CategorizedSettingsContent(
                             onUpdateOllama = onUpdateOllama,
                             onToggleOllamaEnabled = onToggleOllamaEnabled,
                             onToggleAllowCloudFallbackInNative = onToggleAllowCloudFallbackInNative,
-                            onToggleTwoPhaseStreaming = onToggleTwoPhaseStreaming,
                             onOpenExternalLlmSync = onOpenExternalLlmSync
                         )
                     }
@@ -860,7 +975,10 @@ private fun CategorizedSettingsContent(
                                 "Modelo Gemini" to llmConfig.geminiSelectedModel,
                                 "Modelo Custom" to llmConfig.customPrimaryModel,
                                 "Ollama Ativo" to llmConfig.ollamaEnabled.toString()
-                            )
+                            ),
+                            // P14: "Resposta em 2 fases" mora em Diagnóstico, com aviso.
+                            twoPhaseStreamingEnabled = llmConfig.twoPhaseStreamingEnabled,
+                            onToggleTwoPhaseStreaming = onToggleTwoPhaseStreaming
                         )
                     }
                 }
@@ -898,13 +1016,13 @@ private fun SettingsSwitchRow(
                 text = title,
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 color = colors.textPrimary
             )
             Text(
                 text = subtitle,
                 fontFamily = LexiFonts.Ui,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 lineHeight = 14.sp,
                 color = colors.textSecondary
             )
@@ -939,13 +1057,13 @@ private fun StudyRhythmCard(
                 text = "Meta Diária de Palavras & Ritmo",
                 fontFamily = LexiFonts.Reading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.chatBody,
                 color = colors.textPrimary
             )
             Text(
                 text = "Meta diária (${studyRhythm.dailyWordGoal} palavras/dia) • ${studyRhythm.daysStudiedLast7}/${studyRhythm.weeklyGoalDays} dias nos últimos 7 dias.",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary
             )
             FlowRow(
@@ -964,7 +1082,7 @@ private fun StudyRhythmCard(
                     ) {
                         Surface(
                             color = if (selected) colors.accentSoft else colors.background,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             border = BorderStroke(1.dp, if (selected) colors.accent else colors.border),
                             modifier = Modifier.heightIn(min = tokens.visualChipHeight)
                         ) {
@@ -975,7 +1093,7 @@ private fun StudyRhythmCard(
                                 Text(
                                     text = label,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) colors.accent else colors.textPrimary,
                                     maxLines = 2
@@ -1027,7 +1145,7 @@ private fun AppearanceSensoryAndNavCard(
             text = "Conforto",
             fontFamily = LexiFonts.Ui,
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.labelLarge,
             color = colors.textSecondary
         )
         HorizontalDivider(color = colors.border.copy(alpha = 0.45f), thickness = 0.5.dp)
@@ -1057,7 +1175,7 @@ private fun AppearanceSensoryAndNavCard(
                 text = I18n.t("nav_style_title", currentLanguage),
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 color = colors.textPrimary
             )
             Row(
@@ -1096,7 +1214,7 @@ private fun AppearanceSensoryAndNavCard(
                                 Text(
                                     text = I18n.t(labelKey, currentLanguage),
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) colors.accent else colors.textPrimary,
                                     maxLines = 2
@@ -1118,7 +1236,7 @@ private fun AppearanceSensoryAndNavCard(
                 text = "Plugins no menu lateral (Drawer)",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 color = colors.textPrimary
             )
             Row(
@@ -1164,6 +1282,12 @@ private fun ThemeSelectorCard(
     val tokens = LocalLexiTokens.current
     val colors = currentTheme.colors
     val primaryColor = colors.accent
+    val context = LocalContext.current
+    // "Seguir sistema": estado de processo compartilhado com o BaseViewModel (lexicage_ui_prefs).
+    val themeMode by remember(context) { ThemeModePreferences.observe(context) }.collectAsState()
+    val followSystem = themeMode.followSystem
+    val followLightName = remember(themeMode) { themeMode.lightTheme.themeName }
+    val followDarkName = remember(themeMode) { themeMode.darkTheme.themeName }
 
     Column(
         modifier = Modifier
@@ -1175,10 +1299,59 @@ private fun ThemeSelectorCard(
             text = "Tema",
             fontFamily = LexiFonts.Ui,
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.labelLarge,
             color = colors.textSecondary
         )
         HorizontalDivider(color = colors.border.copy(alpha = 0.45f), thickness = 0.5.dp)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+        ) {
+            SettingsSelectableOptionPill(
+                label = I18n.tOr("theme_mode_fixed_label", "Tema fixo"),
+                selected = !followSystem,
+                theme = currentTheme,
+                testTag = "theme_mode_fixed",
+                onClick = {
+                    if (followSystem) {
+                        // Mantém como tema fixo o que está na tela agora.
+                        ThemeModePreferences.setFollowSystem(context, false)
+                        onApplyTheme(currentTheme)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+            SettingsSelectableOptionPill(
+                label = I18n.tOr("theme_mode_follow_system_label", "Seguir sistema"),
+                selected = followSystem,
+                theme = currentTheme,
+                testTag = "theme_mode_follow_system",
+                onClick = {
+                    if (!followSystem) {
+                        // O tema atual vira a escolha da sua polaridade; a outra fica no padrão
+                        // (Cupertino Pure / Midnight Obsidian) ou na escolha anterior.
+                        ThemeModePreferences.rememberThemeForPolarity(context, currentTheme)
+                        ThemeModePreferences.setFollowSystem(context, true)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (followSystem) {
+            Text(
+                text = I18n.formatOr(
+                    "theme_follow_system_summary",
+                    "Claro: $followLightName · Escuro: $followDarkName. " +
+                        "Toque num tema claro ou escuro para trocar a escolha daquela aparência.",
+                    followLightName,
+                    followDarkName
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.testTag("theme_follow_system_summary")
+            )
+        }
 
         val allThemes = remember {
             listOf(
@@ -1187,7 +1360,8 @@ private fun ThemeSelectorCard(
                 "Sálvia Nórdico" to ThemeConfig.fromJson(ThemeConfig.NORDIC_SAGE_LIGHT_JSON),
                 "Espresso Dark" to ThemeConfig.fromJson(ThemeConfig.ESPRESSO_DARK_JSON),
                 "Midnight Obsidian" to ThemeConfig.fromJson(ThemeConfig.MIDNIGHT_OBSIDIAN_DARK_JSON),
-                "Floresta Nórdica" to ThemeConfig.fromJson(ThemeConfig.NORDIC_FOREST_DARK_JSON)
+                "Floresta Nórdica" to ThemeConfig.fromJson(ThemeConfig.NORDIC_FOREST_DARK_JSON),
+                "Agent Dark" to ThemeConfig.fromJson(ThemeConfig.AGENT_DARK_JSON)
             )
         }
 
@@ -1203,10 +1377,14 @@ private fun ThemeSelectorCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     rowThemes.forEach { (name, themeConfig) ->
-                        val isSelected = currentTheme.themeName == themeConfig.themeName
+                        val isSelected = if (followSystem) {
+                            themeConfig.themeName == followLightName || themeConfig.themeName == followDarkName
+                        } else {
+                            currentTheme.themeName == themeConfig.themeName
+                        }
                         Surface(
                             color = if (isSelected) colors.accentSoft else colors.card,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = MaterialTheme.shapes.medium,
                             border = BorderStroke(
                                 if (isSelected) 1.5.dp else 1.dp,
                                 if (isSelected) primaryColor else colors.border
@@ -1214,7 +1392,12 @@ private fun ThemeSelectorCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 76.dp)
-                                .bouncingClickable { onApplyTheme(themeConfig) }
+                                .bouncingClickable {
+                                    if (followSystem) {
+                                        ThemeModePreferences.rememberThemeForPolarity(context, themeConfig)
+                                    }
+                                    onApplyTheme(themeConfig)
+                                }
                                 .testTag("theme_tile_${themeConfig.themeName}")
                         ) {
                             Column(
@@ -1228,7 +1411,7 @@ private fun ThemeSelectorCard(
                                     text = name,
                                     fontFamily = LexiFonts.Ui,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     lineHeight = 15.sp,
                                     maxLines = 2,
                                     textAlign = TextAlign.Center,
@@ -1263,10 +1446,105 @@ private fun ThemeSelectorCard(
                             }
                         }
                     }
+                    // Mantém a grade de 3 colunas quando a última linha está incompleta (7º tema).
+                    repeat(3 - rowThemes.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * Aparência > Densidade (P14 / análise §3.6): Compacto (0.85) ou Confortável (1.0, padrão).
+ * Escala espaçamentos e alturas visuais via [LexiDensity]; alvos de toque continuam >= 48dp.
+ */
+@Composable
+private fun DensitySelectorCard(
+    currentTheme: ThemeConfig,
+    density: LexiDensity,
+    onSelectDensity: (LexiDensity) -> Unit
+) {
+    val tokens = LocalLexiTokens.current
+    val colors = currentTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("appearance_density_card"),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+    ) {
+        Text(
+            text = I18n.tOr("density_title", "Densidade"),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = colors.textSecondary
+        )
+        HorizontalDivider(color = colors.border.copy(alpha = 0.45f), thickness = 0.5.dp)
+        Text(
+            text = I18n.tOr("density_description", "Compacto mostra mais conteúdo por tela; os botões mantêm a área de toque."),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+        ) {
+            listOf(
+                Triple(LexiDensity.Compact, I18n.tOr("density_option_compact", "Compacto"), "density_option_compact"),
+                Triple(LexiDensity.Comfortable, I18n.tOr("density_option_comfortable", "Confortável"), "density_option_comfortable")
+            ).forEach { (option, label, tag) ->
+                SettingsSelectableOptionPill(
+                    label = label,
+                    selected = density == option,
+                    theme = currentTheme,
+                    testTag = tag,
+                    onClick = { onSelectDensity(option) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+/** Atalhos do grupo recolhível "Avançado" para cada seção da tela cheia técnica. */
+@Composable
+private fun AdvancedShortcutRows(
+    theme: ThemeConfig,
+    onOpenAdvanced: (AdvancedSettingsSection) -> Unit
+) {
+    SettingsNavigationRow(
+        title = I18n.tOr("settings_advanced_ai_providers_title", "Provedores de IA"),
+        summary = I18n.tOr("settings_advanced_ai_providers_summary", "Diagnóstico de conexão, Gemini, OpenAI-compatível e Ollama"),
+        icon = Icons.Filled.CloudDone,
+        testTag = "settings_advanced_ai_providers_row",
+        theme = theme,
+        onClick = { onOpenAdvanced(AdvancedSettingsSection.AI_PROVIDERS) }
+    )
+    SettingsNavigationRow(
+        title = I18n.tOr("settings_advanced_offline_models_title", "Modelos offline"),
+        summary = I18n.tOr("settings_advanced_offline_models_summary", "Token Hugging Face e catálogo de modelos no aparelho"),
+        icon = Icons.Filled.PhoneAndroid,
+        testTag = "settings_advanced_offline_models_row",
+        theme = theme,
+        onClick = { onOpenAdvanced(AdvancedSettingsSection.OFFLINE_MODELS) }
+    )
+    SettingsNavigationRow(
+        title = I18n.tOr("settings_advanced_voice_title", "Voz avançada"),
+        summary = I18n.tOr("settings_advanced_voice_summary", "Voz na nuvem, provedores TTS e proxy seguro"),
+        icon = Icons.Filled.RecordVoiceOver,
+        testTag = "settings_advanced_voice_row",
+        theme = theme,
+        onClick = { onOpenAdvanced(AdvancedSettingsSection.VOICE) }
+    )
+    SettingsNavigationRow(
+        title = I18n.tOr("settings_advanced_diagnostics_title", "Dados e diagnóstico"),
+        summary = I18n.tOr("settings_advanced_diagnostics_summary", "Privacidade, cache, cobertura Pareto e registro técnico"),
+        icon = Icons.Filled.NetworkCheck,
+        testTag = "settings_advanced_diagnostics_row",
+        theme = theme,
+        onClick = { onOpenAdvanced(AdvancedSettingsSection.DATA_DIAGNOSTICS) }
+    )
 }
 
 @Composable
@@ -1297,7 +1575,6 @@ private fun AiTutorBasicCategoryContent(
     onUpdateOllama: (String, String) -> Unit,
     onToggleOllamaEnabled: (Boolean) -> Unit,
     onToggleAllowCloudFallbackInNative: (Boolean) -> Unit,
-    onToggleTwoPhaseStreaming: (Boolean) -> Unit,
     onOpenExternalLlmSync: (() -> Unit)?
 ) {
     val context = LocalContext.current
@@ -1402,7 +1679,7 @@ private fun AiTutorBasicCategoryContent(
                                 isOfflineMode && isConnected -> "Offline ativo • ${activeNativeId ?: "LiteRT-LM"}"
                                 isOfflineMode -> "Offline selecionado (gerencie um modelo abaixo)"
                                 llmConfig.provider == LLMProvider.GEMINI && isConnected ->
-                                    "Conectado • ${llmConfig.geminiSelectedModel.ifBlank { "gemini-2.5-flash" }}"
+                                    "Conectado • ${llmConfig.geminiSelectedModel.ifBlank { com.example.data.llm.LlmModelDefaults.DEFAULT_GEMINI_MODEL }}"
                                 llmConfig.provider == LLMProvider.CUSTOM_API && isConnected ->
                                     "${OpenAiCompatLlmBackend.resolveProviderDisplayName(llmConfig.customBaseUrl)} • ${llmConfig.customPrimaryModel}"
                                 llmConfig.provider == LLMProvider.OLLAMA && isConnected ->
@@ -1411,7 +1688,7 @@ private fun AiTutorBasicCategoryContent(
                             },
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             color = colors.textPrimary
                         )
                         Text(
@@ -1421,7 +1698,7 @@ private fun AiTutorBasicCategoryContent(
                                 "Cole qualquer chave API ou URL abaixo — detecção automática."
                             },
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             maxLines = 2,
                             color = mutedColor
                         )
@@ -1458,7 +1735,7 @@ private fun AiTutorBasicCategoryContent(
                                 Text(
                                     text = "Nuvem",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = if (isCloudMode) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isCloudMode) colors.accent else colors.textPrimary,
                                     maxLines = 2
@@ -1490,7 +1767,7 @@ private fun AiTutorBasicCategoryContent(
                                 Text(
                                     text = "Offline",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = if (isOfflineMode) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isOfflineMode) colors.accent else colors.textPrimary,
                                     maxLines = 2
@@ -1520,7 +1797,7 @@ private fun AiTutorBasicCategoryContent(
                         text = "Chave de API",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )
                     if (!detectedLabel.isNullOrBlank()) {
@@ -1542,7 +1819,7 @@ private fun AiTutorBasicCategoryContent(
                     placeholder = {
                         Text(
                             text = "Cole chave (AIza, AQ., sk-, gsk_, xai-) ou URL https://",
-                            fontSize = 13.sp
+                            style = MaterialTheme.typography.chipLabel
                         )
                     },
                     visualTransformation = if (showApiKeyText) {
@@ -1564,7 +1841,7 @@ private fun AiTutorBasicCategoryContent(
                     },
                     colors = textFieldColors,
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
                         .lexiClarityMask()
@@ -1631,7 +1908,7 @@ private fun AiTutorBasicCategoryContent(
                     else -> emptyList()
                 }
                 val activeModelName = when (llmConfig.provider) {
-                    LLMProvider.GEMINI -> llmConfig.geminiSelectedModel.ifBlank { "gemini-2.5-flash" }
+                    LLMProvider.GEMINI -> llmConfig.geminiSelectedModel.ifBlank { com.example.data.llm.LlmModelDefaults.DEFAULT_GEMINI_MODEL }
                     LLMProvider.CUSTOM_API -> llmConfig.customPrimaryModel.ifBlank { "Selecione um modelo" }
                     LLMProvider.OLLAMA -> llmConfig.ollamaModel
                     LLMProvider.NATIVE -> activeNativeId ?: "Nenhum instalado"
@@ -1645,7 +1922,7 @@ private fun AiTutorBasicCategoryContent(
                                 .heightIn(min = 48.dp)
                                 .bouncingClickable { modelsMenuExpanded = true }
                                 .testTag("ai_model_selector_btn"),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = colors.background,
                             border = BorderStroke(1.dp, colors.border)
                         ) {
@@ -1660,13 +1937,13 @@ private fun AiTutorBasicCategoryContent(
                                     Text(
                                         text = "Modelo ativo",
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = mutedColor
                                     )
                                     Text(
                                         text = activeModelName,
                                         fontFamily = LexiFonts.Mono,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.chipLabel,
                                         fontWeight = FontWeight.Medium,
                                         color = colors.textPrimary
                                     )
@@ -1689,7 +1966,7 @@ private fun AiTutorBasicCategoryContent(
                                         Text(
                                             text = modelId,
                                             fontFamily = LexiFonts.Mono,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = colors.textPrimary
                                         )
                                     },
@@ -1744,7 +2021,7 @@ private fun AiTutorBasicCategoryContent(
                             Text(
                                 text = bannerMessage,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 color = colors.textPrimary
                             )
                         }
@@ -1769,13 +2046,13 @@ private fun AiTutorBasicCategoryContent(
                                 text = "${report.verdict.badge} · ${report.providerLabel} (${report.latencyMs} ms)",
                                 fontFamily = LexiFonts.Ui,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 color = colors.textPrimary
                             )
                             Text(
                                 text = report.humanSummary,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textSecondary
                             )
                         }
@@ -1816,13 +2093,13 @@ private fun AiTutorBasicCategoryContent(
                         text = "Servidor próprio",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )
                     Text(
                         text = "OpenAI-compatível (https://) e Ollama local",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         maxLines = 2,
                         color = mutedColor
                     )
@@ -1865,7 +2142,7 @@ private fun AiTutorBasicCategoryContent(
                     modifier = Modifier.fillMaxWidth()
                 )
                 customServerError?.let { err ->
-                    Text(text = err, fontSize = 12.sp, color = colors.warning)
+                    Text(text = err, style = MaterialTheme.typography.labelMedium, color = colors.warning)
                 }
                 LexiActionButton(
                     text = "Usar servidor próprio",
@@ -1899,7 +2176,7 @@ private fun AiTutorBasicCategoryContent(
                     Text(
                         text = "Ollama Local",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.chatBody,
                         color = colors.textPrimary,
                         modifier = Modifier.weight(1f)
                     )
@@ -1956,7 +2233,7 @@ private fun AiTutorBasicCategoryContent(
                         text = "Modelos offline",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )
                     Text(
@@ -1966,7 +2243,7 @@ private fun AiTutorBasicCategoryContent(
                             "Gemma / Qwen no aparelho sem internet"
                         },
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         maxLines = 2,
                         color = mutedColor
                     )
@@ -1986,7 +2263,7 @@ private fun AiTutorBasicCategoryContent(
             HorizontalDivider(color = colors.border.copy(alpha = 0.45f), thickness = 0.5.dp)
         }
 
-        // 6. Mais opções recolhido (fallback e streaming em 2 fases)
+        // 6. Mais opções recolhido (fallback em nuvem; "2 fases" foi para Dados > Diagnóstico)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier
@@ -2002,13 +2279,13 @@ private fun AiTutorBasicCategoryContent(
                         text = "Mais opções",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "Resposta em 2 fases e fallback em nuvem",
+                        text = I18n.tOr("ai_more_options_summary", "Fallback em nuvem no modo offline"),
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         maxLines = 2,
                         color = mutedColor
                     )
@@ -2020,14 +2297,6 @@ private fun AiTutorBasicCategoryContent(
                 )
             }
             if (moreOptionsExpanded) {
-                SettingsSwitchRow(
-                    title = "Resposta em 2 fases",
-                    subtitle = "Mostra a resposta na hora e processa dicas depois",
-                    checked = llmConfig.twoPhaseStreamingEnabled,
-                    onCheckedChange = onToggleTwoPhaseStreaming,
-                    theme = currentTheme,
-                    testTag = "switch_two_phase_streaming"
-                )
                 SettingsSwitchRow(
                     title = "Fallback na nuvem no modo offline",
                     subtitle = "Usa nuvem caso o modelo local falhe",

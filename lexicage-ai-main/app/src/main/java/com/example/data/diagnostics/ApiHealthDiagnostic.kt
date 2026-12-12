@@ -39,6 +39,11 @@ enum class DiagnosisVerdict(
         titlePt = "Problema na conta ou créditos da API",
         responsibilityLabel = "Fora do app (conta/cota do provedor)"
     ),
+    API_RATE_LIMITED(
+        badge = "⏳ LIMITE DE REQUISIÇÕES",
+        titlePt = "Muitas requisições em pouco tempo (HTTP 429 transitório)",
+        responsibilityLabel = "Fora do app (limite de taxa do provedor)"
+    ),
     API_INVALID_KEY(
         badge = "🔑 CHAVE INVÁLIDA",
         titlePt = "API Key inválida, expirada ou sem permissão",
@@ -90,8 +95,9 @@ object ApiHealthDiagnostic {
         val lower = rawBody.lowercase(Locale.ROOT)
         val detail = SensitiveDataRedactor.redact(extractCompactError(rawBody).ifBlank { "HTTP $httpCode" })
 
+        // C11: HTTP 429 só é cota/crédito se o corpo falar em cota/saldo; caso contrário é limite de
+        // taxa transitório (RPM/TPM), comum no free tier do Gemini e no Groq.
         val isBillingOrQuota = httpCode == 402 ||
-            (httpCode == 429) ||
             lower.contains("insufficient_quota") ||
             lower.contains("insufficient balance") ||
             lower.contains("credit") ||
@@ -123,6 +129,7 @@ object ApiHealthDiagnostic {
         val verdict = when {
             isInvalidKey -> DiagnosisVerdict.API_INVALID_KEY
             isBillingOrQuota -> DiagnosisVerdict.API_NO_CREDIT_OR_QUOTA
+            httpCode == 429 -> DiagnosisVerdict.API_RATE_LIMITED
             isProviderUnavailable -> DiagnosisVerdict.API_PROVIDER_DOWN
             httpCode == 400 || httpCode == 422 -> DiagnosisVerdict.APP_PAYLOAD_OR_BUG
             else -> DiagnosisVerdict.APP_PAYLOAD_OR_BUG
@@ -131,6 +138,8 @@ object ApiHealthDiagnostic {
         val summary = when (verdict) {
             DiagnosisVerdict.API_NO_CREDIT_OR_QUOTA ->
                 "Sua conta em $providerLabel retornou HTTP $httpCode (sem créditos, saldo esgotado ou limite de requisições atingido). Não é bug do app — adicione créditos ou troque para um modelo gratuito/outro provedor."
+            DiagnosisVerdict.API_RATE_LIMITED ->
+                "$providerLabel está limitando a taxa de requisições (HTTP 429). Não é falta de crédito nem bug do app: aguarde alguns segundos e tente de novo, ou escolha um modelo com limite maior."
             DiagnosisVerdict.API_INVALID_KEY ->
                 "$providerLabel recusou a chave informada (HTTP $httpCode). Gere uma nova API Key no painel do provedor e cole em Ajustes."
             DiagnosisVerdict.API_PROVIDER_DOWN ->

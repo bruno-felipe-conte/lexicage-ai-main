@@ -37,6 +37,35 @@ fun resolveReducedMotion(systemReduced: Boolean, userOverride: Boolean?): Boolea
     userOverride ?: systemReduced
 
 /**
+ * A10: estado reativo de "remover animações" do sistema. Registra um `ContentObserver` em
+ * `ANIMATOR_DURATION_SCALE`, então mudar a opção com o app aberto reflete sem recriar a Activity.
+ */
+@androidx.compose.runtime.Composable
+fun rememberSystemReducedMotion(context: Context): androidx.compose.runtime.State<Boolean> {
+    val state = androidx.compose.runtime.remember(context) {
+        androidx.compose.runtime.mutableStateOf(isSystemReducedMotion(context))
+    }
+    androidx.compose.runtime.DisposableEffect(context) {
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                state.value = isSystemReducedMotion(context)
+            }
+        }
+        val registered = runCatching {
+            context.contentResolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+                false,
+                observer
+            )
+        }.isSuccess
+        onDispose {
+            if (registered) runCatching { context.contentResolver.unregisterContentObserver(observer) }
+        }
+    }
+    return state
+}
+
+/**
  * Repositório leve em SharedPreferences para preferências de Reduced Motion e Haptics.
  */
 class UxSensoryPrefsRepository(context: Context) {

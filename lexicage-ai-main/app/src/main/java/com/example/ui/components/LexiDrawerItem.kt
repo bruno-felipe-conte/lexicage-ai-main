@@ -26,6 +26,7 @@ import com.example.model.ThemeConfig
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import androidx.compose.material3.MaterialTheme
 
 /**
  * Item canônico de navegação do Drawer (Atelier Editorial Ancorado).
@@ -71,7 +72,7 @@ fun LexiDrawerItem(
         } else if (!leadingEmoji.isNullOrBlank()) {
             Text(
                 text = leadingEmoji,
-                fontSize = 16.sp
+                style = MaterialTheme.typography.bodyLarge
             )
             Spacer(modifier = Modifier.width(10.dp))
         }
@@ -79,7 +80,7 @@ fun LexiDrawerItem(
         Text(
             text = label,
             fontFamily = LexiFonts.Ui,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
             maxLines = 1,

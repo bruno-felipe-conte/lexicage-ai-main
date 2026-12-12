@@ -418,6 +418,8 @@ class HybridTtsEngineE42Test {
     fun ajustesUi_supportsBasicVoiceModesAndAdvancedCloudProvidersAndHttpsValidation() {
         val router = HybridTtsRouter(app)
         var isAdvanced by mutableStateOf(false)
+        // P14: o atalho "voz avançada" agora abre a seção própria VOICE (antes AI_PROVIDERS).
+        var advancedSection by mutableStateOf(com.example.ui.AdvancedSettingsSection.AI_PROVIDERS)
 
         composeRule.setContent {
             AjustesScreen(
@@ -441,8 +443,13 @@ class HybridTtsEngineE42Test {
                 onExportAnki = { "" },
                 onResetDatabase = {},
                 isAdvancedFullscreen = isAdvanced,
-                onOpenAdvancedSettings = { isAdvanced = true },
+                advancedSection = advancedSection,
+                onOpenAdvancedSettings = { section ->
+                    advancedSection = section
+                    isAdvanced = true
+                },
                 onCloseAdvancedSettings = { isAdvanced = false },
+                onSelectAdvancedSection = { advancedSection = it },
                 hybridTtsRouter = router,
                 activeStudyLocale = "pt-BR"
             )
@@ -460,6 +467,7 @@ class HybridTtsEngineE42Test {
         composeRule.onNodeWithTag("tts_open_cloud_advanced_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
 
+        assertEquals(com.example.ui.AdvancedSettingsSection.VOICE, advancedSection)
         composeRule.onNodeWithTag("voice_cloud_advanced_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("tts_provider_azure").performScrollTo().performClick()
         assertEquals(OnlineTtsProvider.AZURE, router.settings.value.onlineProvider)

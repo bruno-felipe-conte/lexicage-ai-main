@@ -257,7 +257,9 @@ class MicroInteractionsE40Test {
         // ADR 0038 / RF-121: WritingLabScreen agora usa modo exclusivo via Configurações, mantendo o LexiSegmentedControl de topo do teste ativo.
         assertTrue(composeRule.onAllNodesWithTag("segmented_sliding_pill", useUnmergedTree = true).fetchSemanticsNodes().size >= 1)
         composeRule.onNodeWithTag("dock_sliding_indicator", useUnmergedTree = true).assertExists()
-        listOf("tab_button_lexico", "tab_button_conversa", "tab_button_escrita", "tab_button_ajustes", "tab_button_plugins").forEach { tag ->
+        // P13: o dock tem 3 destinos (Conversa, Biblioteca = tab_button_lexico, Você = tab_button_ajustes);
+        // Escrita e Plugins viraram sub-abas de Biblioteca e Você.
+        listOf("tab_button_lexico", "tab_button_conversa", "tab_button_ajustes").forEach { tag ->
             assertTrue(composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot().height >= 47.9.dp)
         }
         composeRule.onNodeWithTag("seg_c").performClick()

@@ -330,7 +330,10 @@ class E60SettingsDrawerAndAutoDetectTest {
         composeRule.onNodeWithTag("drawer_search_toggle").assertExists()
         composeRule.onNodeWithTag("chat_new_free_session_btn").assertExists()
         composeRule.onNodeWithTag("tab_button_lexico").assertExists()
-        composeRule.onNodeWithTag("tab_button_escrita").assertExists()
+        // P13: Escrita é sub-aba da Biblioteca (seletor no destino), não mais atalho do drawer;
+        // o drawer mantém Biblioteca (tab_button_lexico) e o avatar Você (tab_button_ajustes).
+        composeRule.onNodeWithTag("tab_button_ajustes").assertExists()
+        composeRule.onNodeWithTag("tab_button_escrita").assertDoesNotExist()
         composeRule.onNodeWithTag("drawer_plugins_strip").assertExists()
         composeRule.onNodeWithTag("drawer_plugins_expand_toggle").performClick()
         composeRule.waitForIdle()

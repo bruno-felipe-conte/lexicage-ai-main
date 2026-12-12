@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
 import androidx.compose.material.icons.filled.AddComment
@@ -116,11 +118,20 @@ import com.example.data.I18n
 import com.example.data.LexiCoreBridge
 import com.example.model.ImportUiState
 import com.example.speech.SpeechManager
+import com.example.data.tasks.TaskState
 import com.example.ui.AjustesScreen
+import com.example.ui.AppDestination
 import com.example.ui.BaseViewModel
 import com.example.ui.ConversaScreen
+import com.example.ui.LexiModelChip
 import com.example.ui.LexiTopBar
 import com.example.ui.LexicoScreen
+import com.example.ui.ajustes.SettingsRoute
+import com.example.ui.ajustes.isAdvancedFullscreen
+import com.example.ui.ajustes.originCategory
+import com.example.ui.ajustes.parent
+import com.example.ui.conversa.applyChatOnboardingResult
+import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import com.example.ui.components.AddContentSheetDialog
 import com.example.ui.components.DRAWER_PANEL_WIDTH_DP
@@ -129,8 +140,14 @@ import com.example.ui.components.ImportTextDialog
 import com.example.ui.components.LexiActionButton
 import com.example.ui.components.LexiGlassBottomDock
 import com.example.ui.components.LexiGlassModalContainer
+import com.example.ui.components.LexiModelPresetSheet
 import com.example.ui.components.LexiNavigationDrawerContent
+import com.example.ui.components.LexiSegmentedControl
+import com.example.ui.components.LexiTasksButton
+import com.example.ui.components.LexiTasksSheet
 import com.example.ui.components.PERMANENT_DRAWER_MIN_WIDTH_DP
+import com.example.ui.components.lexiString
+import com.example.ui.components.resolveModelChipLabel
 import com.example.ui.screens.ActivePluginWorkspaceModal
 import com.example.ui.screens.PluginStoreScreen
 import com.example.ui.screens.WritingLabScreen
@@ -139,6 +156,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
 
 data class PendingFileImport(
     val fileName: String,
@@ -186,15 +205,31 @@ class MainActivity : ComponentActivity() {
 
     private var pickedExternalSyncJson by mutableStateOf<String?>(null)
 
+    /**
+     * A3: com "Seguir sistema" desligado, o `windowBackground` da janela passa a ter a polaridade do
+     * tema persistido (`UiPreferencesRepository.loadTheme` é síncrono e barato), para que o fundo
+     * entre a splash e o 1º frame do Compose já seja o correto.
+     */
+    private fun applyPersistedThemePolarity() {
+        runCatching {
+            if (com.example.ui.theme.ThemeModePreferences.observe(this).value.followSystem) return
+            val persisted = com.example.data.UiPreferencesRepository.loadTheme(this)
+            val systemDark = (resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            if (persisted.isDark != systemDark) {
+                setTheme(if (persisted.isDark) R.style.Theme_MyApplication_ForceDark else R.style.Theme_MyApplication_ForceLight)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        // A2: splash do sistema com a marca animada; sai no 1º frame da Activity (sem atraso).
+        installSplashScreen()
+        // A3: polaridade do tema salvo aplicada antes do 1º frame (evita flash claro↔escuro
+        // quando o tema fixo tem polaridade oposta ao sistema). Inits de processo: LexiCageApplication.
+        applyPersistedThemePolarity()
         super.onCreate(savedInstanceState)
-        I18n.init(applicationContext)
-        com.example.data.diagnostics.AppErrorReporter.init(
-            context = applicationContext,
-            installUncaughtHandler = true
-        )
-        com.example.data.diagnostics.AppMetricsTracker.init(applicationContext)
-        com.example.data.analytics.ClarityAnalyticsManager.init(applicationContext)
         enableEdgeToEdge()
 
         speechManager = SpeechManager(this)
@@ -392,10 +427,7 @@ private fun AnimatedNavIcon(
 ) {
     val scale by animateFloatAsState(
         targetValue = if (isSelected) 1.15f else 1.0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = com.example.ui.theme.LexiMotion.springDefault(),
         label = "navIconScale"
     )
     Icon(
@@ -442,8 +474,10 @@ fun LexiCageApp(
     val postTurnSrsCard by viewModel.postTurnSrsCard.collectAsStateWithLifecycle()
     val preloadedSuggestedWord by viewModel.preloadedSuggestedWord.collectAsStateWithLifecycle()
     val srsReviewFeedback by viewModel.srsReviewFeedback.collectAsStateWithLifecycle()
-    val chatTurnError by viewModel.chatTurnError.collectAsStateWithLifecycle()
+    // C6: a tela de conversa só mostra erro/"digitando" do turno da conversa ativa.
+    val chatTurnError by viewModel.chatTurnErrorForActiveConversa.collectAsStateWithLifecycle()
     val isGenerating by viewModel.isGenerating.collectAsStateWithLifecycle()
+    val isGeneratingInActiveConversa by viewModel.isGeneratingInActiveConversa.collectAsStateWithLifecycle()
     val studyRhythm by viewModel.studyRhythm.collectAsStateWithLifecycle()
     val uxSensoryPrefs by viewModel.uxSensoryPrefs.collectAsStateWithLifecycle()
     val isDeviceOnline by viewModel.isDeviceOnline.collectAsStateWithLifecycle()
@@ -515,27 +549,76 @@ fun LexiCageApp(
     }
     var isHandsFree by remember { mutableStateOf(false) }
     var showAddContentModal by rememberSaveable { mutableStateOf(false) }
+    // N6: quando o sheet "Adicionar conteúdo" vem do Léxico, só navega ao chat após uma ação escolhida.
+    var navigateToConversaOnAddContentAction by rememberSaveable { mutableStateOf(false) }
     var showPasteTextDialog by rememberSaveable { mutableStateOf(false) }
     var showExternalLlmSyncDialog by rememberSaveable { mutableStateOf(false) }
-    var pendingSettingsCategory by rememberSaveable { mutableStateOf<com.example.ui.ajustes.SettingsCategory?>(null) }
-    var isAdvancedSettingsFullscreen by rememberSaveable { mutableStateOf(false) }
+    val pendingSettingsCategory by viewModel.pendingSettingsCategory.collectAsStateWithLifecycle()
+    // P14: rota explícita de Ajustes (Home / Category / Advanced) com pilha implícita (parent()).
+    var settingsRoute by rememberSaveable(stateSaver = SettingsRoute.StateSaver) {
+        mutableStateOf<SettingsRoute>(SettingsRoute.Home)
+    }
+    val isAdvancedSettingsFullscreen = settingsRoute.isAdvancedFullscreen
+    // A categoria pendente fica ativa enquanto Ajustes está aberto (AjustesScreen usa
+    // rememberSaveable(initialCategory)); é consumida ao sair da aba de Ajustes.
+    // N2: a categoria pendente (atalhos "abrir Ajustes › X") vira rota real e é consumida na hora;
+    // a rota é a única fonte de verdade (AjustesScreen recebe onCategoryChange).
+    LaunchedEffect(pendingSettingsCategory) {
+        val pending = pendingSettingsCategory ?: return@LaunchedEffect
+        settingsRoute = SettingsRoute.Category(pending)
+        viewModel.consumePendingSettingsCategory()
+    }
     LaunchedEffect(uiState.activeTab) {
-        if (uiState.activeTab != 3 && pendingSettingsCategory != null) {
-            pendingSettingsCategory = null
+        if (uiState.activeTab != AppDestination.TAB_AJUSTES && pendingSettingsCategory != null) {
+            viewModel.consumePendingSettingsCategory()
+        }
+        // A categoria de retorno (Voltar do Avançado) só vale enquanto Ajustes está aberto.
+        if (uiState.activeTab != AppDestination.TAB_AJUSTES && settingsRoute is SettingsRoute.Category) {
+            settingsRoute = SettingsRoute.Home
         }
     }
-    var advancedSettingsSectionName by rememberSaveable {
-        mutableStateOf(com.example.ui.AdvancedSettingsSection.AI_PROVIDERS.name)
+    // P13: destino de primeiro nível (Conversa / Biblioteca / Você) derivado da aba legada, e a
+    // última sub-aba visitada de cada destino (evita trocar o conteúdo durante a transição).
+    val activeDestination = AppDestination.fromTabIndex(uiState.activeTab)
+    var lastBibliotecaTab by rememberSaveable { mutableIntStateOf(AppDestination.TAB_LEXICO) }
+    var lastVoceTab by rememberSaveable { mutableIntStateOf(AppDestination.TAB_AJUSTES) }
+    LaunchedEffect(uiState.activeTab) {
+        when (AppDestination.fromTabIndex(uiState.activeTab)) {
+            AppDestination.BIBLIOTECA -> lastBibliotecaTab = uiState.activeTab
+            AppDestination.VOCE -> lastVoceTab = uiState.activeTab
+            AppDestination.CONVERSA -> Unit
+        }
     }
-    val advancedSettingsSection = remember(advancedSettingsSectionName) {
-        runCatching { com.example.ui.AdvancedSettingsSection.valueOf(advancedSettingsSectionName) }
-            .getOrDefault(com.example.ui.AdvancedSettingsSection.AI_PROVIDERS)
+    val bibliotecaTab = if (activeDestination == AppDestination.BIBLIOTECA) uiState.activeTab else lastBibliotecaTab
+    val voceTab = if (activeDestination == AppDestination.VOCE) uiState.activeTab else lastVoceTab
+    // `tab_button_plugins` é canônico: no modo DRAWER ele fica no "Todos" da faixa de plugins do
+    // drawer; no modo DOCK passa para a sub-aba Ferramentas de Você (evita tag duplicada).
+    val voceToolsSubTabTag = if (navStyle == com.example.data.NavStyle.DRAWER) {
+        "voce_subtab_plugins"
+    } else {
+        "tab_button_plugins"
     }
+    // P15: central de tarefas (badge + sheet "Tarefas") e P13: sheet de presets do chip "Modelo ▾".
+    val backgroundTasks by viewModel.backgroundTasks.collectAsStateWithLifecycle()
+    val runningTaskCount = remember(backgroundTasks) {
+        backgroundTasks.count { it.state == TaskState.RUNNING }
+    }
+    var showTasksSheet by rememberSaveable { mutableStateOf(false) }
+    var showModelSheet by rememberSaveable { mutableStateOf(false) }
+    val advancedSettingsSection = (settingsRoute as? SettingsRoute.Advanced)?.section
+        ?: com.example.ui.AdvancedSettingsSection.AI_PROVIDERS
     val openAdvancedSettings: (com.example.ui.AdvancedSettingsSection) -> Unit = { section ->
         viewModel.pluginManager.closePluginWorkspace()
-        viewModel.setActiveTab(3)
-        advancedSettingsSectionName = section.name
-        isAdvancedSettingsFullscreen = true
+        viewModel.setActiveTab(AppDestination.TAB_AJUSTES)
+        // N2: o Voltar do Avançado retorna à categoria REAL de origem (se Ajustes já estava numa).
+        val origin = (settingsRoute as? SettingsRoute.Category)?.category ?: section.originCategory()
+        settingsRoute = SettingsRoute.Advanced(section, origin)
+    }
+    val closeAdvancedSettings: () -> Unit = {
+        settingsRoute = settingsRoute.parent() ?: SettingsRoute.Home
+    }
+    val selectAdvancedSection: (com.example.ui.AdvancedSettingsSection) -> Unit = { section ->
+        settingsRoute = SettingsRoute.Advanced(section, (settingsRoute as? SettingsRoute.Advanced)?.returnTo)
     }
 
     val dailySlots = remember(lemmas, studyRhythm.dailyWordGoal) { viewModel.getDailyTargetSlots(lemmas) }
@@ -554,6 +637,7 @@ fun LexiCageApp(
     val aiProviderLabel = remember(llmConfig) {
         com.example.ui.components.resolveAiProviderLabel(llmConfig)
     }
+    val modelChipLabel = remember(llmConfig) { resolveModelChipLabel(llmConfig) }
     val colors = uiState.theme.colors
     val uiFont = com.example.ui.theme.LexiFonts.Ui
 
@@ -566,6 +650,13 @@ fun LexiCageApp(
 
     if (showAddContentModal) {
         var addContentActionChosen by remember(showAddContentModal) { mutableStateOf(false) }
+        val onAddContentActionChosen: () -> Unit = {
+            addContentActionChosen = true
+            if (navigateToConversaOnAddContentAction) {
+                navigateToConversaOnAddContentAction = false
+                viewModel.navigateTo(AppDestination.CONVERSA)
+            }
+        }
         val attachedDocIds = remember(activeConversaDocumentos) {
             activeConversaDocumentos.map { it.id }.toSet()
         }
@@ -585,20 +676,21 @@ fun LexiCageApp(
                 showAddContentModal = false
                 if (!addContentActionChosen) {
                     viewModel.disarmAttachNextImport()
+                    navigateToConversaOnAddContentAction = false
                 }
             },
             onUploadDocumentClick = {
-                addContentActionChosen = true
+                onAddContentActionChosen()
                 onPickFile()
             },
             onPasteTextClick = {
-                addContentActionChosen = true
+                onAddContentActionChosen()
                 showPasteTextDialog = true
             },
             onExternalLlmSyncClick = null,
             reusableDocuments = reusableDocuments,
             onSelectExistingDocument = { doc ->
-                addContentActionChosen = true
+                onAddContentActionChosen()
                 viewModel.attachExistingDocumentToActiveConversa(doc.id)
             }
         )
@@ -717,8 +809,8 @@ fun LexiCageApp(
             activeTargetLanguage = activeSessionTargetLanguage,
             onGoToSettings = {
                 viewModel.pluginManager.closePluginWorkspace()
-                isAdvancedSettingsFullscreen = false
-                viewModel.setActiveTab(3)
+                settingsRoute = SettingsRoute.Home
+                viewModel.setActiveTab(AppDestination.TAB_AJUSTES)
             },
             googleDocsAccessToken = googleDocsAccessToken,
             onUpdateGoogleDocsToken = { token -> viewModel.pluginRegistry.updateGoogleDocsAccessToken(token) },
@@ -731,6 +823,15 @@ fun LexiCageApp(
                     rating = rating,
                     onSettled = onSettled,
                     onError = onError
+                )
+            },
+            onReviewLemmaOptimisticInMode = { lemmaId, rating, studyMode, onSettled, onError ->
+                viewModel.reviewLemmaWithFsrsOptimistic(
+                    lemmaId = lemmaId,
+                    rating = rating,
+                    onSettled = onSettled,
+                    onError = onError,
+                    studyMode = studyMode
                 )
             },
             reviewLogsState = viewModel.reviewLogsState,
@@ -762,18 +863,23 @@ fun LexiCageApp(
         speechManager.setActiveLocale(bcp47)
     }
 
-    val systemReducedMotion = remember(context) {
-        com.example.ui.ux.isSystemReducedMotion(context)
-    }
+    // A10: observa ANIMATOR_DURATION_SCALE em vez de ler uma única vez.
+    val systemReducedMotion by com.example.ui.ux.rememberSystemReducedMotion(context)
     val effectiveReducedMotion = com.example.ui.ux.resolveReducedMotion(
         systemReduced = systemReducedMotion,
         userOverride = uxSensoryPrefs.reducedMotionOverride
     )
 
+    // P14: densidade da UI (Ajustes > Aparência > Densidade) aplicada na raiz do tema.
+    val uiDensity by remember(context) {
+        com.example.ui.ajustes.UiDensityPreferences.observe(context)
+    }.collectAsState()
+
     com.example.ui.theme.MyApplicationTheme(
         themeConfig = uiState.theme,
         reducedMotion = effectiveReducedMotion,
-        hapticsEnabled = uxSensoryPrefs.hapticsEnabled
+        hapticsEnabled = uxSensoryPrefs.hapticsEnabled,
+        density = uiDensity
     ) {
         val hideAppChrome = activePluginWorkspaceId != null || isAdvancedSettingsFullscreen
         val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -797,17 +903,21 @@ fun LexiCageApp(
                 }
             }
 
+            // Back (P13): fecha drawer → workspace de plugin → Avançado em tela cheia; em qualquer
+            // destino que não seja a Conversa (inclusive sub-abas Escrita/Ferramentas) volta à
+            // Conversa (home). Na Conversa o sistema trata o Back (sai do app). Sub-telas com
+            // BackHandler próprio (categorias de Ajustes, workspace) têm precedência.
             BackHandler(
                 enabled = (!isPermanentDrawerMode && drawerState.isOpen) ||
                     activePluginWorkspaceId != null ||
                     isAdvancedSettingsFullscreen ||
-                    uiState.activeTab != 1
+                    activeDestination != AppDestination.CONVERSA
             ) {
                 when {
                     !isPermanentDrawerMode && drawerState.isOpen -> drawerScope.launch { drawerState.close() }
                     activePluginWorkspaceId != null -> viewModel.pluginManager.closePluginWorkspace()
-                    isAdvancedSettingsFullscreen -> isAdvancedSettingsFullscreen = false
-                    else -> viewModel.setActiveTab(1)
+                    isAdvancedSettingsFullscreen -> closeAdvancedSettings()
+                    else -> viewModel.navigateTo(AppDestination.CONVERSA)
                 }
             }
 
@@ -822,11 +932,20 @@ fun LexiCageApp(
                     searchResultIds = drawerSearchResultIds,
                     isPermanentMode = isPermanentDrawerMode,
                     useCanonicalTabTags = (navStyle == com.example.data.NavStyle.DRAWER),
+                    showDestinationShortcuts = (navStyle == com.example.data.NavStyle.DRAWER),
+                    onSelectDestination = { destination ->
+                        settingsRoute = SettingsRoute.Home
+                        viewModel.pluginManager.closePluginWorkspace()
+                        viewModel.navigateTo(destination)
+                        if (!isPermanentDrawerMode) {
+                            drawerScope.launch { drawerState.close() }
+                        }
+                    },
                     onSearchQueryChange = { viewModel.updateDrawerSearchQuery(it) },
                     onClearSearch = { viewModel.clearDrawerSearch() },
                     onCollapseDrawer = { viewModel.setDrawerCollapsed(true) },
                     onNewFreeConversa = {
-                        isAdvancedSettingsFullscreen = false
+                        settingsRoute = SettingsRoute.Home
                         viewModel.pluginManager.closePluginWorkspace()
                         viewModel.startNewFreeConversa()
                         if (!isPermanentDrawerMode) {
@@ -834,7 +953,7 @@ fun LexiCageApp(
                         }
                     },
                     onSelectTab = { tabIndex ->
-                        isAdvancedSettingsFullscreen = false
+                        settingsRoute = SettingsRoute.Home
                         viewModel.pluginManager.closePluginWorkspace()
                         viewModel.setActiveTab(tabIndex)
                         if (!isPermanentDrawerMode) {
@@ -842,10 +961,10 @@ fun LexiCageApp(
                         }
                     },
                     onSelectConversa = { convId ->
-                        isAdvancedSettingsFullscreen = false
+                        settingsRoute = SettingsRoute.Home
                         viewModel.pluginManager.closePluginWorkspace()
                         viewModel.selectConversa(convId)
-                        viewModel.setActiveTab(1)
+                        viewModel.navigateTo(AppDestination.CONVERSA)
                         if (!isPermanentDrawerMode) {
                             drawerScope.launch { drawerState.close() }
                         }
@@ -865,16 +984,16 @@ fun LexiCageApp(
                     activeTargetLanguage = activeSessionTargetLanguage ?: targetLanguage,
                     favoriteConversationIds = favoriteConversationIds,
                     onOpenPlugin = { pluginId ->
-                        isAdvancedSettingsFullscreen = false
+                        settingsRoute = SettingsRoute.Home
                         viewModel.pluginManager.openPluginWorkspace(pluginId)
                         if (!isPermanentDrawerMode) {
                             drawerScope.launch { drawerState.close() }
                         }
                     },
                     onOpenPluginStore = {
-                        isAdvancedSettingsFullscreen = false
+                        settingsRoute = SettingsRoute.Home
                         viewModel.pluginManager.closePluginWorkspace()
-                        viewModel.setActiveTab(4)
+                        viewModel.setActiveTab(AppDestination.TAB_PLUGINS)
                         if (!isPermanentDrawerMode) {
                             drawerScope.launch { drawerState.close() }
                         }
@@ -895,17 +1014,26 @@ fun LexiCageApp(
                             .widthIn(max = 840.dp)
                     ) {
                     if (!hideAppChrome) {
-                        val topBarMode = if (uiState.activeTab == 0) {
+                        val topBarMode = if (uiState.activeTab == AppDestination.TAB_LEXICO) {
                             com.example.ui.TopBarMode.FULL
                         } else {
                             com.example.ui.TopBarMode.COMPACT
                         }
                         val topBarContextTitle = when (uiState.activeTab) {
-                            1 -> I18n.t("tab_conversa", uiState.language)
-                            2 -> I18n.t("tab_escrita", uiState.language)
-                            3 -> I18n.t("tab_ajustes", uiState.language)
-                            4 -> I18n.t("tab_plugins", uiState.language)
+                            AppDestination.TAB_CONVERSA -> I18n.t("tab_conversa", uiState.language)
+                            AppDestination.TAB_ESCRITA -> lexiString("tab_biblioteca", "Biblioteca", uiState.language)
+                            AppDestination.TAB_AJUSTES, AppDestination.TAB_PLUGINS ->
+                                lexiString("tab_voce", "Você", uiState.language)
                             else -> null
+                        }
+                        val isConversaTab = uiState.activeTab == AppDestination.TAB_CONVERSA
+                        val tasksButton: @Composable () -> Unit = {
+                            LexiTasksButton(
+                                runningCount = runningTaskCount,
+                                theme = uiState.theme,
+                                currentLanguage = uiState.language,
+                                onClick = { showTasksSheet = true }
+                            )
                         }
                         Box(
                             modifier = Modifier
@@ -923,20 +1051,39 @@ fun LexiCageApp(
                                 installedPlugins = installedPlugins,
                                 activePluginId = activePluginWorkspaceId,
                                 onOpenPlugin = { pluginId ->
-                                    isAdvancedSettingsFullscreen = false
+                                    settingsRoute = SettingsRoute.Home
                                     viewModel.pluginManager.openPluginWorkspace(pluginId)
                                 },
                                 mode = topBarMode,
                                 contextTitle = topBarContextTitle,
                                 onOpenDrawer = topBarOpenDrawer,
-                                compactTrailingContent = if (uiState.activeTab == 1) {
+                                compactTitleContent = if (isConversaTab) {
                                     {
+                                        LexiModelChip(
+                                            label = modelChipLabel,
+                                            theme = uiState.theme,
+                                            currentLanguage = uiState.language,
+                                            onClick = { showModelSheet = true },
+                                            configured = isAiConfigured,
+                                            // tok/s apenas com diagnóstico de debug ligado.
+                                            tokensPerSecondFlow = if (BuildConfig.DEBUG) viewModel.tokensPerSecond else null
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                fullTrailingContent = { tasksButton() },
+                                compactTrailingContent = if (!isConversaTab) {
+                                    { tasksButton() }
+                                } else {
+                                    {
+                                        tasksButton()
                                         Box(
                                             modifier = Modifier
                                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(MaterialTheme.shapes.small)
                                                 .bouncingClickable {
-                                                    isAdvancedSettingsFullscreen = false
+                                                    settingsRoute = SettingsRoute.Home
                                                     viewModel.pluginManager.closePluginWorkspace()
                                                     viewModel.startNewFreeConversa()
                                                 }
@@ -951,8 +1098,6 @@ fun LexiCageApp(
                                             )
                                         }
                                     }
-                                } else {
-                                    null
                                 }
                             )
                         }
@@ -980,7 +1125,7 @@ fun LexiCageApp(
                                 else -> colors.accent
                             }
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -1003,7 +1148,7 @@ fun LexiCageApp(
                                     Text(
                                         text = "Processando \"${state.fileName}\"...",
                                         fontFamily = uiFont,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = colors.textPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -1018,7 +1163,7 @@ fun LexiCageApp(
                                     Text(
                                         text = "\"${state.fileName}\" pronto (${state.detectedLanguage.uppercase()}).",
                                         fontFamily = uiFont,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = colors.textPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -1033,7 +1178,7 @@ fun LexiCageApp(
                                     Text(
                                         text = state.message,
                                         fontFamily = uiFont,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = colors.textPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -1062,19 +1207,47 @@ fun LexiCageApp(
                         .fillMaxWidth()
                 ) {
                     if (activePluginWorkspaceId != null) {
-                        ActivePluginWorkspaceModal(
-                            pluginId = activePluginWorkspaceId!!,
-                            bridge = coreBridge,
-                            currentTheme = uiState.theme,
-                            pluginRegistry = viewModel.pluginRegistry,
-                            fsrsInitialFilter = fsrsInitialFilterOverride ?: vmFsrsInitialFilterOverride,
-                            fsrsInitialCardId = vmFsrsInitialCardIdOverride,
-                            onClose = {
-                                onConsumeFsrsInitialFilter()
-                                viewModel.consumeFsrsOverrides()
-                                viewModel.pluginManager.closePluginWorkspace()
+                        val closePluginWorkspace: () -> Unit = {
+                            onConsumeFsrsInitialFilter()
+                            viewModel.consumeFsrsOverrides()
+                            viewModel.pluginManager.closePluginWorkspace()
+                        }
+                        // P15: o workspace esconde o chrome do app; a barra "← Voltar ao chat"
+                        // garante uma saída explícita para a Conversa. statusBarsPadding no Column
+                        // consome o inset para o modal (que usa safeDrawingPadding) não duplicá-lo.
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .statusBarsPadding()
+                        ) {
+                            // N3: o workspace é um overlay; fechar devolve à aba de origem (que ficou em
+                            // activeTab). Só força a Conversa quando a origem já era a Conversa.
+                            val backToChatOrigin = activeDestination == AppDestination.CONVERSA
+                            PluginWorkspaceBackToChatBar(
+                                theme = uiState.theme,
+                                currentLanguage = uiState.language,
+                                backToChat = backToChatOrigin,
+                                onBackToChat = {
+                                    closePluginWorkspace()
+                                    if (backToChatOrigin) viewModel.navigateTo(AppDestination.CONVERSA)
+                                }
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            ) {
+                                ActivePluginWorkspaceModal(
+                                    pluginId = activePluginWorkspaceId!!,
+                                    bridge = coreBridge,
+                                    currentTheme = uiState.theme,
+                                    pluginRegistry = viewModel.pluginRegistry,
+                                    fsrsInitialFilter = fsrsInitialFilterOverride ?: vmFsrsInitialFilterOverride,
+                                    fsrsInitialCardId = vmFsrsInitialCardIdOverride,
+                                    onClose = closePluginWorkspace
+                                )
                             }
-                        )
+                        }
                     } else if (isAdvancedSettingsFullscreen) {
                         AjustesScreen(
                             currentTheme = uiState.theme,
@@ -1117,8 +1290,8 @@ fun LexiCageApp(
                             isAdvancedFullscreen = true,
                             advancedSection = advancedSettingsSection,
                             onOpenAdvancedSettings = openAdvancedSettings,
-                            onCloseAdvancedSettings = { isAdvancedSettingsFullscreen = false },
-                            onSelectAdvancedSection = { advancedSettingsSectionName = it.name },
+                            onCloseAdvancedSettings = closeAdvancedSettings,
+                            onSelectAdvancedSection = selectAdvancedSection,
                             hybridTtsRouter = speechManager.hybridTtsRouter,
                             activeStudyLocale = com.example.core.language.LanguageCatalog
                                 .normalizeToBcp47(activeSessionTargetLanguage)
@@ -1151,70 +1324,132 @@ fun LexiCageApp(
                         )
                     } else {
                         AnimatedContent(
-                            targetState = uiState.activeTab,
+                            targetState = activeDestination,
                             transitionSpec = {
                                 fadeIn(animationSpec = tween(120)) togetherWith fadeOut(animationSpec = tween(100))
                             },
                             label = "MainTabsAnimatedContent"
-                        ) { activeTab ->
-                            when (activeTab) {
-                                0 -> LexicoScreen(
-                                    lemmas = lemmas,
-                                    dailySlots = dailySlots,
-                                    theme = uiState.theme,
-                                    currentLanguage = uiState.language,
-                                    targetLanguageCode = targetLanguage,
-                                    onGoToSettings = {
-                                        pendingSettingsCategory = com.example.ui.ajustes.SettingsCategory.LANGUAGES
-                                        isAdvancedSettingsFullscreen = false
-                                        viewModel.setActiveTab(3)
-                                    },
-                                    onSpeakText = { speechManager.speak(it) },
-                                    onConfirmReviewSuccess = { viewModel.confirmReviewSuccess(it) },
-                                    onConfirmReviewEasy = { viewModel.confirmReviewEasy(it) },
-                                    onConfirmReviewForgot = { viewModel.confirmReviewForgot(it) },
-                                    onMarkMastered = { viewModel.markMastered(it) },
-                                    onRestoreLemma = { viewModel.restoreLemma(it) },
-                                    onPickFile = onPickFile,
-                                    onOpenAddContent = {
-                                        viewModel.setActiveTab(1)
-                                        viewModel.armAttachNextImportToActiveConversa()
-                                        showAddContentModal = true
-                                    },
-                                    onLoadSampleDocument = { viewModel.loadSampleDocument() },
-                                    onPasteText = { title, text -> viewModel.ingestRawText(text, title) },
-                                    onPracticeWordInChat = { word -> viewModel.practiceWordInChat(word) },
-                                    activeDocumentName = uiState.activeDocumentName,
-                                    learnedWordsCount = masteredLemmasCount,
-                                    studyRhythm = studyRhythm,
-                                    onUpdateDailyWordGoal = { goal -> viewModel.updateDailyWordGoal(goal) },
-                                    onPrefetchAudio = { speechManager.prefetchAudio(it) },
-                                    onReviewLemmaOptimistic = { lemmaId, rating, onSettled, onError ->
-                                        viewModel.reviewLemmaWithFsrsOptimistic(
-                                            lemmaId = lemmaId,
-                                            rating = rating,
-                                            onSettled = onSettled,
-                                            onError = onError
-                                        )
-                                    },
-                                    onOpenEnrichedWordCard = { item ->
-                                        viewModel.openEnrichedWordCard(
-                                            word = item.lemma,
-                                            languageCode = item.language,
-                                            lemmaItem = item
-                                        )
-                                    },
-                                    dailySessionState = dailySessionState,
-                                    onStartOrResumeDailySession = { viewModel.startOrResumeDailySession() },
-                                    onSkipDailySessionStep = { viewModel.skipDailySessionStep() }
-                                )
-                                1 -> ConversaTabHost(
+                        ) { destination ->
+                            when (destination) {
+                                // P13: Biblioteca = Léxico | Escrita (sub-abas).
+                                AppDestination.BIBLIOTECA -> Column(modifier = Modifier.fillMaxSize()) {
+                                    DestinationSubTabs(
+                                        items = listOf(
+                                            I18n.t("tab_lexico", uiState.language) to "biblioteca_subtab_lexico",
+                                            I18n.t("tab_escrita", uiState.language) to "tab_button_escrita"
+                                        ),
+                                        selectedIndex = if (bibliotecaTab == AppDestination.TAB_ESCRITA) 1 else 0,
+                                        onSelect = { index ->
+                                            viewModel.setActiveTab(
+                                                if (index == 1) AppDestination.TAB_ESCRITA else AppDestination.TAB_LEXICO
+                                            )
+                                        },
+                                        theme = uiState.theme,
+                                        containerTestTag = "biblioteca_subtab_control"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                    ) {
+                                        if (bibliotecaTab == AppDestination.TAB_ESCRITA) {
+                                            WritingLabTabHost(
+                                                writingLabViewModel = writingLabViewModel,
+                                                theme = uiState.theme,
+                                                currentLanguage = uiState.language,
+                                                llmConfig = llmConfig,
+                                                activeSessionTargetLanguage = activeSessionTargetLanguage,
+                                                writingPracticeMode = writingPracticeMode,
+                                                preloadedPracticeWord = preloadedWritingWord,
+                                                onOpenWritingSettings = {
+                                                    settingsRoute = SettingsRoute.Home
+                                                    viewModel.navigateTo(
+                                                        com.example.ui.AppDestination.VOCE,
+                                                        com.example.ui.ajustes.SettingsCategory.PRACTICE
+                                                    )
+                                                },
+                                                onGoToLanguageSettings = {
+                                                    settingsRoute = SettingsRoute.Home
+                                                    viewModel.navigateTo(
+                                                        com.example.ui.AppDestination.VOCE,
+                                                        com.example.ui.ajustes.SettingsCategory.LANGUAGES
+                                                    )
+                                                },
+                                                onPracticeTextRecorded = { practicedText ->
+                                                    viewModel.recordTetrisPracticeFromText(
+                                                        text = practicedText,
+                                                        languageCode = activeSessionTargetLanguage
+                                                    )
+                                                },
+                                                hasAudioPermission = hasAudioPermission,
+                                                onRequestAudioPermission = onRequestAudioPermission,
+                                                context = context
+                                            )
+                                        } else {
+                                            LexicoScreen(
+                                                lemmas = lemmas,
+                                                dailySlots = dailySlots,
+                                                theme = uiState.theme,
+                                                currentLanguage = uiState.language,
+                                                targetLanguageCode = targetLanguage,
+                                                onGoToSettings = {
+                                                    settingsRoute = SettingsRoute.Home
+                                                    viewModel.navigateTo(
+                                                        com.example.ui.AppDestination.VOCE,
+                                                        com.example.ui.ajustes.SettingsCategory.LANGUAGES
+                                                    )
+                                                },
+                                                onSpeakText = { speechManager.speak(it) },
+                                                onConfirmReviewSuccess = { viewModel.confirmReviewSuccess(it) },
+                                                onConfirmReviewEasy = { viewModel.confirmReviewEasy(it) },
+                                                onConfirmReviewForgot = { viewModel.confirmReviewForgot(it) },
+                                                onMarkMastered = { viewModel.markMastered(it) },
+                                                onRestoreLemma = { viewModel.restoreLemma(it) },
+                                                onPickFile = onPickFile,
+                                                onOpenAddContent = {
+                                                    // N6: abre o sheet sem sair do Léxico; a ida ao chat
+                                                    // acontece só quando o usuário escolhe uma ação.
+                                                    viewModel.armAttachNextImportToActiveConversa()
+                                                    navigateToConversaOnAddContentAction = true
+                                                    showAddContentModal = true
+                                                },
+                                                onLoadSampleDocument = { viewModel.loadSampleDocument() },
+                                                onPasteText = { title, text -> viewModel.ingestRawText(text, title) },
+                                                onPracticeWordInChat = { word -> viewModel.practiceWordInChat(word) },
+                                                activeDocumentName = uiState.activeDocumentName,
+                                                learnedWordsCount = masteredLemmasCount,
+                                                studyRhythm = studyRhythm,
+                                                onUpdateDailyWordGoal = { goal -> viewModel.updateDailyWordGoal(goal) },
+                                                onPrefetchAudio = { speechManager.prefetchAudio(it) },
+                                                onReviewLemmaOptimistic = { lemmaId, rating, onSettled, onError ->
+                                                    viewModel.reviewLemmaWithFsrsOptimistic(
+                                                        lemmaId = lemmaId,
+                                                        rating = rating,
+                                                        onSettled = onSettled,
+                                                        onError = onError
+                                                    )
+                                                },
+                                                onOpenEnrichedWordCard = { item ->
+                                                    viewModel.openEnrichedWordCard(
+                                                        word = item.lemma,
+                                                        languageCode = item.language,
+                                                        lemmaItem = item
+                                                    )
+                                                },
+                                                dailySessionState = dailySessionState,
+                                                onStartOrResumeDailySession = { viewModel.startOrResumeDailySession() },
+                                                onSkipDailySessionStep = { viewModel.skipDailySessionStep() }
+                                            )
+                                        }
+                                    }
+                                }
+                                AppDestination.CONVERSA -> ConversaTabHost(
                                     viewModel = viewModel,
                                     dailySlots = dailySlots,
                                     messages = messages,
                                     isListening = isListening,
                                     isHandsFree = isHandsFree,
-                                    isGenerating = isGenerating,
+                                    isGenerating = isGeneratingInActiveConversa,
                                     speechRate = speechRate,
                                     theme = uiState.theme,
                                     currentLanguage = uiState.language,
@@ -1233,9 +1468,11 @@ fun LexiCageApp(
                                     activeSessionTargetLanguage = activeSessionTargetLanguage,
                                     targetLanguage = targetLanguage,
                                     onGoToSettings = {
-                                        pendingSettingsCategory = com.example.ui.ajustes.SettingsCategory.LANGUAGES
-                                        isAdvancedSettingsFullscreen = false
-                                        viewModel.setActiveTab(3)
+                                        settingsRoute = SettingsRoute.Home
+                                        viewModel.navigateTo(
+                                            com.example.ui.AppDestination.VOCE,
+                                            com.example.ui.ajustes.SettingsCategory.LANGUAGES
+                                        )
                                     },
                                     aiProviderLabel = aiProviderLabel,
                                     isAiConfigured = isAiConfigured,
@@ -1250,9 +1487,11 @@ fun LexiCageApp(
                                     onRequestAudioPermission = onRequestAudioPermission,
                                     onSetHandsFree = { isHandsFree = it },
                                     onOpenAiSettings = {
-                                        isAdvancedSettingsFullscreen = false
-                                        pendingSettingsCategory = com.example.ui.ajustes.SettingsCategory.AI_TUTOR
-                                        viewModel.setActiveTab(3)
+                                        settingsRoute = SettingsRoute.Home
+                                        viewModel.navigateTo(
+                                            com.example.ui.AppDestination.VOCE,
+                                            com.example.ui.ajustes.SettingsCategory.AI_TUTOR
+                                        )
                                     },
                                     onOpenAddContent = {
                                         viewModel.armAttachNextImportToActiveConversa()
@@ -1275,151 +1514,190 @@ fun LexiCageApp(
                                     dailyTargetLemmas = dailyTargetLemmas,
                                     usedTargetLemmas = usedTargetLemmas,
                                     effectiveCefrLevel = effectiveCefrLevel,
-                                    returnToCardId = dailySessionState.returnToCardId
-                                )
-                                2 -> WritingLabTabHost(
-                                    writingLabViewModel = writingLabViewModel,
-                                    theme = uiState.theme,
-                                    currentLanguage = uiState.language,
-                                    llmConfig = llmConfig,
-                                    activeSessionTargetLanguage = activeSessionTargetLanguage,
-                                    writingPracticeMode = writingPracticeMode,
-                                    preloadedPracticeWord = preloadedWritingWord,
-                                    onOpenWritingSettings = {
-                                        pendingSettingsCategory = com.example.ui.ajustes.SettingsCategory.PRACTICE
-                                        isAdvancedSettingsFullscreen = false
-                                        viewModel.setActiveTab(3)
-                                    },
-                                    onGoToLanguageSettings = {
-                                        pendingSettingsCategory = com.example.ui.ajustes.SettingsCategory.LANGUAGES
-                                        isAdvancedSettingsFullscreen = false
-                                        viewModel.setActiveTab(3)
-                                    },
-                                    onPracticeTextRecorded = { practicedText ->
-                                        viewModel.recordTetrisPracticeFromText(
-                                            text = practicedText,
-                                            languageCode = activeSessionTargetLanguage
+                                    returnToCardId = dailySessionState.returnToCardId,
+                                    installedPlugins = installedPlugins,
+                                    onOpenPlugin = { id ->
+                                        settingsRoute = SettingsRoute.Home
+                                        // PL4a: plugin aberto do chat leva a conversa e seus documentos.
+                                        viewModel.pluginManager.openPluginWorkspace(
+                                            id,
+                                            com.example.model.PluginLaunchContext(
+                                                conversaId = activeConversaId.takeIf { it.isNotBlank() },
+                                                documentIds = activeConversaDocumentos.map { it.id }.toSet(),
+                                                documentTitle = activeConversaDocumentos.firstOrNull()?.nome
+                                            )
                                         )
                                     },
-                                    hasAudioPermission = hasAudioPermission,
-                                    onRequestAudioPermission = onRequestAudioPermission,
-                                    context = context
+                                    onOpenPluginStore = {
+                                        viewModel.pluginManager.closePluginWorkspace()
+                                        viewModel.setActiveTab(AppDestination.TAB_PLUGINS)
+                                    },
+                                    journeyRecommendation = remember(
+                                        lemmas,
+                                        dailySlots,
+                                        masteredLemmasCount,
+                                        uiState.activeDocumentName,
+                                        uiState.language
+                                    ) {
+                                        com.example.ui.DailyJourneyRecommender.recommend(
+                                            lemmas,
+                                            dailySlots,
+                                            masteredLemmasCount,
+                                            uiState.activeDocumentName,
+                                            uiState.language
+                                        )
+                                    }
                                 )
-                                3 -> AjustesScreen(
-                                    currentTheme = uiState.theme,
-                                    useLocalServer = useLocalServer,
-                                    llmConfig = llmConfig,
-                                    availableGeminiModels = availableGeminiModels,
-                                    isFetchingModels = isFetchingModels,
-                                    consolidatedCount = consolidatedLemmasCount,
-                                    masteredCount = masteredLemmasCount,
-                                    currentLanguage = uiState.language,
-                                    onApplyTheme = { viewModel.applyTheme(it) },
-                                    onToggleUseLocalServer = { viewModel.repository.setUseLocalServer(it) },
-                                    onUpdateLlmProvider = { viewModel.updateLlmProvider(it) },
-                                    onUpdateGeminiKey = { viewModel.updateGeminiApiKey(it) },
-                                    onSelectGeminiModel = { viewModel.selectGeminiModel(it) },
-                                    onRefreshGeminiModels = { viewModel.refreshGeminiModels() },
-                                    onUpdateCustomLlm = { baseUrl, apiKey, primaryModel, fallbacks ->
-                                        viewModel.updateCustomLlmSettings(baseUrl, apiKey, primaryModel, fallbacks)
-                                    },
-                                    onUpdateOllama = { url, model ->
-                                        viewModel.updateOllamaSettings(url, model)
-                                    },
-                                    onToggleOllamaEnabled = { enabled ->
-                                        viewModel.updateOllamaEnabled(enabled)
-                                    },
-                                    onToggleAllowCloudFallbackInNative = { allow ->
-                                        viewModel.updateAllowCloudFallbackInNative(allow)
-                                    },
-                                    studyRhythm = studyRhythm,
-                                    uxSensoryPrefs = uxSensoryPrefs,
-                                    onUpdateDailyWordGoal = { goal -> viewModel.updateDailyWordGoal(goal) },
-                                    onToggleDailyReminder = { enabled -> viewModel.updateDailyReminderEnabled(enabled) },
-                                    onSetReducedMotionOverride = { viewModel.setReducedMotionOverride(it) },
-                                    onSetHapticsEnabled = { viewModel.setHapticsEnabled(it) },
-                                    onSetQuietHoursEnabled = { viewModel.setQuietHoursEnabled(it) },
-                                    navStyle = navStyle,
-                                    onSetNavStyle = { viewModel.setNavStyle(it) },
-                                    drawerPluginsLayout = drawerPluginsLayout,
-                                    onSetDrawerPluginsLayout = { viewModel.setDrawerPluginsLayout(it) },
-                                    geminiConnectionState = geminiConnectionState,
-                                    onConnectAndTestGeminiKey = { key -> viewModel.connectAndTestGeminiKey(key) },
-                                    onToggleTwoPhaseStreaming = { enabled -> viewModel.updateTwoPhaseStreamingEnabled(enabled) },
-                                    onSelectAppLanguage = { lang -> viewModel.setLanguage(lang) },
-                                    onExportJson = { viewModel.exportAsJson() },
-                                    onExportAnki = { viewModel.exportAsAnki() },
-                                    onResetDatabase = { viewModel.resetDatabase() },
-                                    onWipeAllData = { viewModel.wipeAllUserData() },
-                                    isAdvancedFullscreen = false,
-                                    advancedSection = advancedSettingsSection,
-                                    onOpenAdvancedSettings = openAdvancedSettings,
-                                    onCloseAdvancedSettings = { isAdvancedSettingsFullscreen = false },
-                                    onSelectAdvancedSection = { advancedSettingsSectionName = it.name },
-                                    hybridTtsRouter = speechManager.hybridTtsRouter,
-                                    activeStudyLocale = com.example.core.language.LanguageCatalog
-                                        .normalizeToBcp47(activeSessionTargetLanguage)
-                                        ?: com.example.core.language.NativeLanguage.BCP47_CODE,
-                                    selectedTargetLanguage = targetLanguage,
-                                    onSelectTargetLanguage = { code -> viewModel.setTargetLanguage(code) },
-                                    initialCategory = pendingSettingsCategory,
-                                    writingPracticeMode = writingPracticeMode,
-                                    onSetWritingPracticeMode = { viewModel.setWritingPracticeMode(it) },
-                                    userLanguagesState = userLanguagesState,
-                                    onAddStudyLanguage = { viewModel.addStudyLanguage(it) },
-                                    onSelectActiveStudyLanguage = { viewModel.selectActiveStudyLanguage(it) },
-                                    onRemoveStudyLanguage = { code, wipe -> viewModel.removeStudyLanguage(code, wipe) },
-                                    onSaveCustomStudyLanguage = { display, native, bcp47, inkTag, directive, flag ->
-                                        viewModel.saveCustomStudyLanguage(display, native, bcp47, inkTag, directive, flag)
-                                    },
-                                    onGenerateCustomLanguageDirective = { name, bcp47, cb ->
-                                        viewModel.generateCustomLanguageDirectiveWithAi(name, bcp47, cb)
-                                    },
-                                    tetrisBoardSize = tetrisBoardSize,
-                                    onSetTetrisBoardSize = { viewModel.setTetrisBoardSize(it) },
-                                    tetrisBackgroundStyle = tetrisBackgroundStyle,
-                                    onSetTetrisBackgroundStyle = { viewModel.setTetrisBackgroundStyle(it) },
-                                    tetrisFadeEnabled = tetrisFadeEnabled,
-                                    onSetTetrisFadeEnabled = { viewModel.setTetrisFadeEnabled(it) },
-                                    tetrisLiquidGravityEnabled = tetrisLiquidGravityEnabled,
-                                    onSetTetrisLiquidGravityEnabled = { viewModel.setTetrisLiquidGravityEnabled(it) },
-                                    onOpenExternalLlmSync = { showExternalLlmSyncDialog = true },
-                                    studyPrefs = studyPrefs,
-                                    onSetNewCardsPerDay = { viewModel.setNewCardsPerDay(it) },
-                                    onSetReviewsPerDay = { viewModel.setReviewsPerDay(it) },
-                                    onSetDesiredRetention = { viewModel.setDesiredRetention(it) },
-                                    onSetDailyReminder = { en, h, m -> viewModel.setDailyReminder(en, h, m) },
-                                    onSetCorrectionRigor = { viewModel.setCorrectionRigor(it) },
-                                    onSetResponseLength = { viewModel.setResponseLength(it) },
-                                    onSetManualCefrLevel = { viewModel.setManualCefrLevel(it) },
-                                    autoDetectState = autoDetectState,
-                                    customAvailableModels = customAvailableModels,
-                                    onAutoDetectAndSaveApiKey = { viewModel.autoDetectAndSaveApiKey(it) }
-                                )
-                                4 -> PluginStoreScreen(
-                                    plugins = plugins,
-                                    currentTheme = uiState.theme,
-                                    currentLanguage = uiState.language,
-                                    onDownloadPlugin = { pluginId ->
-                                        viewModel.pluginManager.downloadAndInstallPlugin(pluginId) { installed ->
-                                            Toast.makeText(
-                                                context,
-                                                "${installed.title(uiState.language)} instalado com sucesso!",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                // P13: Você = Ajustes | Ferramentas (loja de plugins).
+                                AppDestination.VOCE -> Column(modifier = Modifier.fillMaxSize()) {
+                                    DestinationSubTabs(
+                                        items = listOf(
+                                            I18n.t("tab_ajustes", uiState.language) to "voce_subtab_ajustes",
+                                            lexiString("voce_tools", "Ferramentas", uiState.language) to voceToolsSubTabTag
+                                        ),
+                                        selectedIndex = if (voceTab == AppDestination.TAB_PLUGINS) 1 else 0,
+                                        onSelect = { index ->
+                                            viewModel.setActiveTab(
+                                                if (index == 1) AppDestination.TAB_PLUGINS else AppDestination.TAB_AJUSTES
+                                            )
+                                        },
+                                        theme = uiState.theme,
+                                        containerTestTag = "voce_subtab_control"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                    ) {
+                                        if (voceTab == AppDestination.TAB_PLUGINS) {
+                                            PluginStoreScreen(
+                                                plugins = plugins,
+                                                currentTheme = uiState.theme,
+                                                currentLanguage = uiState.language,
+                                                onDownloadPlugin = { pluginId ->
+                                                    viewModel.pluginManager.downloadAndInstallPlugin(pluginId) { installed ->
+                                                        Toast.makeText(
+                                                            context,
+                                                            "${installed.title(uiState.language)} instalado com sucesso!",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                },
+                                                onUninstallPlugin = { pluginId ->
+                                                    viewModel.pluginManager.uninstallPlugin(pluginId)
+                                                },
+                                                onOpenPlugin = { pluginId ->
+                                                    viewModel.pluginManager.openPluginWorkspace(pluginId)
+                                                },
+                                                onTogglePinPlugin = { pluginId ->
+                                                    viewModel.pluginManager.togglePinToTopBar(pluginId)
+                                                },
+                                                activeTargetLanguage = activeSessionTargetLanguage
+                                            )
+                                        } else {
+                                            AjustesScreen(
+                                                currentTheme = uiState.theme,
+                                                useLocalServer = useLocalServer,
+                                                llmConfig = llmConfig,
+                                                availableGeminiModels = availableGeminiModels,
+                                                isFetchingModels = isFetchingModels,
+                                                consolidatedCount = consolidatedLemmasCount,
+                                                masteredCount = masteredLemmasCount,
+                                                currentLanguage = uiState.language,
+                                                onApplyTheme = { viewModel.applyTheme(it) },
+                                                onToggleUseLocalServer = { viewModel.repository.setUseLocalServer(it) },
+                                                onUpdateLlmProvider = { viewModel.updateLlmProvider(it) },
+                                                onUpdateGeminiKey = { viewModel.updateGeminiApiKey(it) },
+                                                onSelectGeminiModel = { viewModel.selectGeminiModel(it) },
+                                                onRefreshGeminiModels = { viewModel.refreshGeminiModels() },
+                                                onUpdateCustomLlm = { baseUrl, apiKey, primaryModel, fallbacks ->
+                                                    viewModel.updateCustomLlmSettings(baseUrl, apiKey, primaryModel, fallbacks)
+                                                },
+                                                onUpdateOllama = { url, model ->
+                                                    viewModel.updateOllamaSettings(url, model)
+                                                },
+                                                onToggleOllamaEnabled = { enabled ->
+                                                    viewModel.updateOllamaEnabled(enabled)
+                                                },
+                                                onToggleAllowCloudFallbackInNative = { allow ->
+                                                    viewModel.updateAllowCloudFallbackInNative(allow)
+                                                },
+                                                studyRhythm = studyRhythm,
+                                                uxSensoryPrefs = uxSensoryPrefs,
+                                                onUpdateDailyWordGoal = { goal -> viewModel.updateDailyWordGoal(goal) },
+                                                onToggleDailyReminder = { enabled -> viewModel.updateDailyReminderEnabled(enabled) },
+                                                onSetReducedMotionOverride = { viewModel.setReducedMotionOverride(it) },
+                                                onSetHapticsEnabled = { viewModel.setHapticsEnabled(it) },
+                                                onSetQuietHoursEnabled = { viewModel.setQuietHoursEnabled(it) },
+                                                navStyle = navStyle,
+                                                onSetNavStyle = { viewModel.setNavStyle(it) },
+                                                drawerPluginsLayout = drawerPluginsLayout,
+                                                onSetDrawerPluginsLayout = { viewModel.setDrawerPluginsLayout(it) },
+                                                geminiConnectionState = geminiConnectionState,
+                                                onConnectAndTestGeminiKey = { key -> viewModel.connectAndTestGeminiKey(key) },
+                                                onToggleTwoPhaseStreaming = { enabled -> viewModel.updateTwoPhaseStreamingEnabled(enabled) },
+                                                onSelectAppLanguage = { lang -> viewModel.setLanguage(lang) },
+                                                onExportJson = { viewModel.exportAsJson() },
+                                                onExportAnki = { viewModel.exportAsAnki() },
+                                                onResetDatabase = { viewModel.resetDatabase() },
+                                                onWipeAllData = { viewModel.wipeAllUserData() },
+                                                isAdvancedFullscreen = false,
+                                                advancedSection = advancedSettingsSection,
+                                                onOpenAdvancedSettings = openAdvancedSettings,
+                                                onCloseAdvancedSettings = closeAdvancedSettings,
+                                                onSelectAdvancedSection = selectAdvancedSection,
+                                                hybridTtsRouter = speechManager.hybridTtsRouter,
+                                                activeStudyLocale = com.example.core.language.LanguageCatalog
+                                                    .normalizeToBcp47(activeSessionTargetLanguage)
+                                                    ?: com.example.core.language.NativeLanguage.BCP47_CODE,
+                                                selectedTargetLanguage = targetLanguage,
+                                                onSelectTargetLanguage = { code -> viewModel.setTargetLanguage(code) },
+                                                initialCategory = (settingsRoute as? SettingsRoute.Category)?.category,
+                                                onCategoryChange = { category ->
+                                                    settingsRoute = if (category != null) {
+                                                        SettingsRoute.Category(category)
+                                                    } else {
+                                                        SettingsRoute.Home
+                                                    }
+                                                },
+                                                onOpenPluginStore = { viewModel.setActiveTab(AppDestination.TAB_PLUGINS) },
+                                                uiDensity = uiDensity,
+                                                writingPracticeMode = writingPracticeMode,
+                                                onSetWritingPracticeMode = { viewModel.setWritingPracticeMode(it) },
+                                                userLanguagesState = userLanguagesState,
+                                                onAddStudyLanguage = { viewModel.addStudyLanguage(it) },
+                                                onSelectActiveStudyLanguage = { viewModel.selectActiveStudyLanguage(it) },
+                                                onRemoveStudyLanguage = { code, wipe -> viewModel.removeStudyLanguage(code, wipe) },
+                                                onSaveCustomStudyLanguage = { display, native, bcp47, inkTag, directive, flag ->
+                                                    viewModel.saveCustomStudyLanguage(display, native, bcp47, inkTag, directive, flag)
+                                                },
+                                                onGenerateCustomLanguageDirective = { name, bcp47, cb ->
+                                                    viewModel.generateCustomLanguageDirectiveWithAi(name, bcp47, cb)
+                                                },
+                                                tetrisBoardSize = tetrisBoardSize,
+                                                onSetTetrisBoardSize = { viewModel.setTetrisBoardSize(it) },
+                                                tetrisBackgroundStyle = tetrisBackgroundStyle,
+                                                onSetTetrisBackgroundStyle = { viewModel.setTetrisBackgroundStyle(it) },
+                                                tetrisFadeEnabled = tetrisFadeEnabled,
+                                                onSetTetrisFadeEnabled = { viewModel.setTetrisFadeEnabled(it) },
+                                                tetrisLiquidGravityEnabled = tetrisLiquidGravityEnabled,
+                                                onSetTetrisLiquidGravityEnabled = { viewModel.setTetrisLiquidGravityEnabled(it) },
+                                                onOpenExternalLlmSync = { showExternalLlmSyncDialog = true },
+                                                studyPrefs = studyPrefs,
+                                                onSetNewCardsPerDay = { viewModel.setNewCardsPerDay(it) },
+                                                onSetReviewsPerDay = { viewModel.setReviewsPerDay(it) },
+                                                onSetDesiredRetention = { viewModel.setDesiredRetention(it) },
+                                                onSetDailyReminder = { en, h, m -> viewModel.setDailyReminder(en, h, m) },
+                                                onSetCorrectionRigor = { viewModel.setCorrectionRigor(it) },
+                                                onSetResponseLength = { viewModel.setResponseLength(it) },
+                                                onSetManualCefrLevel = { viewModel.setManualCefrLevel(it) },
+                                                autoDetectState = autoDetectState,
+                                                customAvailableModels = customAvailableModels,
+                                                onAutoDetectAndSaveApiKey = { viewModel.autoDetectAndSaveApiKey(it) }
+                                            )
                                         }
-                                    },
-                                    onUninstallPlugin = { pluginId ->
-                                        viewModel.pluginManager.uninstallPlugin(pluginId)
-                                    },
-                                    onOpenPlugin = { pluginId ->
-                                        viewModel.pluginManager.openPluginWorkspace(pluginId)
-                                    },
-                                    onTogglePinPlugin = { pluginId ->
-                                        viewModel.pluginManager.togglePinToTopBar(pluginId)
-                                    },
-                                    activeTargetLanguage = activeSessionTargetLanguage
-                                )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1438,12 +1716,17 @@ fun LexiCageApp(
                             selectedTab = uiState.activeTab,
                             activePluginWorkspaceId = activePluginWorkspaceId,
                             onSelectTab = { tabIndex ->
-                                isAdvancedSettingsFullscreen = false
+                                settingsRoute = SettingsRoute.Home
                                 viewModel.pluginManager.closePluginWorkspace()
                                 viewModel.setActiveTab(tabIndex)
                             },
                             theme = uiState.theme,
-                            currentLanguage = uiState.language
+                            currentLanguage = uiState.language,
+                            onSelectDestination = { destination ->
+                                settingsRoute = SettingsRoute.Home
+                                viewModel.pluginManager.closePluginWorkspace()
+                                viewModel.navigateTo(destination)
+                            }
                         )
                     }
                 } else if (!isImeVisible) {
@@ -1491,7 +1774,9 @@ fun LexiCageApp(
             } else {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
-                    gesturesEnabled = drawerState.isOpen || (uiState.activeTab != 2 && !hideAppChrome),
+                    // Na Escrita (canvas de escrita à mão) o gesto de arrastar não abre o drawer.
+                    gesturesEnabled = drawerState.isOpen ||
+                        (uiState.activeTab != AppDestination.TAB_ESCRITA && !hideAppChrome),
                     drawerContent = {
                         ModalDrawerSheet(
                             drawerContainerColor = colors.surface,
@@ -1553,6 +1838,55 @@ fun LexiCageApp(
                     }
                 )
             }
+            // P13: sheet do chip "Modelo ▾" (presets Rápido / Equilibrado / Qualidade).
+            if (showModelSheet && !hideAppChrome) {
+                LexiModelPresetSheet(
+                    llmConfig = llmConfig,
+                    availableGeminiModels = availableGeminiModels,
+                    isGenerating = isGenerating,
+                    theme = uiState.theme,
+                    currentLanguage = uiState.language,
+                    onDismiss = { showModelSheet = false },
+                    onSelectProvider = { viewModel.updateLlmProvider(it) },
+                    onSelectGeminiModel = { viewModel.selectGeminiModel(it) },
+                    onUpdateCustomModels = { primaryModel, fallbackModels ->
+                        viewModel.updateCustomLlmSettings(
+                            llmConfig.customBaseUrl,
+                            llmConfig.customApiKey,
+                            primaryModel,
+                            fallbackModels
+                        )
+                    },
+                    onOpenAiSettings = {
+                        showModelSheet = false
+                        settingsRoute = SettingsRoute.Home
+                        viewModel.pluginManager.closePluginWorkspace()
+                        viewModel.navigateTo(
+                            AppDestination.VOCE,
+                            com.example.ui.ajustes.SettingsCategory.AI_TUTOR
+                        )
+                    },
+                    onApplyNativePreset = { modelId, phase2 ->
+                        viewModel.applyNativeModelPreset(modelId, phase2)
+                    },
+                    onSetAnalysisModel = { viewModel.setAnalysisModel(it) }
+                )
+            }
+
+            // P15: sheet "Tarefas" (BackgroundTaskCenter) aberto pelo ícone com badge da top bar.
+            if (showTasksSheet && !hideAppChrome) {
+                LexiTasksSheet(
+                    tasks = backgroundTasks,
+                    theme = uiState.theme,
+                    currentLanguage = uiState.language,
+                    onDismiss = { showTasksSheet = false },
+                    onCancelTask = { id -> viewModel.cancelBackgroundTask(id) },
+                    onRetryTask = { id -> viewModel.retryBackgroundTask(id) },
+                    onDismissTask = { id -> viewModel.dismissBackgroundTask(id) },
+                    onClearFinished = { viewModel.clearFinishedBackgroundTasks() }
+                )
+            }
+
             pendingFileImport?.let { pending ->
                 var selectedCode by remember(pending) { mutableStateOf(pending.detectedBcp47) }
                 Dialog(
@@ -1579,14 +1913,14 @@ fun LexiCageApp(
                             Text(
                                 text = androidx.compose.ui.res.stringResource(com.example.R.string.import_choose_language_title),
                                 fontFamily = com.example.ui.theme.LexiFonts.Reading,
-                                fontSize = 18.sp,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary
                             )
                             Text(
                                 text = "${pending.fileName}\n${androidx.compose.ui.res.stringResource(com.example.R.string.import_choose_language_desc)}",
                                 fontFamily = com.example.ui.theme.LexiFonts.Ui,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 color = colors.textSecondary
                             )
                             pending.detectedBcp47?.let { code ->
@@ -1594,7 +1928,7 @@ fun LexiCageApp(
                                 Text(
                                     text = androidx.compose.ui.res.stringResource(com.example.R.string.import_confirm_detected_lang, name),
                                     fontFamily = com.example.ui.theme.LexiFonts.Mono,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.accent
                                 )
                             }
@@ -1624,7 +1958,7 @@ fun LexiCageApp(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             LexiActionButton(
-                                text = I18n.t("cancel", uiState.language),
+                                text = I18n.t("tasks_cancel", uiState.language),
                                 onClick = {
                                     onDismissPendingFileImport()
                                     viewModel.disarmAttachNextImport()
@@ -1705,26 +2039,43 @@ private fun ConversaTabHost(
     tetrisBackgroundStyle: com.example.data.TetrisBackgroundStyle = com.example.data.TetrisBackgroundStyle.DARK_GAMEBOY,
     tetrisFadeEnabled: Boolean = false,
     tetrisLiquidGravityEnabled: Boolean = true,
-    isTetrisEnabled: Boolean = true,
+    // P15: Tetris desligado por padrão.
+    isTetrisEnabled: Boolean = false,
     onToggleTetris: () -> Unit = {},
     onTapTetrisWord: (String) -> Unit = {},
     studyPrefs: com.example.core.study.StudyPreferences = com.example.core.study.StudyPreferences(),
     dailyTargetLemmas: List<com.example.model.LemmaItem> = emptyList(),
     usedTargetLemmas: Set<String> = emptySet(),
     effectiveCefrLevel: String = "A1",
-    returnToCardId: String? = null
+    returnToCardId: String? = null,
+    // P15: plugins instalados ("Ferramentas da sessão" e "@nome") e abertura do workspace.
+    installedPlugins: List<com.example.data.PluginDescriptor> = emptyList(),
+    onOpenPlugin: (String) -> Unit = {},
+    // P15: atalho para a loja de Ferramentas/Plugins (null = oculto).
+    onOpenPluginStore: (() -> Unit)? = null,
+    // P10: chip do Percurso Diário no estado vazio.
+    journeyRecommendation: com.example.ui.DailyJourneyRecommendation? = null
 ) {
     val context = LocalContext.current
     val conversationWordStats by viewModel.conversationWordStats.collectAsStateWithLifecycle()
     val wordDropState by viewModel.activeWordDropState.collectAsStateWithLifecycle()
     val initialDraftText = remember(activeConversaId) { viewModel.getChatDraft(activeConversaId) }
+    // P3 / ADR 0058: pré-aquece o modelo on-device ao abrir a Conversa (idempotente).
+    LaunchedEffect(llmConfig.provider) {
+        viewModel.onConversationVisible()
+    }
     ConversaScreen(
         dailySlots = dailySlots,
         messages = messages,
         isListening = isListening,
         isHandsFree = isHandsFree,
         isGenerating = isGenerating,
-        streamingReplyFlow = viewModel.streamingReplyText,
+        streamingReplyFlow = viewModel.streamingReplyTextForActiveConversa,
+        generationPhaseFlow = viewModel.generationPhase,
+        // tok/s é telemetria de debug e vive em um único lugar: o chip do modelo na top bar
+        // (LexiModelChip, só com BuildConfig.DEBUG). O composer não exibe a velocidade.
+        tokensPerSecondFlow = null,
+        isPreparingNativeModelFlow = viewModel.isPreparingNativeModel,
         speechRate = speechRate,
         theme = theme,
         currentLanguage = currentLanguage,
@@ -1829,7 +2180,7 @@ private fun ConversaTabHost(
         initialDraftText = initialDraftText,
         onDraftChanged = { draft -> viewModel.saveChatDraft(activeConversaId, draft) },
         onStopGeneration = {
-            viewModel.stopGeneration { speechManager.stopSpeaking() }
+            viewModel.cancelGeneration(onStopAudio = { speechManager.stopSpeaking() })
         },
         onRegenerateLastResponse = {
             viewModel.regenerateLastResponse { reply ->
@@ -1886,7 +2237,17 @@ private fun ConversaTabHost(
         onPromoteWordDropToFullCard = { viewModel.promoteWordDropToFullCard() },
         onSpeakIsolatedWord = { word, rate ->
             speechManager.speakIsolatedWord(word, rate)
-        }
+        },
+        installedPlugins = installedPlugins,
+        onOpenPlugin = onOpenPlugin,
+        journeyRecommendation = journeyRecommendation,
+        onStartOrResumeDailySession = { viewModel.startOrResumeDailySession() },
+        onCompleteOnboarding = { result ->
+            viewModel.applyChatOnboardingResult(result) { text ->
+                viewModel.sendMessage(text) { reply -> speechManager.speak(reply) }
+            }
+        },
+        onOpenPluginStore = onOpenPluginStore
     )
 }
 
@@ -2007,4 +2368,85 @@ private fun WritingLabTabHost(
         onOpenWritingSettings = onOpenWritingSettings,
         onGoToLanguageSettings = onGoToLanguageSettings
     )
+}
+
+/**
+ * Seletor de sub-abas de um destino (P13): Biblioteca = Léxico | Escrita; Você = Ajustes |
+ * Ferramentas. Reusa [LexiSegmentedControl] (alvos >= 48dp) e mantém as tags de cada item.
+ */
+@Composable
+private fun DestinationSubTabs(
+    items: List<Pair<String, String?>>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    theme: com.example.model.ThemeConfig,
+    containerTestTag: String
+) {
+    val tokens = LocalLexiTokens.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(theme.colors.background)
+            .padding(horizontal = tokens.spacingMd, vertical = tokens.spacingSm)
+            .testTag(containerTestTag)
+    ) {
+        LexiSegmentedControl(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            theme = theme
+        )
+    }
+}
+
+/**
+ * Barra "← Voltar ao chat" do workspace de plugin (P15): o workspace esconde a top bar e o dock,
+ * então esta barra dá uma saída explícita de volta à Conversa. Alvo de toque >= 48dp.
+ */
+@Composable
+private fun PluginWorkspaceBackToChatBar(
+    theme: com.example.model.ThemeConfig,
+    currentLanguage: AppLanguage,
+    backToChat: Boolean = true,
+    onBackToChat: () -> Unit
+) {
+    val colors = theme.colors
+    val tokens = LocalLexiTokens.current
+    val label = if (backToChat) {
+        lexiString("plugin_workspace_back_to_chat", "Voltar ao chat", currentLanguage)
+    } else {
+        lexiString("plugin_workspace_back", "Voltar", currentLanguage)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surface)
+            .padding(horizontal = tokens.spacingXs)
+            .testTag("plugin_workspace_top_bar"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = tokens.touchTargetMin)
+                .clip(RoundedCornerShape(tokens.radiusPill))
+                .bouncingClickable(onClick = onBackToChat)
+                .padding(horizontal = tokens.spacingSm)
+                .testTag("plugin_workspace_back_to_chat"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = null,
+                tint = colors.textPrimary,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = label,
+                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                color = colors.textPrimary,
+                maxLines = 1
+            )
+        }
+    }
 }

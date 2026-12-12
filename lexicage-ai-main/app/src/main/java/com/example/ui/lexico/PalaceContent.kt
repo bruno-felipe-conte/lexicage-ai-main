@@ -397,9 +397,9 @@ fun PalaceWordDetailDialogModular(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(colors.surface)
-                            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                            .border(1.dp, colors.border, MaterialTheme.shapes.small)
                             .padding(12.dp)
                     ) {
                         Column {

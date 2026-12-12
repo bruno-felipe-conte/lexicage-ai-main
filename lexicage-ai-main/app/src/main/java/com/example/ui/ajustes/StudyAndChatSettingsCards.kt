@@ -53,6 +53,8 @@ import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 /**
  * Cartão de Limites FSRS, Retenção Desejada e Lembrete Diário (C2, C7, C8).
@@ -94,7 +96,7 @@ fun SrsLimitsAndReminderSettingsCard(
                 text = "Limites Diários & Retenção FSRS",
                 fontFamily = LexiFonts.Reading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.chatBody,
                 color = colors.textPrimary
             )
 
@@ -124,7 +126,7 @@ fun SrsLimitsAndReminderSettingsCard(
                 text = "Retenção desejada (FSRS)",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary
             )
             Row(
@@ -149,7 +151,7 @@ fun SrsLimitsAndReminderSettingsCard(
                                 text = "$pct%",
                                 fontFamily = LexiFonts.Mono,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = if (selected) onAccentColor else colors.textPrimary
                             )
                         }
@@ -168,7 +170,7 @@ fun SrsLimitsAndReminderSettingsCard(
                         text = "Lembrete diário",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         color = colors.textPrimary
                     )
                     Text(
@@ -178,7 +180,7 @@ fun SrsLimitsAndReminderSettingsCard(
                             studyPrefs.dailyReminderMinute
                         ),
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                 }
@@ -250,7 +252,7 @@ fun ChatPedagogySettingsCard(
                 text = "Controles Pedagógicos do Tutor",
                 fontFamily = LexiFonts.Reading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.chatBody,
                 color = colors.textPrimary
             )
 
@@ -258,7 +260,7 @@ fun ChatPedagogySettingsCard(
                 text = "Rigor da correção",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary
             )
             FlowRow(
@@ -295,7 +297,7 @@ fun ChatPedagogySettingsCard(
                 text = "Tamanho da resposta",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary
             )
             Row(
@@ -330,7 +332,7 @@ fun ChatPedagogySettingsCard(
                 text = "Nível CEFR do tutor",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.labelLarge,
                 color = colors.textPrimary
             )
             val cefrOptions = listOf(
@@ -369,7 +371,7 @@ fun ChatPedagogySettingsCard(
                             Text(
                                 text = label,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.labelLarge,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (selected) colors.accent else colors.textPrimary,
                                 maxLines = 2,
@@ -379,7 +381,7 @@ fun ChatPedagogySettingsCard(
                                 Text(
                                     text = "Ativo",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.accent
                                 )
@@ -414,7 +416,7 @@ private fun StepperSettingRow(
             text = title,
             fontFamily = LexiFonts.Ui,
             fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.chipLabel,
             color = colors.textPrimary,
             modifier = Modifier.weight(1f)
         )
@@ -440,7 +442,7 @@ private fun StepperSettingRow(
                 text = valueText,
                 fontFamily = LexiFonts.Mono,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 color = colors.accent,
                 modifier = Modifier.testTag(valueTag)
             )
@@ -583,13 +585,13 @@ fun BackupAndExportSettingsCard(
                 text = stringResource(R.string.backup_section_title),
                 fontFamily = LexiFonts.Reading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.chatBody,
                 color = colors.textPrimary
             )
             Text(
                 text = stringResource(R.string.backup_section_desc),
                 fontFamily = LexiFonts.Ui,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary
             )
 
@@ -647,7 +649,7 @@ fun BackupAndExportSettingsCard(
                 Text(
                     text = msg,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (statusIsError) colors.warning else colors.success,
                     modifier = Modifier.testTag("backup_status_message")
                 )

@@ -144,7 +144,7 @@ class AllTwelvePluginsEndToEndTest {
             }
         }
 
-        val traceFile = java.io.File("/tmp/e2e_plugin_trace.log")
+        val traceFile = java.io.File(System.getProperty("java.io.tmpdir"), "e2e_plugin_trace.log")
         traceFile.writeText("START\n")
         PluginRegistry.DEFAULT_CATALOG.forEach { descriptor ->
             traceFile.appendText("OPEN ${descriptor.id}\n")

@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,18 +61,215 @@ import androidx.compose.ui.unit.sp
 import com.example.data.llm.NativeLlmManager
 import com.example.data.llm.NativeLlmModelSpec
 import com.example.data.llm.NativeModelInstallState
+import com.example.data.tasks.BackgroundTaskCenter
+import com.example.data.tasks.TaskState
 import com.example.model.ThemeColors
 import com.example.model.ThemeConfig
+import com.example.ui.BaseViewModel
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiThemeConfig
 import com.example.ui.theme.LocalLexiTokens
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
+
+/**
+ * Ponte entre o download de modelos on-device e a central de tarefas (P15, sheet "Tarefas").
+ *
+ * Usa o mesmo id de tarefa do espelhamento do [BaseViewModel]
+ * ([BaseViewModel.nativeDownloadTaskId]); por isso registrar aqui e lá é idempotente.
+ * Cancelar chama [NativeLlmManager.cancelDownload]; tentar de novo chama
+ * [NativeLlmManager.startDownload].
+ */
+object NativeDownloadTaskReporter {
+
+    /**
+     * O download/importação emite estados a cada ~200 ms; a central recebe no máximo ~4
+     * atualizações de progresso por segundo por modelo. Início/fim/falha nunca são limitados.
+     */
+    private val progressThrottle = TaskProgressThrottle()
+
+    /**
+     * Modelos com importação local em curso (entre [startImport] e [finishImport]). Enquanto
+     * presentes, [sync] não fecha nem reabre a tarefa: quem a conclui é [finishImport], com a
+     * mensagem real (falha, cancelamento ou sucesso).
+     */
+    private val importsInFlight = ConcurrentHashMap<String, Boolean>()
+
+    /**
+     * Se o último estado visto por [sync] para cada modelo era Downloading. Uma tarefa já
+     * encerrada (falha/cancelada/concluída) só é reaberta numa *nova* entrada em Downloading,
+     * nunca em emissões repetidas do mesmo download.
+     */
+    private val lastSeenDownloading = ConcurrentHashMap<String, Boolean>()
+
+    fun taskId(modelId: String): String = BaseViewModel.nativeDownloadTaskId(modelId)
+
+    /** Registra (ou reinicia) a tarefa no instante do toque em "Baixar", antes do 1º progresso. */
+    fun start(center: BackgroundTaskCenter, native: NativeLlmManager, spec: NativeLlmModelSpec) {
+        progressThrottle.reset(taskId(spec.id))
+        center.start(
+            title = spec.displayName,
+            id = taskId(spec.id),
+            progress = null,
+            detail = com.example.data.I18n.formatOr(
+                "task_native_download_preparing",
+                "Preparando download (${spec.sizeLabel})",
+                spec.sizeLabel
+            ),
+            onCancel = { native.cancelDownload(spec.id) },
+            onRetry = { native.startDownload(spec) }
+        )
+    }
+
+    /**
+     * Registra a importação de um arquivo local (.litertlm/.gguf) como tarefa cancelável.
+     * Sem "tentar de novo" pela central: reimportar exige escolher o arquivo de novo.
+     */
+    fun startImport(center: BackgroundTaskCenter, native: NativeLlmManager, spec: NativeLlmModelSpec) {
+        progressThrottle.reset(taskId(spec.id))
+        importsInFlight[spec.id] = true
+        center.start(
+            title = spec.displayName,
+            id = taskId(spec.id),
+            progress = null,
+            detail = com.example.data.I18n.tOr("task_native_import_running", "Importando arquivo local…"),
+            onCancel = { native.cancelDownload(spec.id) },
+            onRetry = null
+        )
+    }
+
+    /**
+     * Conclui a tarefa de importação a partir do callback de [NativeLlmManager.importLocalModel].
+     * Uma falha de importação volta o estado do modelo para "não instalado" (que o espelhamento
+     * trata como cancelamento); aqui a tarefa é marcada como falha com a mensagem real.
+     * [cancelled] (por padrão, quando [message] é [NativeLlmManager.IMPORT_CANCELLED_MESSAGE])
+     * encerra a tarefa como cancelada, nunca como falha.
+     */
+    fun finishImport(
+        center: BackgroundTaskCenter,
+        modelId: String,
+        success: Boolean,
+        message: String,
+        cancelled: Boolean = !success && message == NativeLlmManager.IMPORT_CANCELLED_MESSAGE
+    ) {
+        val id = taskId(modelId)
+        importsInFlight.remove(modelId)
+        progressThrottle.reset(id)
+        val existing = center.get(id)
+        if (success) {
+            if (existing?.state == TaskState.RUNNING) center.finish(id, detail = message)
+            return
+        }
+        if (cancelled) {
+            // Cancelado pela central (já CANCELED) ou pelo botão do card (ainda RUNNING).
+            if (existing?.state == TaskState.RUNNING) center.cancel(id, invokeCallback = false)
+            return
+        }
+        when (existing?.state) {
+            TaskState.RUNNING -> center.fail(id, message)
+            TaskState.CANCELED, null -> {
+                // Reabre só para registrar a falha (sem ações: o usuário escolhe o arquivo de novo).
+                center.start(title = existing?.title ?: modelId, id = id, detail = message)
+                center.fail(id, message)
+            }
+            else -> Unit
+        }
+    }
+
+    /** Baixa [spec] reportando à central: registra a tarefa e dispara o download existente. */
+    fun startDownload(center: BackgroundTaskCenter, native: NativeLlmManager, spec: NativeLlmModelSpec) {
+        start(center, native, spec)
+        native.startDownload(spec)
+    }
+
+    /** Reflete um estado de instalação na tarefa correspondente (progresso/conclusão/falha/cancelamento). */
+    fun sync(
+        center: BackgroundTaskCenter,
+        native: NativeLlmManager,
+        modelId: String,
+        state: NativeModelInstallState
+    ) {
+        val id = taskId(modelId)
+        val existing = center.get(id)
+        val wasDownloading = lastSeenDownloading.put(
+            modelId,
+            state is NativeModelInstallState.Downloading
+        ) == true
+        if (importsInFlight.containsKey(modelId)) {
+            // Importação local: só reflete o progresso; início/fim ficam com startImport/finishImport
+            // (evita concluir como "Instalado" uma reimportação que falhou, ou reabrir uma tarefa
+            // que o usuário acabou de cancelar).
+            if (state is NativeModelInstallState.Downloading &&
+                existing?.state == TaskState.RUNNING &&
+                progressThrottle.tryAcquire(id)
+            ) {
+                center.update(id, progress = state.progress.takeIf { it > 0f }, detail = state.statusLabel)
+            }
+            return
+        }
+        when (state) {
+            is NativeModelInstallState.Downloading -> {
+                val progress = state.progress.takeIf { it > 0f }
+                // Reabre uma tarefa encerrada só numa nova entrada em Downloading; emissões
+                // repetidas do mesmo download não ressuscitam tarefas falhas/canceladas.
+                if (existing == null || (existing.state != TaskState.RUNNING && !wasDownloading)) {
+                    val spec = NativeLlmModelSpec.findById(modelId)
+                    progressThrottle.tryAcquire(id, force = true)
+                    center.start(
+                        title = spec?.displayName ?: modelId,
+                        id = id,
+                        progress = progress,
+                        detail = state.statusLabel,
+                        onCancel = { native.cancelDownload(modelId) },
+                        onRetry = spec?.let { s -> { native.startDownload(s) } }
+                    )
+                } else if (progressThrottle.tryAcquire(id)) {
+                    center.update(id, progress = progress, detail = state.statusLabel)
+                }
+            }
+            is NativeModelInstallState.Installed -> {
+                progressThrottle.reset(id)
+                if (existing?.state == TaskState.RUNNING) {
+                    val sizeLabel = NativeLlmManager.formatBytes(state.fileSizeBytes)
+                    center.finish(
+                        id,
+                        detail = com.example.data.I18n.formatOr("task_native_installed", "Instalado ($sizeLabel)", sizeLabel)
+                    )
+                }
+            }
+            is NativeModelInstallState.Error -> {
+                progressThrottle.reset(id)
+                if (existing?.state == TaskState.RUNNING) center.fail(id, state.message)
+            }
+            NativeModelInstallState.NotInstalled -> {
+                progressThrottle.reset(id)
+                if (existing?.state == TaskState.RUNNING) center.cancel(id, invokeCallback = false)
+            }
+        }
+    }
+
+    /** [sync] para todos os modelos de um snapshot de [NativeLlmManager.installStates]. */
+    fun syncAll(
+        center: BackgroundTaskCenter,
+        native: NativeLlmManager,
+        states: Map<String, NativeModelInstallState>
+    ) {
+        for ((modelId, state) in states) {
+            sync(center, native, modelId, state)
+        }
+    }
+}
 
 @Composable
 fun NativeLlmCatalogCard(
     colors: ThemeColors,
     modifier: Modifier = Modifier,
-    theme: ThemeConfig = LocalLexiThemeConfig.current
+    theme: ThemeConfig = LocalLexiThemeConfig.current,
+    // P15: downloads reportam progresso/conclusão/falha ao sheet "Tarefas".
+    // Mesma instância de BaseViewModel.backgroundTaskCenter (BackgroundTaskCenter.global).
+    taskCenter: BackgroundTaskCenter = BackgroundTaskCenter.global
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -110,13 +308,28 @@ fun NativeLlmCatalogCard(
         }
     }
 
+    // Mantém a tarefa do sheet "Tarefas" em dia enquanto o catálogo está visível
+    // (idempotente com o espelhamento do BaseViewModel).
+    LaunchedEffect(installStates, taskCenter) {
+        NativeDownloadTaskReporter.syncAll(taskCenter, nativeManager, installStates)
+    }
+
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         val spec = pendingImportSpec
         pendingImportSpec = null
         if (uri != null && spec != null) {
-            nativeManager.importLocalModel(spec, uri) { _, msg ->
+            // Importações longas aparecem no sheet "Tarefas" (cancelável). Se já houver um
+            // download/importação em curso, o gerenciador recusa e a tarefa atual não é tocada.
+            val busy = nativeManager.installStates.value[spec.id] is NativeModelInstallState.Downloading
+            if (!busy) {
+                NativeDownloadTaskReporter.startImport(taskCenter, nativeManager, spec)
+            }
+            nativeManager.importLocalModel(spec, uri) { ok, msg ->
+                if (!busy) {
+                    NativeDownloadTaskReporter.finishImport(taskCenter, spec.id, ok, msg)
+                }
                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             }
         }
@@ -142,7 +355,7 @@ fun NativeLlmCatalogCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = primaryColor.copy(alpha = 0.14f),
                     modifier = Modifier.size(38.dp)
                 ) {
@@ -160,13 +373,13 @@ fun NativeLlmCatalogCard(
                         text = "Loja de LLMs Nativas (Offline)",
                         fontFamily = LexiFonts.Reading,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.chatBody,
                         color = colors.textPrimary
                     )
                     Text(
                         text = "Baixe modelos LiteRT-LM para rodar 100% no aparelho",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = mutedColor
                     )
                 }
@@ -200,20 +413,20 @@ fun NativeLlmCatalogCard(
                         text = "Token Hugging Face (para Gemma 3 1B-IT)",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         color = colors.textPrimary
                     )
                     Text(
                         text = "O Qwen3-1.7B baixa direto sem conta. Para baixar o Gemma 3 1B-IT direto pelo app, aceite a licença gratuita no Hugging Face e cole seu Token de leitura (hf_...) ou use 'Importar .litertlm'.",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         lineHeight = 15.sp,
                         color = mutedColor
                     )
                     OutlinedTextField(
                         value = hfTokenInput,
                         onValueChange = { hfTokenInput = it },
-                        placeholder = { Text("hf_...", fontSize = 12.sp) },
+                        placeholder = { Text("hf_...", style = MaterialTheme.typography.labelMedium) },
                         visualTransformation = if (showTokenText) {
                             VisualTransformation.None
                         } else {
@@ -237,7 +450,7 @@ fun NativeLlmCatalogCard(
                         },
                         colors = textFieldColors,
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("hf_token_input")
@@ -316,13 +529,13 @@ fun NativeLlmCatalogCard(
                     text = "Nenhum modelo nativo baixado ainda",
                     fontFamily = LexiFonts.Reading,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     color = colors.textPrimary
                 )
                 Text(
                     text = "Acesse a aba Catálogo para baixar Gemma 3 1B-IT ou Qwen3-1.7B e rodar offline.",
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = mutedColor
                 )
             }
@@ -338,13 +551,17 @@ fun NativeLlmCatalogCard(
                         isTesting = isRunningInference && isActive,
                         colors = colors,
                         theme = theme,
-                        onDownload = { nativeManager.startDownload(spec) },
+                        onDownload = {
+                            NativeDownloadTaskReporter.startDownload(taskCenter, nativeManager, spec)
+                        },
                         onCancelDownload = { nativeManager.cancelDownload(spec.id) },
                         onImportLocal = {
                             pendingImportSpec = spec
                             filePickerLauncher.launch(arrayOf("*/*"))
                         },
                         onActivate = {
+                            // Warm-up fica a cargo de BaseViewModel.requestNativeWarmUp(), que só
+                            // pré-carrega com provedor NATIVE ativo e sem geração em curso.
                             nativeManager.setActiveModelId(spec.id)
                             Toast.makeText(
                                 context,
@@ -416,7 +633,7 @@ fun NativeLlmCatalogCard(
                 Text(
                     text = testResultText.orEmpty(),
                     fontFamily = LexiFonts.Mono,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     lineHeight = 16.sp,
                     color = colors.textPrimary
                 )
@@ -466,13 +683,13 @@ private fun NativeModelStoreItemCard(
                     text = spec.displayName,
                     fontFamily = LexiFonts.Reading,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.chatBody,
                     color = colors.textPrimary
                 )
                 Text(
                     text = spec.shortBadge,
                     fontFamily = LexiFonts.Mono,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = primaryColor
                 )
@@ -509,7 +726,7 @@ private fun NativeModelStoreItemCard(
         Text(
             text = "${spec.speedLabel} • ${spec.multilingualFocus}",
             fontFamily = LexiFonts.Ui,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             color = colors.textPrimary
         )
@@ -517,7 +734,7 @@ private fun NativeModelStoreItemCard(
         Text(
             text = spec.description,
             fontFamily = LexiFonts.Ui,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelMedium,
             lineHeight = 16.sp,
             color = mutedColor
         )
@@ -540,7 +757,7 @@ private fun NativeModelStoreItemCard(
                     Text(
                         text = "Licença Hugging Face necessária (${spec.hfRepoId}): aceite os termos na página do modelo e informe seu token gratuito antes de baixar.",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         lineHeight = 15.sp,
                         color = colors.textPrimary
                     )
@@ -598,7 +815,7 @@ private fun NativeModelStoreItemCard(
                         Text(
                             text = "${installState.statusLabel} (${(installState.progress * 100).toInt()}%)",
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = primaryColor,
                             maxLines = 1,
@@ -633,7 +850,7 @@ private fun NativeModelStoreItemCard(
                         Text(
                             text = installState.message,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             lineHeight = 15.sp,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -679,7 +896,7 @@ private fun NativeModelStoreItemCard(
                     Text(
                         text = "Arquivo salvo no aparelho (${NativeLlmManager.formatBytes(installState.fileSizeBytes)})",
                         fontFamily = LexiFonts.Mono,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.success
                     )

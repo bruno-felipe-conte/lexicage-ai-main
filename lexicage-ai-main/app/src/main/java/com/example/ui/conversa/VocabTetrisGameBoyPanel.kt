@@ -67,6 +67,9 @@ import com.example.model.ThemeConfig
 import com.example.ui.theme.LexiDesignTokens
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import com.example.ui.theme.chipLabel
 import com.example.ui.theme.bouncingClickable
 import com.example.ui.theme.gentlePulse
 import com.example.ui.ux.LocalReducedMotion
@@ -455,10 +458,9 @@ fun VocabTetrisMiniStrip(
                         Text(
                             text = "Nv.${board.levelNumber}",
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.accent,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -466,7 +468,7 @@ fun VocabTetrisMiniStrip(
                     Text(
                         text = "$studiedCount de $totalWords palavras",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.textPrimary,
                         maxLines = 2
@@ -480,7 +482,7 @@ fun VocabTetrisMiniStrip(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(CircleShape)
                 )
 
                 Text(
@@ -490,7 +492,7 @@ fun VocabTetrisMiniStrip(
                         "Toque no tabuleiro para praticar peças"
                     },
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary,
                     maxLines = 1
                 )
@@ -630,7 +632,7 @@ fun VocabTetrisExpandedSheet(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .size(width = 36.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(CircleShape)
                     .background(colors.border)
             )
 
@@ -647,7 +649,7 @@ fun VocabTetrisExpandedSheet(
                     Text(
                         text = "Nv.${board.levelNumber} · $studiedCount de $totalWords palavras",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,
                         maxLines = 2
@@ -681,7 +683,7 @@ fun VocabTetrisExpandedSheet(
                                     Text(
                                         text = suggested,
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.accent,
                                         maxLines = 2

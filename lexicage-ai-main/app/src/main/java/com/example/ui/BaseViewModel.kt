@@ -27,6 +27,7 @@ import com.example.data.sync.ExternalSyncCommitResult
 import com.example.data.sync.ExternalSyncDryRunPreview
 import com.example.data.wordcard.EnrichedWordCardUiState
 import com.example.data.wordcard.WordCardEnrichmentService
+import com.example.data.I18n
 import com.example.data.llm.ApiKeyAutoDetector
 import com.example.data.llm.AutoDetectUiState
 import com.example.data.llm.LLMConfig
@@ -34,6 +35,14 @@ import com.example.data.llm.LLMManager
 import com.example.data.llm.LLMProvider
 import com.example.data.llm.LLMResponse
 import com.example.data.llm.LlmSettingsRepository
+import com.example.data.llm.NativeLlmManager
+import com.example.data.llm.NativeLlmModelSpec
+import com.example.data.llm.NativeModelInstallState
+import com.example.data.llm.NativeWarmupState
+import com.example.data.tasks.BackgroundTaskCenter
+import com.example.data.tasks.TaskState
+import com.example.data.tasks.TaskStatus
+import com.example.ui.ajustes.SettingsCategory
 import com.example.model.BonusWord
 import com.example.model.ChatMessage
 import com.example.model.ConversationWordStats
@@ -57,6 +66,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -65,6 +77,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import java.io.InputStream
 import java.util.UUID
@@ -111,7 +124,25 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
 
     // 1. Reactive Theme State (JSON Motor + persistência independente em lexicage_ui_prefs)
     private val _themeConfig = MutableStateFlow(com.example.data.UiPreferencesRepository.loadTheme(application))
+
+    /** Tema fixo escolhido pelo usuário (persistido em `theme_json`). */
     val themeConfig: StateFlow<ThemeConfig> = _themeConfig.asStateFlow()
+
+    /** Modo "Seguir sistema" + escolhas de tema claro/escuro (Ajustes > Aparência > Tema). */
+    val themeModeState: StateFlow<com.example.ui.theme.ThemeModeState> =
+        com.example.ui.theme.ThemeModePreferences.observe(application)
+
+    /**
+     * Tema efetivo exibido em [uiState]: o tema fixo, ou — com "Seguir sistema" ligado — o tema
+     * claro/escuro escolhido conforme a polaridade atual do sistema ([com.example.ui.theme.SystemDarkThemeState]).
+     */
+    private val effectiveThemeFlow = combine(
+        _themeConfig,
+        themeModeState,
+        com.example.ui.theme.SystemDarkThemeState.also { it.initFrom(application) }.isDark
+    ) { fixed, mode, systemDark ->
+        if (mode.followSystem) mode.resolve(systemDark) else fixed
+    }.distinctUntilChanged()
 
     // 2. Reactive i18n State (100% desacoplado do idioma de aprendizagem da sessão)
     private val _language = MutableStateFlow(com.example.data.UiPreferencesRepository.loadLanguage(application))
@@ -261,7 +292,8 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
     )
     val tetrisBoardState: StateFlow<TetrisBoardState?> = vocabTetrisRepository.boardState
 
-    private val _isTetrisEnabled = MutableStateFlow(true)
+    // P15: Tetris desligado por padrão (o usuário liga em "Ferramentas da sessão").
+    private val _isTetrisEnabled = MutableStateFlow(false)
     val isTetrisEnabled: StateFlow<Boolean> = _isTetrisEnabled.asStateFlow()
 
     fun toggleTetrisEnabled() {
@@ -655,6 +687,9 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        // A central de tarefas vive pelo processo inteiro, mas os "tentar de novo" registrados por
+        // runTrackedTask capturam o viewModelScope deste VM (já cancelado): descarta-os.
+        backgroundTaskCenter.revokeRetries(this)
         connectivityObserver.stop()
         chatRepository.close()
         repository.close()
@@ -831,6 +866,30 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
     private val _chatTurnError = MutableStateFlow<com.example.model.ChatTurnError?>(null)
     val chatTurnError: StateFlow<com.example.model.ChatTurnError?> = _chatTurnError.asStateFlow()
 
+    /** C6: erro do turno só da conversa ativa (erro sem `conversaId` é tratado como global). */
+    val chatTurnErrorForActiveConversa: StateFlow<com.example.model.ChatTurnError?> = combine(
+        _chatTurnError,
+        activeConversaId
+    ) { err, convId ->
+        err?.takeIf { it.conversaId == null || it.conversaId == convId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    // C13: ao voltar a ficar online depois de um erro Offline, reenvia o turno uma única vez.
+    @Volatile
+    private var offlineAutoRetryArmed = false
+
+    init {
+        viewModelScope.launch {
+            isDeviceOnline.drop(1).filter { it }.collect {
+                val err = _chatTurnError.value
+                if (offlineAutoRetryArmed && err != null && err.diagnosticCode == "ERR-LLM-OFFLINE" && !_isGenerating.value) {
+                    offlineAutoRetryArmed = false
+                    retryLastTurn()
+                }
+            }
+        }
+    }
+
     fun reviewPostTurnSrsCard(lemmaId: String, rating: Int) {
         val lemmaName = postTurnSrsCard.value?.lemma.orEmpty()
         viewModelScope.launch {
@@ -990,17 +1049,41 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val nativeCode = _language.value.name.lowercase()
                 val allowCloud = isDeviceOnline.value && llmConfig.value.provider != LLMProvider.NATIVE
-                val nextState = wordCardEnrichmentService.getOrEnrich(
-                    word = cleanWord,
-                    languageCode = req.languageCode,
-                    nativeLanguageCode = nativeCode,
-                    lemmaId = effectiveLemma?.id,
-                    posHint = effectiveLemma?.pos.orEmpty(),
-                    translationHint = effectiveLemma?.translation.orEmpty(),
-                    exampleHint = effectiveLemma?.exampleSentence.orEmpty(),
-                    forceRefresh = forceRefresh,
-                    allowCloudFetch = allowCloud
-                )
+                // Enriquecimento lento (IA) aparece no sheet "Tarefas"; cache/fallback local
+                // instantâneo termina antes do atraso e não gera ruído.
+                val nextState = runTrackedTask<EnrichedWordCardUiState>(
+                    taskId = wordCardEnrichmentTaskId(req.languageCode, cleanWord),
+                    title = I18n.formatOr("task_word_card_title", "Card de \"$cleanWord\"", cleanWord),
+                    initialDetail = if (allowCloud) {
+                        I18n.tOr("task_word_card_enriching", "Enriquecendo com IA…")
+                    } else {
+                        I18n.tOr("task_word_card_local", "Montando card local…")
+                    },
+                    cancellable = false,
+                    revealAfterMs = WORD_CARD_TASK_REVEAL_DELAY_MS,
+                    onRetry = {
+                        openEnrichedWordCard(
+                            word = cleanWord,
+                            languageCode = req.languageCode,
+                            lemmaItem = effectiveLemma,
+                            forceRefresh = true
+                        )
+                    },
+                    successDetail = { I18n.tOr("task_word_card_ready", "Card pronto") },
+                    failureMessage = { state -> (state as? EnrichedWordCardUiState.Error)?.message }
+                ) {
+                    wordCardEnrichmentService.getOrEnrich(
+                        word = cleanWord,
+                        languageCode = req.languageCode,
+                        nativeLanguageCode = nativeCode,
+                        lemmaId = effectiveLemma?.id,
+                        posHint = effectiveLemma?.pos.orEmpty(),
+                        translationHint = effectiveLemma?.translation.orEmpty(),
+                        exampleHint = effectiveLemma?.exampleSentence.orEmpty(),
+                        forceRefresh = forceRefresh,
+                        allowCloudFetch = allowCloud
+                    )
+                }
                 if (_activeWordCardRequest.value?.word == cleanWord) {
                     _activeWordCardState.value = nextState
                 }
@@ -1218,6 +1301,302 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
     private val _streamingReplyText = MutableStateFlow<String?>(null)
     val streamingReplyText: StateFlow<String?> = _streamingReplyText.asStateFlow()
 
+    /** C6: conversa dona do turno em geração (`null` fora de geração). */
+    private val _generationConversaId = MutableStateFlow<String?>(null)
+    val generationConversaId: StateFlow<String?> = _generationConversaId.asStateFlow()
+
+    /** C6: `isGenerating` restrito à conversa ativa — trocar de conversa não mostra "digitando" alheio. */
+    val isGeneratingInActiveConversa: StateFlow<Boolean> = combine(
+        _isGenerating,
+        _generationConversaId,
+        activeConversaId
+    ) { generating, genConv, active ->
+        generating && (genConv == null || genConv == active)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    /** C6: streaming visível só na conversa que o originou. */
+    val streamingReplyTextForActiveConversa: StateFlow<String?> = combine(
+        _streamingReplyText,
+        _generationConversaId,
+        activeConversaId
+    ) { text, genConv, active ->
+        text?.takeIf { genConv == null || genConv == active }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Instante do último "Parar" (C7): data do balão parcial salvo depois do cancelamento. */
+    @Volatile
+    private var stopRequestedAtMs: Long? = null
+
+    // --- Etapa da geração, tok/s e cancelamento com prazo (groundwork UX/LLM) ------------------
+
+    private val _generationPhase = MutableStateFlow(GenerationPhase.IDLE)
+
+    /** Etapa real do pipeline de envio do turno atual ([GenerationPhase.IDLE] fora de geração). */
+    val generationPhase: StateFlow<GenerationPhase> = _generationPhase.asStateFlow()
+
+    private val _tokensPerSecond = MutableStateFlow<Float?>(null)
+
+    /**
+     * Velocidade estimada (tok/s) do streaming do turno atual; mantém o último valor medido
+     * após o fim do turno e volta a `null` no início do próximo envio.
+     */
+    val tokensPerSecond: StateFlow<Float?> = _tokensPerSecond.asStateFlow()
+
+    /** Incrementado a cada turno e em reset forçado: invalida callbacks atrasados de turnos antigos. */
+    private val generationSeq = java.util.concurrent.atomic.AtomicLong(0L)
+    private var generationPhaseMonitorJob: Job? = null
+    private var cancelDeadlineJob: Job? = null
+
+    /** Estado por turno compartilhado entre o callback de streaming (IO) e o monitor (Main). */
+    private class GenerationTurnTracker(
+        val isNativeProvider: Boolean,
+        val nativeCloudFallbackPossible: Boolean
+    ) {
+        @Volatile var latestAccumulated: String? = null
+        @Volatile var hadStreamText: Boolean = false
+        @Volatile var firstChunkAtMs: Long = 0L
+        @Volatile var firstChunkChars: Int = 0
+        @Volatile var lastTpsUpdateMs: Long = 0L
+        @Volatile var sawNativeInference: Boolean = false
+        @Volatile var replyHandedOff: Boolean = false
+        @Volatile var finished: Boolean = false
+    }
+
+    private val nativeLlmManagerOrNull: NativeLlmManager? by lazy {
+        runCatching { NativeLlmManager.getInstance(getApplication()) }.getOrNull()
+    }
+
+    private var nativeWarmUpJob: Job? = null
+
+    /**
+     * `true` enquanto o modelo on-device está sendo carregado na memória (warmup ao abrir a
+     * Conversa ou 1º uso). A UI mostra "Preparando modelo..." (também refletido em
+     * [GenerationPhase.LOADING_MODEL] durante um envio).
+     */
+    val isPreparingNativeModel: StateFlow<Boolean> =
+        nativeLlmManagerOrNull?.isPreparingModel ?: MutableStateFlow(false).asStateFlow()
+
+    // --- Central de tarefas em segundo plano ---------------------------------------------------
+
+    val backgroundTaskCenter: BackgroundTaskCenter = BackgroundTaskCenter.global
+
+    /** Tarefas em segundo plano (downloads de modelo, sync, enriquecimento...) para o sheet "Tarefas". */
+    val backgroundTasks: StateFlow<List<TaskStatus>> = backgroundTaskCenter.tasks
+
+    fun cancelBackgroundTask(id: String): Boolean = backgroundTaskCenter.cancel(id)
+
+    fun retryBackgroundTask(id: String): Boolean = backgroundTaskCenter.retry(id)
+
+    fun dismissBackgroundTask(id: String) = backgroundTaskCenter.dismiss(id)
+
+    fun clearFinishedBackgroundTasks() = backgroundTaskCenter.clearFinished()
+
+    /** Canal de progresso de uma tarefa acompanhada por [runTrackedTask]. */
+    internal fun interface TrackedTaskProgress {
+        /** [progress] em `0f..1f` (`null` = indeterminado); [detail] `null` mantém o texto atual. */
+        fun report(progress: Float?, detail: String?)
+    }
+
+    /** No máximo ~4 atualizações de progresso por segundo por tarefa. */
+    private val trackedTaskThrottle = com.example.ui.components.TaskProgressThrottle()
+
+    /**
+     * Executa [block] reportando-o na [backgroundTaskCenter] com o id estável [taskId].
+     *
+     * - Toda saída fecha a tarefa: sucesso → `finish` (ou `fail` se [failureMessage] devolver
+     *   texto), exceção → `fail`, cancelamento → `cancel`; um `finally` garante que nenhuma
+     *   tarefa fique "em execução" para sempre.
+     * - [cancellable]: "Cancelar" no sheet cancela a coroutine que chamou esta função.
+     * - [revealAfterMs] > 0: só aparece no sheet se demorar mais que isso (evita ruído em
+     *   operações que costumam ser instantâneas, como cards já em cache).
+     * - [failureRetryable]: para uma falha sinalizada por [failureMessage], diz se "Tentar de
+     *   novo" faz sentido; `false` fecha a tarefa como FAILED sem retry (ex.: arquivo ilegível).
+     * - Os callbacks ficam registrados com este ViewModel como dono: [onCleared] descarta o retry.
+     */
+    private suspend fun <T> runTrackedTask(
+        taskId: String,
+        title: String,
+        initialDetail: String? = null,
+        cancellable: Boolean = true,
+        revealAfterMs: Long = 0L,
+        onRetry: (() -> Unit)? = null,
+        successDetail: (T) -> String? = { null },
+        failureMessage: (T) -> String? = { null },
+        failureRetryable: (T) -> Boolean = { true },
+        block: suspend (TrackedTaskProgress) -> T
+    ): T {
+        val center = backgroundTaskCenter
+        val ownerJob = kotlinx.coroutines.currentCoroutineContext()[Job]
+        val registered = java.util.concurrent.atomic.AtomicBoolean(false)
+        val settled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val lastProgress = java.util.concurrent.atomic.AtomicReference<Float?>(null)
+        val lastDetail = java.util.concurrent.atomic.AtomicReference<String?>(initialDetail)
+        val cancelAction: (() -> Unit)? = if (cancellable && ownerJob != null) {
+            { ownerJob.cancel(CancellationException(I18n.tOr("task_canceled_by_user", "Tarefa cancelada pelo usuário"))) }
+        } else {
+            null
+        }
+        val register: () -> Unit = {
+            if (!settled.get() && registered.compareAndSet(false, true)) {
+                trackedTaskThrottle.reset(taskId)
+                center.start(
+                    title = title,
+                    id = taskId,
+                    progress = lastProgress.get(),
+                    detail = lastDetail.get(),
+                    onCancel = cancelAction,
+                    onRetry = onRetry,
+                    owner = this@BaseViewModel
+                )
+            }
+        }
+        val reporter = TrackedTaskProgress { progress, detail ->
+            lastProgress.set(progress)
+            if (detail != null) lastDetail.set(detail)
+            if (registered.get() && trackedTaskThrottle.tryAcquire(taskId)) {
+                center.update(taskId, progress = progress, detail = detail)
+            }
+        }
+        // "Tentar de novo" na central já reabriu esta tarefa em RUNNING antes de chamar onRetry:
+        // registra na hora para que um retry rápido (< revealAfterMs) também feche a tarefa,
+        // em vez de deixá-la presa em execução sem botão de cancelar.
+        val alreadyRunning = center.get(taskId)?.state == TaskState.RUNNING
+        val revealJob: Job? = if (revealAfterMs > 0L && !alreadyRunning) {
+            viewModelScope.launch {
+                kotlinx.coroutines.delay(revealAfterMs)
+                register()
+            }
+        } else {
+            register()
+            null
+        }
+        try {
+            val result = block(reporter)
+            settled.set(true)
+            revealJob?.cancel()
+            if (registered.get()) {
+                val failure = failureMessage(result)
+                if (failure != null) {
+                    center.fail(taskId, failure, retryable = failureRetryable(result))
+                } else {
+                    center.finish(taskId, detail = successDetail(result))
+                }
+            }
+            return result
+        } catch (ce: CancellationException) {
+            settled.set(true)
+            revealJob?.cancel()
+            if (registered.get()) center.cancel(taskId, invokeCallback = false)
+            throw ce
+        } catch (e: Exception) {
+            settled.set(true)
+            revealJob?.cancel()
+            if (registered.get()) center.fail(taskId, e.message ?: I18n.tOr("task_unexpected_failure", "Falha inesperada."))
+            throw e
+        } finally {
+            revealJob?.cancel()
+            trackedTaskThrottle.reset(taskId)
+            if (settled.compareAndSet(false, true) && registered.get()) {
+                // Saída por Error/Throwable não previsto: nunca deixa a tarefa presa em execução.
+                center.fail(taskId, I18n.tOr("task_interrupted", "Tarefa interrompida."))
+            }
+        }
+    }
+
+    init {
+        nativeLlmManagerOrNull?.let { native ->
+            // Pré-aquecimento após troca do modelo nativo ativo (ou ao ativar o provedor NATIVE
+            // com a Conversa aberta). Ignora a 1ª emissão: a entrada na Conversa usa onConversationVisible().
+            viewModelScope.launch {
+                var previous: Pair<LLMProvider, String?>? = null
+                combine(
+                    _llmConfig.map { it.provider }.distinctUntilChanged(),
+                    native.activeModelId
+                ) { provider, modelId -> provider to modelId }
+                    .distinctUntilChanged()
+                    .collect { current ->
+                        val before = previous
+                        previous = current
+                        if (before == null) return@collect
+                        val (provider, modelId) = current
+                        if (provider != LLMProvider.NATIVE || modelId == null) return@collect
+                        val modelChanged = before.second != modelId
+                        val conversationOpen = AppDestination.fromTabIndex(_activeTab.value) == AppDestination.CONVERSA
+                        if (modelChanged || conversationOpen) {
+                            requestNativeWarmUp()
+                        }
+                    }
+            }
+            // Espelha downloads de modelos on-device na central de tarefas.
+            viewModelScope.launch {
+                native.installStates.collect { states -> syncNativeDownloadTasks(native, states) }
+            }
+        }
+    }
+
+    /**
+     * Chamar ao exibir a tela de Conversa: com provedor NATIVE, pré-aquece o modelo local
+     * (idempotente; ignora chamadas repetidas enquanto um warmup está em curso ou já concluído).
+     */
+    fun onConversationVisible() {
+        requestNativeWarmUp()
+    }
+
+    private fun requestNativeWarmUp() {
+        if (_llmConfig.value.provider != LLMProvider.NATIVE) return
+        if (nativeWarmUpJob?.isActive == true) return
+        // Durante uma geração o próprio envio carrega o modelo.
+        if (_isGenerating.value) return
+        val native = nativeLlmManagerOrNull ?: return
+        if (native.activeModelId.value == null) return
+        val warmup = native.warmupState.value
+        if (warmup == NativeWarmupState.READY || warmup == NativeWarmupState.PREPARING) return
+        nativeWarmUpJob = viewModelScope.launch {
+            try {
+                // Mesmo laço de LLMManager.warmUpNativeModel: se o modelo ativo mudar durante o
+                // warmup (estado volta a IDLE), aquece o novo modelo enquanto o provedor seguir NATIVE.
+                var attempts = 0
+                while (attempts < NativeLlmManager.MAX_WARMUP_ATTEMPTS) {
+                    val modelBefore = native.activeModelId.value
+                    val ready = native.warmUp()
+                    attempts++
+                    if (ready) break
+                    val retry = NativeLlmManager.shouldRetryWarmUpForNewModel(
+                        modelIdBefore = modelBefore,
+                        modelIdAfter = native.activeModelId.value,
+                        stateAfter = native.warmupState.value,
+                        attemptsSoFar = attempts
+                    ) && _llmConfig.value.provider == LLMProvider.NATIVE
+                    if (!retry) break
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                com.example.data.diagnostics.AppErrorReporter.report(
+                    domain = com.example.data.diagnostics.ErrorDomain.LLM_ON_DEVICE,
+                    code = "ERR-NATIVE-WARMUP",
+                    operation = "BaseViewModel.requestNativeWarmUp",
+                    throwable = e,
+                    userMessage = I18n.tOr("native_warmup_failed_user_message", "Não foi possível preparar o modelo local."),
+                    severity = com.example.data.diagnostics.ErrorSeverity.WARN
+                )
+            }
+        }
+    }
+
+    /**
+     * Espelha os estados de instalação dos modelos on-device na central de tarefas.
+     * Delega ao [com.example.ui.components.NativeDownloadTaskReporter] (mesma lógica e mesmo
+     * limitador de ~4 atualizações/s usados pelo catálogo e pelo onboarding), então os vários
+     * coletores são idempotentes entre si.
+     */
+    private fun syncNativeDownloadTasks(
+        native: NativeLlmManager,
+        states: Map<String, NativeModelInstallState>
+    ) {
+        com.example.ui.components.NativeDownloadTaskReporter.syncAll(backgroundTaskCenter, native, states)
+    }
+
     private val _liveStreamingWordState = MutableStateFlow(LiveStreamingWordState())
 
     val conversationWordStats: StateFlow<ConversationWordStats> = combine(
@@ -1243,7 +1622,7 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
 
     // Combined UI State
     val uiState: StateFlow<GlobalUiState> = combine(
-        combine(_themeConfig, _language, _activeTab) { theme, lang, tab ->
+        combine(effectiveThemeFlow, _language, _activeTab) { theme, lang, tab ->
             Triple(theme, lang, tab)
         },
         activeDocumentName,
@@ -1284,6 +1663,15 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+        // C9: resposta fora do idioma-alvo vira aviso (badge/snackbar) e some ao ser exibida.
+        viewModelScope.launch {
+            chatRepository.languageMismatchNotice.collect { notice ->
+                if (!notice.isNullOrBlank()) {
+                    _lastFallbackNotice.value = notice
+                    chatRepository.clearLanguageMismatchNotice()
+                }
+            }
+        }
 
         // Reactively notify LexiCoreBridge / LexiPluginEventBus about the scheduled 3+2 words of the day
         viewModelScope.launch {
@@ -1315,6 +1703,23 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
     fun applyTheme(newTheme: ThemeConfig) {
         _themeConfig.value = newTheme
         com.example.data.UiPreferencesRepository.saveTheme(getApplication(), newTheme)
+        // "Seguir sistema": o tema tocado vira a escolha da sua polaridade (claro ou escuro).
+        if (themeModeState.value.followSystem) {
+            com.example.ui.theme.ThemeModePreferences.rememberThemeForPolarity(getApplication(), newTheme)
+        }
+    }
+
+    /**
+     * Liga/desliga "Seguir sistema" (Ajustes > Aparência > Tema). Ao ligar, o tema fixo atual
+     * é registrado como a escolha da sua polaridade; a outra mantém a escolha anterior ou o
+     * padrão (Cupertino Pure / Midnight Obsidian).
+     */
+    fun setThemeFollowSystem(enabled: Boolean) {
+        val app = getApplication<Application>()
+        if (enabled) {
+            com.example.ui.theme.ThemeModePreferences.rememberThemeForPolarity(app, _themeConfig.value)
+        }
+        com.example.ui.theme.ThemeModePreferences.setFollowSystem(app, enabled)
     }
 
     fun applyThemeJson(jsonString: String): Result<Unit> {
@@ -1322,6 +1727,9 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
             val parsed = ThemeConfig.fromJson(jsonString)
             _themeConfig.value = parsed
             com.example.data.UiPreferencesRepository.saveTheme(getApplication(), parsed)
+            if (themeModeState.value.followSystem) {
+                com.example.ui.theme.ThemeModePreferences.rememberThemeForPolarity(getApplication(), parsed)
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -1341,6 +1749,42 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setActiveTab(tabIndex: Int) {
         _activeTab.value = tabIndex
+    }
+
+    // --- Navegação por destino (AppDestination) sobre a API legada de abas ---------------------
+
+    /** Destino de primeiro nível derivado da aba ativa legada ([activeTab]). */
+    val activeDestination: StateFlow<AppDestination> = _activeTab
+        .map { AppDestination.fromTabIndex(it) }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = AppDestination.fromTabIndex(_activeTab.value)
+        )
+
+    private val _pendingSettingsCategory = MutableStateFlow<SettingsCategory?>(null)
+
+    /** Categoria de Ajustes a abrir ao chegar em [AppDestination.VOCE] (consumida pela tela). */
+    val pendingSettingsCategory: StateFlow<SettingsCategory?> = _pendingSettingsCategory.asStateFlow()
+
+    /**
+     * Navega para um destino de primeiro nível. Com [settingsCategory] (apenas em
+     * [AppDestination.VOCE]) abre Ajustes já na categoria pedida; nos demais destinos a
+     * categoria pendente é descartada. Preserva a sub-aba atual quando já se está no destino.
+     */
+    fun navigateTo(destination: AppDestination, settingsCategory: SettingsCategory? = null) {
+        val category = settingsCategory.takeIf { destination == AppDestination.VOCE }
+        _pendingSettingsCategory.value = category
+        _activeTab.value = AppDestination.resolveTabIndex(
+            currentTabIndex = _activeTab.value,
+            destination = destination,
+            hasSettingsCategory = category != null
+        )
+    }
+
+    fun consumePendingSettingsCategory() {
+        _pendingSettingsCategory.value = null
     }
 
     // E55 / RF-165 & E65 / RF-220: importação iniciada pelo chat anexa o documento à conversa atual.
@@ -1449,47 +1893,82 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         val armedConvId = attachNextImportToConversaId
         val armedToActive = attachNextImportToActiveFlag
         disarmAttachNextImport()
+        launchRawTextImport(rawText, displayTitle, language, armedConvId, armedToActive)
+    }
+
+    /**
+     * Importação de texto colado, reportada no sheet "Tarefas" (id estável por conteúdo,
+     * cancelável e com "tentar de novo").
+     */
+    private fun launchRawTextImport(
+        rawText: String,
+        displayTitle: String,
+        language: String?,
+        armedConvId: String?,
+        armedToActive: Boolean
+    ) {
         _importUiState.value = ImportUiState.Processing(displayTitle)
+        val taskId = textImportTaskId(displayTitle, rawText)
         viewModelScope.launch {
-            val chatLang = resolveActiveChatLanguage(armedConvId)
-            val policy = if (armedToActive || armedConvId != null) {
-                resolveChatImportPolicy(
-                    sampleText = rawText,
-                    explicitLanguage = language,
-                    chatLanguage = chatLang
-                )
-            } else {
-                ChatImportPolicy(
-                    ingestLanguage = language,
-                    extractToLexicon = true,
-                    mismatchDetectedBcp47 = null
-                )
-            }
-            val res = repository.ingestRawTextSuspend(
-                name = displayTitle,
-                rawText = rawText,
-                language = policy.ingestLanguage,
-                extractToLexicon = policy.extractToLexicon
-            )
-            res.onSuccess { (docId, detectedLang) ->
-                if (policy.mismatchDetectedBcp47 != null && chatLang != null) {
-                    _chatLanguageMismatchNotice.value = ChatLanguageMismatchNotice(
-                        documentName = displayTitle,
-                        detectedLanguageCode = policy.mismatchDetectedBcp47,
-                        chatLanguageCode = chatLang
+            try {
+                runTrackedTask<Result<Any?>>(
+                    taskId = taskId,
+                    title = I18n.formatOr("task_import_title", "Importar \"$displayTitle\"", displayTitle),
+                    initialDetail = I18n.tOr("task_import_detecting_language", "Detectando idioma…"),
+                    onRetry = { launchRawTextImport(rawText, displayTitle, language, armedConvId, armedToActive) },
+                    successDetail = { I18n.tOr("task_import_done", "Vocabulário extraído") },
+                    failureMessage = { res -> res.exceptionOrNull()?.let { it.message ?: I18n.tOr("task_import_text_failed", "Falha ao importar o texto.") } }
+                ) { progress ->
+                    val chatLang = resolveActiveChatLanguage(armedConvId)
+                    val policy = if (armedToActive || armedConvId != null) {
+                        resolveChatImportPolicy(
+                            sampleText = rawText,
+                            explicitLanguage = language,
+                            chatLanguage = chatLang
+                        )
+                    } else {
+                        ChatImportPolicy(
+                            ingestLanguage = language,
+                            extractToLexicon = true,
+                            mismatchDetectedBcp47 = null
+                        )
+                    }
+                    progress.report(0.3f, I18n.tOr("task_import_extracting", "Extraindo vocabulário…"))
+                    val res = repository.ingestRawTextSuspend(
+                        name = displayTitle,
+                        rawText = rawText,
+                        language = policy.ingestLanguage,
+                        extractToLexicon = policy.extractToLexicon
                     )
+                    res.onSuccess { (docId, detectedLang) ->
+                        progress.report(0.9f, I18n.tOr("task_import_linking", "Vinculando à conversa…"))
+                        if (policy.mismatchDetectedBcp47 != null && chatLang != null) {
+                            _chatLanguageMismatchNotice.value = ChatLanguageMismatchNotice(
+                                documentName = displayTitle,
+                                detectedLanguageCode = policy.mismatchDetectedBcp47,
+                                chatLanguageCode = chatLang
+                            )
+                        }
+                        associateDocWithChatSession(docId, armedConvId, armedToActive)
+                        _activeTab.value = 1
+                        _importUiState.value = ImportUiState.Success(
+                            documentId = docId,
+                            fileName = displayTitle,
+                            detectedLanguage = detectedLang
+                        )
+                    }.onFailure { err ->
+                        _importUiState.value = ImportUiState.Error(
+                            err.message ?: "Não foi possível processar o texto informado."
+                        )
+                    }
+                    res
                 }
-                associateDocWithChatSession(docId, armedConvId, armedToActive)
-                _activeTab.value = 1
-                _importUiState.value = ImportUiState.Success(
-                    documentId = docId,
-                    fileName = displayTitle,
-                    detectedLanguage = detectedLang
-                )
-            }.onFailure { err ->
-                _importUiState.value = ImportUiState.Error(
-                    err.message ?: "Não foi possível processar o texto informado."
-                )
+            } catch (ce: CancellationException) {
+                // Cancelada pelo sheet "Tarefas" (ou ViewModel encerrado): some o banner de processamento.
+                if (_importUiState.value is ImportUiState.Processing) {
+                    _importUiState.value = ImportUiState.Idle
+                }
+                throw ce
             }
         }
     }
@@ -1774,6 +2253,48 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         persistLlmConfig(_llmConfig.value)
     }
 
+    /**
+     * Liga/desliga a Fase 2 (análise pedagógica) no aparelho (ADR 0058: opt-in). Atualiza o
+     * estado em memória e persiste via [LlmSettingsRepository], para que nenhuma gravação
+     * posterior da config sobrescreva a escolha.
+     */
+    fun setOnDevicePhase2Enabled(enabled: Boolean) {
+        if (_llmConfig.value.onDevicePhase2Enabled == enabled) return
+        _llmConfig.value = _llmConfig.value.copy(onDevicePhase2Enabled = enabled)
+        persistLlmConfig(_llmConfig.value)
+    }
+
+    /**
+     * Modelo Gemini da Fase 2. `null`/vazio restaura o padrão
+     * ([com.example.data.llm.LlmModelDefaults.DEFAULT_GEMINI_ANALYSIS_MODEL]).
+     */
+    fun setAnalysisModel(model: String?) {
+        val resolved = model?.trim()?.removePrefix("models/")?.takeIf { it.isNotBlank() }
+            ?: com.example.data.llm.LlmModelDefaults.DEFAULT_GEMINI_ANALYSIS_MODEL
+        if (_llmConfig.value.analysisModel == resolved) return
+        _llmConfig.value = _llmConfig.value.copy(analysisModel = resolved)
+        persistLlmConfig(_llmConfig.value)
+    }
+
+    /**
+     * Preset on-device (chip "Modelo ▾"): ativa [modelId] pela API de ativação do motor nativo
+     * (o pré-aquecimento é disparado pelo observador de `activeModelId`) e, se [phase2Enabled]
+     * não for `null`, aplica a Fase 2 on-device. Não troca de provedor.
+     *
+     * @return `false` se o modelo não estiver instalado (nada é alterado).
+     */
+    fun applyNativeModelPreset(modelId: String, phase2Enabled: Boolean?): Boolean {
+        val native = nativeLlmManagerOrNull ?: return false
+        if (native.installStates.value[modelId] !is NativeModelInstallState.Installed) return false
+        if (native.activeModelId.value != modelId) {
+            native.setActiveModelId(modelId)
+        }
+        if (phase2Enabled != null) {
+            setOnDevicePhase2Enabled(phase2Enabled)
+        }
+        return true
+    }
+
     fun selectConversa(id: String) {
         _chatLanguageMismatchNotice.value = null
         chatRepository.setActiveConversaId(id)
@@ -1947,11 +2468,48 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         text: String,
         skipUserInsert: Boolean = false,
         onAiReplyReady: (String) -> Unit
-    ) {
-        if (text.isBlank()) return
-        if (!_isGenerating.compareAndSet(false, true)) return
+    ): Boolean = sendMessageInternal(text, skipUserInsert, alreadyReserved = false, onAiReplyReady)
+
+    /**
+     * C3: reserva a geração antes de qualquer escrita no Room. Regenerar/editar chamam isto
+     * primeiro e só então apagam a resposta antiga, evitando apagar sem gerar nada novo.
+     */
+    private fun reserveGeneration(): Boolean {
+        if (_isGenerating.compareAndSet(false, true)) return true
+        _lastFallbackNotice.value = "Aguarde a resposta em andamento antes de enviar outra mensagem."
+        return false
+    }
+
+    private fun sendMessageInternal(
+        text: String,
+        skipUserInsert: Boolean,
+        alreadyReserved: Boolean,
+        onAiReplyReady: (String) -> Unit
+    ): Boolean {
+        if (text.isBlank()) {
+            if (alreadyReserved) _isGenerating.value = false
+            return false
+        }
+        if (!alreadyReserved && !reserveGeneration()) return false
+        stopRequestedAtMs = null
+
+        val turnSeq = generationSeq.incrementAndGet()
+        val isCurrentTurn: () -> Boolean = { generationSeq.get() == turnSeq }
+        val turnConfig = _llmConfig.value
+        val turnTracker = GenerationTurnTracker(
+            isNativeProvider = turnConfig.provider == LLMProvider.NATIVE,
+            nativeCloudFallbackPossible = turnConfig.provider == LLMProvider.NATIVE &&
+                turnConfig.allowCloudFallbackInNative &&
+                turnConfig.twoPhaseStreamingEnabled
+        )
+        cancelDeadlineJob?.cancel()
+        cancelDeadlineJob = null
+        _tokensPerSecond.value = null
+        _generationPhase.value = GenerationPhase.BUILDING_CONTEXT
+        startGenerationPhaseMonitor(turnSeq, turnTracker)
 
         val targetConversaId = activeConversaId.value
+        _generationConversaId.value = targetConversaId.takeIf { it.isNotBlank() }
         val correlationId = UUID.randomUUID().toString().take(8)
         _lastCorrelationId.value = correlationId
         val skipDocForTurn = _excludeDocumentFromNextTurn.value
@@ -1984,17 +2542,21 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                     texto = text,
                     config = _llmConfig.value,
                     onStreamingChunk = { chunk ->
-                        val nowMs = System.currentTimeMillis()
-                        if (lastStreamUiUpdateMs == 0L || nowMs - lastStreamUiUpdateMs >= 48L) {
-                            lastStreamUiUpdateMs = nowMs
-                            _streamingReplyText.value = chunk
-                        }
-                        if (nowMs - lastWordCountUpdateMs >= 350L) {
-                            lastWordCountUpdateMs = nowMs
-                            _liveStreamingWordState.value = _liveStreamingWordState.value.copy(
-                                conversaId = targetConversaId,
-                                liveWords = com.example.data.WordCounter.count(chunk, sessionLang ?: "")
-                            )
+                        turnTracker.latestAccumulated = chunk
+                        if (isCurrentTurn() && !turnTracker.finished) {
+                            val nowMs = System.currentTimeMillis()
+                            if (lastStreamUiUpdateMs == 0L || nowMs - lastStreamUiUpdateMs >= 48L) {
+                                lastStreamUiUpdateMs = nowMs
+                                _streamingReplyText.value = chunk
+                            }
+                            if (nowMs - lastWordCountUpdateMs >= 350L) {
+                                lastWordCountUpdateMs = nowMs
+                                _liveStreamingWordState.value = _liveStreamingWordState.value.copy(
+                                    conversaId = targetConversaId,
+                                    liveWords = com.example.data.WordCounter.count(chunk, sessionLang ?: "")
+                                )
+                            }
+                            onGenerationStreamProgress(turnTracker, chunk, nowMs)
                         }
                     },
                     onAiReplyReady = onAiReplyReady,
@@ -2003,22 +2565,39 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                     precomputedUserMsgId = optimisticId,
                     excludeDocumentContext = skipDocForTurn,
                     onBeforePersistAiReply = {
-                        _streamingReplyText.value = null
-                        _isGenerating.value = false
+                        turnTracker.replyHandedOff = true
+                        if (isCurrentTurn()) {
+                            _streamingReplyText.value = null
+                            _isGenerating.value = false
+                            markGenerationTurnFinished(turnTracker)
+                        }
+                    },
+                    onContextReady = {
+                        if (isCurrentTurn() && _generationPhase.value == GenerationPhase.BUILDING_CONTEXT) {
+                            _generationPhase.value = GenerationPhase.PREFILL
+                        }
                     }
                 )
                 val persistedId = chatRepository.lastPersistedAiMessageId.value
-                _liveStreamingWordState.value = _liveStreamingWordState.value.copy(
-                    liveWords = com.example.data.WordCounter.count(turnResult.replyText, sessionLang ?: ""),
-                    persistedAiMsgId = persistedId
-                )
+                if (isCurrentTurn()) {
+                    _liveStreamingWordState.value = _liveStreamingWordState.value.copy(
+                        liveWords = com.example.data.WordCounter.count(turnResult.replyText, sessionLang ?: ""),
+                        persistedAiMsgId = persistedId
+                    )
+                }
                 _lastModelUsed.value = modelUsed
                 studyRhythmRepository.recordStudyActivity()
                 if (!skipUserInsert) {
                     recordTetrisPracticeFromText(text, sessionLang)
                 }
             } catch (ce: CancellationException) {
-                val partialText = _streamingReplyText.value?.trim().orEmpty()
+                // Último texto acumulado deste turno (independe de um reset forçado ter limpado a UI).
+                // Após o repasse da resposta final para persistência não há parcial a salvar.
+                val partialText = if (turnTracker.replyHandedOff) {
+                    ""
+                } else {
+                    turnTracker.latestAccumulated?.trim().orEmpty()
+                }
                 if (partialText.isNotBlank()) {
                     withContext(NonCancellable) {
                         com.example.data.diagnostics.AppErrorReporter.runCatchingReported(
@@ -2033,16 +2612,21 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                             chatRepository.persistPartialInterruptedAiMessage(
                                 conversaId = targetConversaId,
                                 partialText = partialText,
-                                targetLanguage = sessionLang
+                                targetLanguage = sessionLang,
+                                interruptedAtMs = stopRequestedAtMs ?: System.currentTimeMillis()
                             )
                         }
                         }
                     }
                 }
-                _liveStreamingWordState.value = LiveStreamingWordState()
+                if (isCurrentTurn()) {
+                    _liveStreamingWordState.value = LiveStreamingWordState()
+                }
                 throw ce
             } catch (e: Exception) {
-                _liveStreamingWordState.value = LiveStreamingWordState()
+                if (isCurrentTurn()) {
+                    _liveStreamingWordState.value = LiveStreamingWordState()
+                }
                 val errMsg = e.message ?: "Não foi possível obter resposta do tutor."
                 val canConfigureAi = e is com.example.data.llm.LlmTurnException && e.requiresConfiguration
                 val turnErr = (e as? com.example.data.llm.LlmTurnException)?.llmError
@@ -2076,23 +2660,144 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                         "correlationId" to correlationId
                     )
                 )
-                _chatTurnError.value = com.example.model.ChatTurnError(
-                    lastUserText = text,
-                    message = errMsg,
-                    canConfigureAi = canConfigureAi,
-                    diagnosticCode = ev?.code,
-                    diagnosticEventId = ev?.id
-                )
-                _lastFallbackNotice.value = "Erro na conversa: $errMsg"
+                // Turno já invalidado por cancelamento forçado: não exibe erro de um turno abandonado.
+                if (isCurrentTurn()) {
+                    _chatTurnError.value = com.example.model.ChatTurnError(
+                        lastUserText = text,
+                        message = errMsg,
+                        canConfigureAi = canConfigureAi,
+                        diagnosticCode = ev?.code,
+                        diagnosticEventId = ev?.id,
+                        conversaId = targetConversaId.takeIf { it.isNotBlank() }
+                    )
+                    // C13: arma o reenvio automático único quando a rede voltar.
+                    offlineAutoRetryArmed = turnErr is com.example.data.llm.LlmError.Offline
+                    _lastFallbackNotice.value = "Erro na conversa: $errMsg"
+                }
             } finally {
-                activeGenerationJob = null
                 if (optimisticId != null) {
                     _optimisticUserMessages.update { list -> list.filterNot { it.second.id == optimisticId } }
                 }
-                _streamingReplyText.value = null
-                _isGenerating.value = false
+                // Só o turno vigente reseta o estado compartilhado (um reset forçado já o fez).
+                if (isCurrentTurn()) {
+                    activeGenerationJob = null
+                    _streamingReplyText.value = null
+                    _isGenerating.value = false
+                    _generationConversaId.value = null
+                    markGenerationTurnFinished(turnTracker)
+                }
             }
         }
+        return true
+    }
+
+    /** Atualiza etapa (STREAMING / FALLBACK_CLOUD) e tok/s a partir do texto acumulado do stream. */
+    private fun onGenerationStreamProgress(tracker: GenerationTurnTracker, accumulated: String, nowMs: Long) {
+        if (accumulated.isEmpty()) {
+            // O FallbackChain zera o texto ao trocar de backend; vindo do motor local = fallback p/ nuvem.
+            if (tracker.hadStreamText && tracker.isNativeProvider) {
+                _generationPhase.value = GenerationPhase.FALLBACK_CLOUD
+            }
+            tracker.hadStreamText = false
+            tracker.firstChunkAtMs = 0L
+            tracker.firstChunkChars = 0
+            tracker.lastTpsUpdateMs = 0L
+            _tokensPerSecond.value = null
+            return
+        }
+        if (!tracker.hadStreamText) {
+            tracker.hadStreamText = true
+            tracker.firstChunkAtMs = nowMs
+            tracker.firstChunkChars = accumulated.length
+        }
+        if (_generationPhase.value != GenerationPhase.FALLBACK_CLOUD &&
+            _generationPhase.value != GenerationPhase.STREAMING
+        ) {
+            _generationPhase.value = GenerationPhase.STREAMING
+        }
+        if (tracker.lastTpsUpdateMs == 0L || nowMs - tracker.lastTpsUpdateMs >= TPS_UPDATE_INTERVAL_MS) {
+            val tps = GenerationPhase.estimateTokensPerSecond(
+                generatedChars = accumulated.length - tracker.firstChunkChars,
+                elapsedMs = nowMs - tracker.firstChunkAtMs
+            )
+            if (tps != null) {
+                tracker.lastTpsUpdateMs = nowMs
+                _tokensPerSecond.value = tps
+            }
+        }
+    }
+
+    /**
+     * Observa o motor on-device durante o turno para refletir LOADING_MODEL / PREFILL e detectar
+     * o fallback para nuvem quando a inferência local termina sem tokens.
+     */
+    private fun startGenerationPhaseMonitor(turnSeq: Long, tracker: GenerationTurnTracker) {
+        generationPhaseMonitorJob?.cancel()
+        generationPhaseMonitorJob = null
+        if (!tracker.isNativeProvider) return
+        val native = nativeLlmManagerOrNull ?: return
+        generationPhaseMonitorJob = viewModelScope.launch {
+            combine(native.isPreparingModel, native.isRunningInference) { preparing, running ->
+                preparing to running
+            }.collect { (preparing, running) ->
+                if (generationSeq.get() != turnSeq || tracker.finished) return@collect
+                if (running) tracker.sawNativeInference = true
+                _generationPhase.value = GenerationPhase.resolveNativePhase(
+                    current = _generationPhase.value,
+                    isPreparingModel = preparing,
+                    isRunningInference = running,
+                    sawNativeInference = tracker.sawNativeInference,
+                    fallbackPossible = tracker.nativeCloudFallbackPossible
+                )
+            }
+        }
+    }
+
+    private fun markGenerationTurnFinished(tracker: GenerationTurnTracker) {
+        tracker.finished = true
+        generationPhaseMonitorJob?.cancel()
+        generationPhaseMonitorJob = null
+        _generationPhase.value = GenerationPhase.IDLE
+    }
+
+    /**
+     * Garante que a UI saia do estado de geração em até [CANCEL_DEADLINE_MS] mesmo se o backend
+     * demorar a reconhecer o cancelamento. O turno é invalidado (callbacks atrasados são ignorados);
+     * a resposta parcial continua sendo salva pelo próprio Job quando ele terminar.
+     */
+    private fun enforceCancellationDeadline(job: Job) {
+        val turnSeq = generationSeq.get()
+        cancelDeadlineJob?.cancel()
+        cancelDeadlineJob = viewModelScope.launch {
+            val completed = withTimeoutOrNull(CANCEL_DEADLINE_MS) {
+                job.join()
+                true
+            } ?: false
+            if (!completed && generationSeq.get() == turnSeq && activeGenerationJob === job) {
+                forceResetGenerationState()
+            }
+        }
+    }
+
+    private fun forceResetGenerationState() {
+        generationSeq.incrementAndGet()
+        activeGenerationJob = null
+        generationPhaseMonitorJob?.cancel()
+        generationPhaseMonitorJob = null
+        _streamingReplyText.value = null
+        _liveStreamingWordState.value = LiveStreamingWordState()
+        _generationPhase.value = GenerationPhase.IDLE
+        _isGenerating.value = false
+        _generationConversaId.value = null
+    }
+
+    /**
+     * Cancela a geração em andamento (botão "Parar"): interrompe o stream nativo/nuvem e
+     * deixa o estado consistente em até ~300 ms (`isGenerating = false`, etapa IDLE). A resposta
+     * parcial não vazia é preservada, como em [stopGeneration].
+     */
+    fun cancelGeneration(onStopAudio: () -> Unit = {}) {
+        stopGeneration(onStopAudio)
     }
 
     /** Interrompe geração em andamento preservando resposta parcial não vazia (RF-92 / E43 + RF-97 / E43.1). */
@@ -2114,20 +2819,30 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         ) {
             onStopAudio()
         }
-        activeGenerationJob?.cancel()
+        val job = activeGenerationJob
+        if (job != null && !job.isCompleted) stopRequestedAtMs = System.currentTimeMillis()
+        job?.cancel()
+        if (job != null && !job.isCompleted) {
+            // O backend pode demorar a reconhecer o cancelamento: aplica o prazo de UI (~300 ms).
+            enforceCancellationDeadline(job)
+        }
     }
 
     /** Regenera a última resposta da IA mantendo a mesma pergunta/contexto (RF-92 / E43 + RF-97 / E43.1). */
     fun regenerateLastResponse(onAiReplyReady: (String) -> Unit = {}) {
-        if (_isGenerating.value) return
+        // C3: reserva primeiro; só então apaga a resposta antiga no Room.
+        if (!reserveGeneration()) return
         val convId = activeConversaId.value
         viewModelScope.launch {
+            var handedOff = false
             try {
                 val userText = chatRepository.prepareRegenerateLastTurn(convId)
                 if (!userText.isNullOrBlank()) {
-                    sendMessage(
+                    handedOff = true
+                    sendMessageInternal(
                         text = userText,
                         skipUserInsert = true,
+                        alreadyReserved = true,
                         onAiReplyReady = onAiReplyReady
                     )
                 }
@@ -2143,6 +2858,8 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                     metadata = mapOf("conversaId" to convId)
                 )
                 _lastFallbackNotice.value = "Erro ao regenerar resposta: ${e.message ?: "falha inesperada"}"
+            } finally {
+                if (!handedOff) _isGenerating.value = false
             }
         }
     }
@@ -2153,10 +2870,12 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         newText: String,
         onAiReplyReady: (String) -> Unit = {}
     ) {
-        if (_isGenerating.value || newText.isBlank()) return
+        if (newText.isBlank()) return
+        if (!reserveGeneration()) return
         val convId = activeConversaId.value
         val trimmed = newText.trim()
         viewModelScope.launch {
+            var handedOff = false
             try {
                 val updated = chatRepository.prepareEditAndResubmit(
                     conversaId = convId,
@@ -2164,9 +2883,11 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                     newText = trimmed
                 )
                 if (updated) {
-                    sendMessage(
+                    handedOff = true
+                    sendMessageInternal(
                         text = trimmed,
                         skipUserInsert = true,
+                        alreadyReserved = true,
                         onAiReplyReady = onAiReplyReady
                     )
                 }
@@ -2182,6 +2903,8 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                     metadata = mapOf("conversaId" to convId, "messageId" to messageId)
                 )
                 _lastFallbackNotice.value = "Erro ao reenviar mensagem editada: ${e.message ?: "falha inesperada"}"
+            } finally {
+                if (!handedOff) _isGenerating.value = false
             }
         }
     }
@@ -2259,6 +2982,9 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                 studyRhythmRepository.clearHistory()
                 _excludeDocumentFromNextTurn.value = false
                 chatRepository.ensureDefaultConversaExists()
+                // S7 (LGPD art. 18 VI): "apagar tudo" também esquece credenciais, tokens de
+                // conectores, registro de diagnóstico, métricas e cache de áudio TTS.
+                forgetCredentialsAndDiagnostics()
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
@@ -2272,6 +2998,26 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                 _lastFallbackNotice.value = "Erro ao limpar dados locais: ${e.message ?: "falha inesperada"}"
             }
         }
+    }
+
+    /**
+     * S7: esquece tudo o que identifica o usuário fora do Room — chaves de API (Gemini/OpenAI-compat),
+     * token Hugging Face, webhook Notion, token Google Docs, `error_log.jsonl`/`last_crash.json`,
+     * métricas locais e o cache de áudio TTS. Cada passo é isolado em `runCatching` para que uma
+     * falha pontual não impeça os demais.
+     */
+    private fun forgetCredentialsAndDiagnostics() {
+        val app = getApplication<Application>()
+        runCatching {
+            _llmConfig.value = _llmConfig.value.copy(geminiApiKey = "", customApiKey = "")
+            com.example.data.llm.LlmSettingsRepository.clearSecrets(app)
+        }
+        runCatching { com.example.data.llm.NativeLlmManager.getInstance(app).updateHfToken("") }
+        runCatching { pluginRegistry.updateNotionWebhookUrl("") }
+        runCatching { pluginRegistry.updateGoogleDocsAccessToken("") }
+        runCatching { com.example.data.diagnostics.AppErrorReporter.clearAll() }
+        runCatching { com.example.data.diagnostics.AppMetricsTracker.clearAll() }
+        runCatching { com.example.core.tts.TtsDiskCache(app).clear() }
     }
 
     fun reviewLemmaWithFsrs(lemmaId: String, rating: com.example.model.FSRSRating) {
@@ -2288,13 +3034,15 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         lemmaId: String,
         rating: com.example.model.FSRSRating,
         onSettled: () -> Unit = {},
-        onError: (Throwable) -> Unit = {}
+        onError: (Throwable) -> Unit = {},
+        studyMode: String = "NORMAL"
     ) {
         viewModelScope.launch {
             val res = runCatching {
                 repository.reviewLemmaWithFsrsReceipt(
                     id = lemmaId,
                     rating = rating,
+                    studyMode = studyMode,
                     desiredRetention = studyPreferencesState.value.desiredRetention
                 )
             }
@@ -2395,15 +3143,29 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * PL1 (relatório 2026-12-12): uma única máquina de SRS. Os plugins que "avançam o 3+2"
+     * (Socratic, Storie, Leitor, Lyrics) passam a registrar uma revisão FSRS `GOOD`; o
+     * `retentionState` continua derivado de reps/stability pelo [VocabularyRepository].
+     */
     fun advanceRetention3Plus2(lemmaId: String) {
         viewModelScope.launch {
-            spacedRepetitionEngine.advanceRetention(lemmaId)
+            repository.reviewLemmaWithFsrsReceipt(
+                id = lemmaId,
+                rating = com.example.model.FSRSRating.GOOD,
+                studyMode = "PLUGIN"
+            )
         }
     }
 
+    /** PL1: falha de recall em plugin = revisão FSRS `AGAIN` (não zera mais `dueAt` fora do FSRS). */
     fun failRetention3Plus2(lemmaId: String) {
         viewModelScope.launch {
-            spacedRepetitionEngine.failRetention(lemmaId)
+            repository.reviewLemmaWithFsrsReceipt(
+                id = lemmaId,
+                rating = com.example.model.FSRSRating.AGAIN,
+                studyMode = "PLUGIN"
+            )
         }
     }
 
@@ -2416,6 +3178,9 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                 words = words,
                 targetLanguage = activeLang
             )
+            // PL2: cards extraídos nascem com tradução = palavra; enfileira o enriquecimento LLM
+            // (tradução + frase) para os modos Reverso/Contexto/Escrita ficarem utilizáveis.
+            repository.triggerBatchTranslationEnrichment(llmManager = llmManager, languageCode = activeLang)
         }
     }
 
@@ -2423,9 +3188,10 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         val armedConvId = attachNextImportToConversaId
         val armedToActive = attachNextImportToActiveFlag
         disarmAttachNextImport()
-        _importUiState.value = ImportUiState.Processing(name)
-        viewModelScope.launch {
-            val bytes = withContext(Dispatchers.IO) {
+        // O stream só pode ser lido uma vez: os bytes lidos ficam guardados para o "tentar de novo".
+        val bytesHolder = java.util.concurrent.atomic.AtomicReference<ByteArray?>(null)
+        launchDocumentImport(name, language, armedConvId, armedToActive, bytesHolder) {
+            withContext(Dispatchers.IO) {
                 try {
                     inputStream.use { com.example.data.PdfTextExtractor.readBoundedBytes(it) }
                 } catch (ce: CancellationException) {
@@ -2434,61 +3200,125 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                     null
                 }
             }
-            if (bytes == null) {
-                _importUiState.value = ImportUiState.Error("Erro ao ler \"$name\" ou arquivo excede 10 MB.")
-                return@launch
-            }
-            val chatLang = resolveActiveChatLanguage(armedConvId)
-            val policy = if (armedToActive || armedConvId != null) {
-                val sampleText = withContext(Dispatchers.IO) {
-                    val isPdf = name.endsWith(".pdf", ignoreCase = true) ||
-                        com.example.data.PdfTextExtractor.isPdfHeader(bytes)
-                    if (isPdf) {
-                        (com.example.data.PdfTextExtractor.extractTextFromBytes(bytes, getApplication())
-                            as? com.example.data.PdfExtractionResult.Success)?.text.orEmpty()
-                    } else {
-                        bytes.copyOf(minOf(bytes.size, 8192)).toString(Charsets.UTF_8)
+        }
+    }
+
+    /**
+     * Importação de documento (PDF/TXT), reportada no sheet "Tarefas" com id estável pelo nome,
+     * progresso por etapa (leitura → idioma → extração → vínculo), cancelamento e "tentar de novo"
+     * (reaproveita os bytes já lidos).
+     */
+    private fun launchDocumentImport(
+        name: String,
+        language: String?,
+        armedConvId: String?,
+        armedToActive: Boolean,
+        bytesHolder: java.util.concurrent.atomic.AtomicReference<ByteArray?>,
+        readBytes: suspend () -> ByteArray?
+    ) {
+        _importUiState.value = ImportUiState.Processing(name)
+        viewModelScope.launch {
+            try {
+                runTrackedTask<Result<Any?>>(
+                    taskId = documentImportTaskId(name),
+                    title = I18n.formatOr("task_import_title", "Importar \"$name\"", name),
+                    initialDetail = I18n.tOr("task_import_reading_file", "Lendo arquivo…"),
+                    onRetry = {
+                        launchDocumentImport(name, language, armedConvId, armedToActive, bytesHolder) {
+                            bytesHolder.get()
+                        }
+                    },
+                    successDetail = { I18n.tOr("task_import_done", "Vocabulário extraído") },
+                    failureMessage = { res -> res.exceptionOrNull()?.let { it.message ?: I18n.formatOr("task_import_file_failed", "Falha ao importar \"$name\".", name) } },
+                    // Sem os bytes (stream ilegível ou > 10 MB) ou com conteúdo não suportado
+                    // (binário, PDF sem texto...) o retry falharia sempre: fecha como FAILED sem
+                    // "Tentar de novo". Falhas transitórias depois da leitura (LLM/IO) mantêm o
+                    // retry, que reaproveita os bytes guardados.
+                    failureRetryable = { res -> isDocumentImportRetryable(res) }
+                ) { progress ->
+                    val bytes = bytesHolder.get() ?: readBytes()?.also { bytesHolder.set(it) }
+                    if (bytes == null) {
+                        val message = I18n.formatOr(
+                            "task_import_file_unreadable",
+                            "Não foi possível ler \"$name\" (erro de leitura ou arquivo acima de 10 MB). Escolha o arquivo de novo.",
+                            name
+                        )
+                        _importUiState.value = ImportUiState.Error(message)
+                        return@runTrackedTask Result.failure(DocumentUnreadableException(message))
                     }
+                    progress.report(0.2f, I18n.tOr("task_import_detecting_language", "Detectando idioma…"))
+                    ingestDocumentBytes(name, bytes, language, armedConvId, armedToActive, progress)
                 }
-                resolveChatImportPolicy(
-                    sampleText = sampleText,
-                    explicitLanguage = language,
-                    chatLanguage = chatLang
-                )
-            } else {
-                ChatImportPolicy(
-                    ingestLanguage = language,
-                    extractToLexicon = true,
-                    mismatchDetectedBcp47 = null
-                )
-            }
-            val res = repository.ingestDocumentBytesSuspend(
-                name = name,
-                bytes = bytes,
-                language = policy.ingestLanguage,
-                extractToLexicon = policy.extractToLexicon
-            )
-            res.onSuccess { (docId, detectedLang) ->
-                if (policy.mismatchDetectedBcp47 != null && chatLang != null) {
-                    _chatLanguageMismatchNotice.value = ChatLanguageMismatchNotice(
-                        documentName = name,
-                        detectedLanguageCode = policy.mismatchDetectedBcp47,
-                        chatLanguageCode = chatLang
-                    )
+            } catch (ce: CancellationException) {
+                if (_importUiState.value is ImportUiState.Processing) {
+                    _importUiState.value = ImportUiState.Idle
                 }
-                associateDocWithChatSession(docId, armedConvId, armedToActive)
-                _activeTab.value = 1
-                _importUiState.value = ImportUiState.Success(
-                    documentId = docId,
-                    fileName = name,
-                    detectedLanguage = detectedLang
-                )
-            }.onFailure { err ->
-                _importUiState.value = ImportUiState.Error(
-                    err.message ?: "Falha ao processar \"$name\"."
-                )
+                throw ce
             }
         }
+    }
+
+    private suspend fun ingestDocumentBytes(
+        name: String,
+        bytes: ByteArray,
+        language: String?,
+        armedConvId: String?,
+        armedToActive: Boolean,
+        progress: TrackedTaskProgress
+    ): Result<Any?> {
+        val chatLang = resolveActiveChatLanguage(armedConvId)
+        val policy = if (armedToActive || armedConvId != null) {
+            val sampleText = withContext(Dispatchers.IO) {
+                val isPdf = name.endsWith(".pdf", ignoreCase = true) ||
+                    com.example.data.PdfTextExtractor.isPdfHeader(bytes)
+                if (isPdf) {
+                    (com.example.data.PdfTextExtractor.extractTextFromBytes(bytes, getApplication())
+                        as? com.example.data.PdfExtractionResult.Success)?.text.orEmpty()
+                } else {
+                    bytes.copyOf(minOf(bytes.size, 8192)).toString(Charsets.UTF_8)
+                }
+            }
+            resolveChatImportPolicy(
+                sampleText = sampleText,
+                explicitLanguage = language,
+                chatLanguage = chatLang
+            )
+        } else {
+            ChatImportPolicy(
+                ingestLanguage = language,
+                extractToLexicon = true,
+                mismatchDetectedBcp47 = null
+            )
+        }
+        progress.report(0.4f, I18n.tOr("task_import_extracting", "Extraindo vocabulário…"))
+        val res = repository.ingestDocumentBytesSuspend(
+            name = name,
+            bytes = bytes,
+            language = policy.ingestLanguage,
+            extractToLexicon = policy.extractToLexicon
+        )
+        res.onSuccess { (docId, detectedLang) ->
+            progress.report(0.9f, I18n.tOr("task_import_linking", "Vinculando à conversa…"))
+            if (policy.mismatchDetectedBcp47 != null && chatLang != null) {
+                _chatLanguageMismatchNotice.value = ChatLanguageMismatchNotice(
+                    documentName = name,
+                    detectedLanguageCode = policy.mismatchDetectedBcp47,
+                    chatLanguageCode = chatLang
+                )
+            }
+            associateDocWithChatSession(docId, armedConvId, armedToActive)
+            _activeTab.value = 1
+            _importUiState.value = ImportUiState.Success(
+                documentId = docId,
+                fileName = name,
+                detectedLanguage = detectedLang
+            )
+        }.onFailure { err ->
+            _importUiState.value = ImportUiState.Error(
+                err.message ?: "Falha ao processar \"$name\"."
+            )
+        }
+        return res
     }
 
     fun exportAsJson(): String = repository.exportAsJson(lemmas.value)
@@ -2541,7 +3371,24 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         onResult: (Result<ExternalSyncDryRunPreview>) -> Unit
     ) {
         viewModelScope.launch {
-            onResult(previewExternalLlmJsonSuspend(rawJson))
+            // O diálogo fecha a tarefa do sheet "Tarefas" no callback: ele é chamado em toda saída
+            // (sucesso, falha, exceção inesperada ou cancelamento do ViewModel).
+            var delivered = false
+            try {
+                val result = try {
+                    previewExternalLlmJsonSuspend(rawJson)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                delivered = true
+                onResult(result)
+            } finally {
+                if (!delivered) {
+                    onResult(Result.failure(CancellationException(I18n.tOr("task_external_sync_analysis_interrupted", "Análise interrompida."))))
+                }
+            }
         }
     }
 
@@ -2550,14 +3397,16 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         selectedWordIndices: Set<Int>,
         selectedErrorIndices: Set<Int>,
         saveConversation: Boolean,
-        allowDuplicateOverride: Boolean = false
+        allowDuplicateOverride: Boolean = false,
+        onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): Result<ExternalSyncCommitResult> = externalLlmSyncManager.commitSync(
         preview = preview,
         selectedWordIndices = selectedWordIndices,
         selectedErrorIndices = selectedErrorIndices,
         saveConversation = saveConversation,
         boardSize = _tetrisBoardSize.value,
-        allowDuplicateOverride = allowDuplicateOverride
+        allowDuplicateOverride = allowDuplicateOverride,
+        onProgress = onProgress
     )
 
     fun commitExternalLlmSync(
@@ -2568,16 +3417,43 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         allowDuplicateOverride: Boolean = false,
         onResult: (Result<ExternalSyncCommitResult>) -> Unit
     ) {
+        val taskId = com.example.ui.components.EXTERNAL_SYNC_COMMIT_TASK_ID
         viewModelScope.launch {
-            onResult(
-                commitExternalLlmSyncSuspend(
-                    preview = preview,
-                    selectedWordIndices = selectedWordIndices,
-                    selectedErrorIndices = selectedErrorIndices,
-                    saveConversation = saveConversation,
-                    allowDuplicateOverride = allowDuplicateOverride
-                )
-            )
+            // O diálogo registra a tarefa (mesmo id) e a fecha no callback; aqui só o progresso
+            // real (itens gravados / total), limitado a ~4 atualizações por segundo.
+            var delivered = false
+            try {
+                val result = try {
+                    commitExternalLlmSyncSuspend(
+                        preview = preview,
+                        selectedWordIndices = selectedWordIndices,
+                        selectedErrorIndices = selectedErrorIndices,
+                        saveConversation = saveConversation,
+                        allowDuplicateOverride = allowDuplicateOverride,
+                        onProgress = { done, total ->
+                            val last = done >= total
+                            if (total > 0 && trackedTaskThrottle.tryAcquire(taskId, force = last)) {
+                                backgroundTaskCenter.update(
+                                    taskId,
+                                    progress = done.toFloat() / total.toFloat(),
+                                    detail = I18n.formatOr("task_external_sync_writing_progress", "Gravando $done de $total item(ns)…", done, total)
+                                )
+                            }
+                        }
+                    )
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                delivered = true
+                onResult(result)
+            } finally {
+                trackedTaskThrottle.reset(taskId)
+                if (!delivered) {
+                    onResult(Result.failure(CancellationException(I18n.tOr("task_external_sync_commit_interrupted", "Oficialização interrompida."))))
+                }
+            }
         }
     }
 
@@ -2740,11 +3616,53 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         val persistedAiMsgId: String? = null
     )
 
+    /** A importação não conseguiu ler os bytes do arquivo (stream com erro ou acima de 10 MB). */
+    internal class DocumentUnreadableException(message: String) : IllegalStateException(message)
+
     companion object {
         internal const val SWR_PREFS_NAME = "lexicage_swr_prefs"
         internal const val KEY_GEMINI_MODELS_SWR_JSON = "gemini_models_swr_json"
         internal const val KEY_GEMINI_MODELS_SWR_TS = "gemini_models_swr_ts"
         internal const val GEMINI_MODELS_SWR_TTL_MS = 6 * 60 * 60 * 1000L
+
+        /** Prazo para a UI sair do estado de geração após "Parar" (requisito: <= 300 ms). */
+        internal const val CANCEL_DEADLINE_MS = 250L
+
+        /** Intervalo mínimo entre atualizações de [tokensPerSecond]. */
+        internal const val TPS_UPDATE_INTERVAL_MS = 500L
+
+        /** Id estável da tarefa de download de um modelo on-device na [BackgroundTaskCenter]. */
+        fun nativeDownloadTaskId(modelId: String): String = "native-model-download:$modelId"
+
+        /** Id estável da importação de um documento (mesmo nome = mesma tarefa / "tentar de novo"). */
+        fun documentImportTaskId(fileName: String): String = "document-import:${fileName.trim()}"
+
+        /**
+         * `false` quando repetir a importação falharia do mesmo jeito, então a tarefa fecha sem
+         * "Tentar de novo":
+         * - [DocumentUnreadableException]: falhou antes de ter os bytes (releria o mesmo nada;
+         *   o usuário precisa escolher o arquivo de novo);
+         * - [com.example.data.UnsupportedDocumentException]: os bytes foram lidos, mas o conteúdo
+         *   não serve (binário/formato não suportado, PDF sem texto, com senha ou corrompido).
+         * Falhas transitórias (LLM, rede, IO) mantêm o retry, que reaproveita os bytes guardados.
+         */
+        internal fun isDocumentImportRetryable(result: Result<*>): Boolean =
+            when (result.exceptionOrNull()) {
+                is DocumentUnreadableException -> false
+                is com.example.data.UnsupportedDocumentException -> false
+                else -> true
+            }
+
+        /** Id estável da importação de texto colado (título + conteúdo). */
+        fun textImportTaskId(title: String, rawText: String): String =
+            "text-import:${title.trim()}:${Integer.toHexString(rawText.hashCode())}"
+
+        /** Id estável do enriquecimento do card de uma palavra num idioma. */
+        fun wordCardEnrichmentTaskId(languageCode: String, word: String): String =
+            "word-card-enrich:${languageCode.trim().lowercase()}:${word.trim().lowercase()}"
+
+        /** Enriquecimentos mais rápidos que isso (cache / fallback local) não aparecem no sheet "Tarefas". */
+        internal const val WORD_CARD_TASK_REVEAL_DELAY_MS = 700L
 
         /**
          * Reconcilia mensagens otimistas em memória com a emissão oficial do Room por UUID,

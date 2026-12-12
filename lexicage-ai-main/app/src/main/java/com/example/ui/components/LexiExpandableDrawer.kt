@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ThemeConfig
 import com.example.ui.theme.bounceClick
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
 
 /**
  * Gaveta Expansível (Expandable Drawer)
@@ -70,9 +72,9 @@ fun LexiExpandableDrawer(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(MaterialTheme.shapes.small),
         color = colors.card,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, if (isExpanded) colors.accent.copy(alpha = 0.5f) else colors.border)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -92,7 +94,7 @@ fun LexiExpandableDrawer(
                     if (icon != null) {
                         Surface(
                             color = colors.accentSoft,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             modifier = Modifier.size(32.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -111,7 +113,7 @@ fun LexiExpandableDrawer(
                         Text(
                             text = title,
                             fontFamily = uiFont,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary
                         )
@@ -119,7 +121,7 @@ fun LexiExpandableDrawer(
                             Text(
                                 text = subtitle,
                                 fontFamily = uiFont,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary
                             )
                         }
@@ -136,7 +138,7 @@ fun LexiExpandableDrawer(
                             Text(
                                 text = badgeText,
                                 fontFamily = monoFont,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = colors.accent,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -169,7 +171,7 @@ fun LexiExpandableDrawer(
                 ) {
                     Surface(
                         color = colors.surface,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         border = BorderStroke(0.5.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {

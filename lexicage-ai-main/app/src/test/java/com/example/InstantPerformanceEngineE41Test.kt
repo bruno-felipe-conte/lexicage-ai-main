@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.dp
@@ -180,6 +181,10 @@ class InstantPerformanceEngineE41Test {
     @Test
     fun rf82_lemmaCacheManager_servesL1RamHit_andClearsCleanly() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // O singleton do banco sobrevive entre testes da mesma JVM e pode apontar para a pasta de
+        // dados (já apagada) de um teste anterior: no Windows isso dá SQLITE_CANTOPEN. Usa o banco
+        // em memória próprio para testes.
+        com.example.data.cache.LemmaCacheDatabase.resetForTesting(context)
         LemmaCacheManager.resetForTesting()
         val manager = LemmaCacheManager.getInstance(context)
         manager.clearCache()
@@ -194,6 +199,7 @@ class InstantPerformanceEngineE41Test {
 
         manager.clearCache()
         LemmaCacheManager.resetForTesting()
+        com.example.data.cache.LemmaCacheDatabase.resetForTesting()
     }
 
     @Test
@@ -441,9 +447,12 @@ class InstantPerformanceEngineE41Test {
         assertEquals(listOf("Andiamo al bar insieme?"), spokenTexts)
 
         // Ativar Foco Auditivo oculta o botão inline para não expor bloco sob desfoque
-        composeRule.onNodeWithTag("chat_audio_controls_toggle").performClick()
+        // (toggle no sheet "Ferramentas da sessão", aberto pelo "+" do composer)
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("auditory_focus_toggle").performClick()
+        composeRule.onNodeWithTag("auditory_focus_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("blurred_message_container_ai_e41_blocks", useUnmergedTree = true).assertIsDisplayed()
         assertEquals(

@@ -63,6 +63,8 @@ data class LemmaItem(
     val isSuspended: Boolean = false,
     val buriedUntilEpochDay: Long = 0L,
     val isIgnored: Boolean = false,
+    /** PL4a: documento de origem (deck "Desta conversa" nos Flashcards). */
+    val documentoId: String = "",
     val mnemonicText: String = "",
     val sourceOrigin: String = "DOCUMENT"
 ) {

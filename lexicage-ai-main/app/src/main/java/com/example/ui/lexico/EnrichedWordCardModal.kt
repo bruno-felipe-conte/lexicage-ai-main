@@ -62,6 +62,7 @@ import com.example.ui.components.LexiSurfaceCard
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import com.example.ui.theme.chipLabel
 
 /**
  * Modal reutilizável do Card Enriquecido + Tabela de Conjugação Verbal (E50 / RF-124, RF-125).
@@ -169,7 +170,7 @@ fun EnrichedWordCardModal(
                             Text(
                                 text = "0,65x",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.textPrimary
                             )
@@ -189,7 +190,7 @@ fun EnrichedWordCardModal(
                                 Text(
                                     text = "BR: $pronunciationPtBr",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.accent,
                                     modifier = Modifier.testTag("word_card_pronunciation_ptbr")
@@ -200,7 +201,7 @@ fun EnrichedWordCardModal(
                                 Text(
                                     text = articulationTip,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     lineHeight = 14.sp,
                                     color = colors.textSecondary,
                                     modifier = Modifier.testTag("word_card_articulation_tip")
@@ -211,7 +212,7 @@ fun EnrichedWordCardModal(
                                 Text(
                                     text = pronunciation,
                                     fontFamily = LexiFonts.Mono,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary,
                                     modifier = Modifier.testTag("word_card_pronunciation")
                                 )
@@ -376,7 +377,7 @@ private fun OfflineNoticeBanner(
         Text(
             text = text,
             fontFamily = LexiFonts.Ui,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelMedium,
             color = colors.textPrimary,
             modifier = Modifier.padding(10.dp)
         )
@@ -581,14 +582,14 @@ private fun EnrichedCardDetailsBody(
                                         Text(
                                             text = row.personOrLabel,
                                             fontFamily = LexiFonts.Ui,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = if (row.isHighlighted) FontWeight.Bold else FontWeight.Normal,
                                             color = if (row.isHighlighted) colors.accent else colors.textSecondary
                                         )
                                         Text(
                                             text = row.form,
                                             fontFamily = LexiFonts.Reading,
-                                            fontSize = 13.sp,
+                                            style = MaterialTheme.typography.chipLabel,
                                             fontWeight = if (row.isHighlighted) FontWeight.Bold else FontWeight.Medium,
                                             color = if (row.isHighlighted) colors.accent else colors.textPrimary
                                         )

@@ -1,11 +1,7 @@
 package com.example.ui.theme
 
-import androidx.compose.ui.graphics.Color
-
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+// A paleta Purple/Pink do template do Android Studio foi removida (não era usada).
+// Fontes da verdade de cor:
+//  - Paletas dos 7 temas oficiais: com.example.model.ThemeConfig (`theme.colors.*`).
+//  - Mapeamento para o Material 3: Theme.kt (`toMaterialColorScheme`, `onColorFor`).
+//  - Cores semânticas derivadas (favorito, Tetris, gradiente "thinking"): LexiDesignTokens.kt.

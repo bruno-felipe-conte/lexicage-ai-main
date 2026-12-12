@@ -406,9 +406,25 @@ class E65ChatContentAttachmentsTest {
 
         val chipBounds = composeRule.onNodeWithTag("chat_doc_language_chip").getUnclippedBoundsInRoot()
         val sessionBounds = composeRule.onNodeWithTag("chat_word_count_pill").getUnclippedBoundsInRoot()
-        val tetrisBounds = composeRule.onNodeWithTag("chat_tetris_toggle_btn").getUnclippedBoundsInRoot()
         assertFalse(rectsOverlap(chipBounds, sessionBounds))
+
+        // Toggle do Tetris saiu do cabeçalho: vive no sheet "Ferramentas da sessão" (aberto pelo "+")
+        // e não pode colidir com o cabeçalho nem com os controles do compositor.
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        val toolsBtnBounds = composeRule.onNodeWithTag("chat_session_tools_button").getUnclippedBoundsInRoot()
+        val sheetBounds = composeRule.onNodeWithTag("session_tools_sheet").getUnclippedBoundsInRoot()
+        val tetrisBounds = composeRule.onNodeWithTag("chat_tetris_toggle_btn").getUnclippedBoundsInRoot()
+        assertTrue(tetrisBounds.height >= 47.9.dp)
+        assertTrue(tetrisBounds.left >= sheetBounds.left - 0.5.dp && tetrisBounds.right <= sheetBounds.right + 0.5.dp)
+        assertTrue(tetrisBounds.top >= sheetBounds.top - 0.5.dp)
         assertFalse(rectsOverlap(sessionBounds, tetrisBounds))
+        assertFalse(rectsOverlap(chipBounds, tetrisBounds))
+        assertFalse(rectsOverlap(tetrisBounds, attachBounds))
+        assertFalse(rectsOverlap(tetrisBounds, toolsBtnBounds))
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("session_tools_sheet").fetchSemanticsNodes().isEmpty())
 
         // 3. Abre modal da sessao e valida lista + botao desvincular >= 48dp + botao adicionar
         composeRule.onNodeWithTag("chat_doc_language_chip").performClick()

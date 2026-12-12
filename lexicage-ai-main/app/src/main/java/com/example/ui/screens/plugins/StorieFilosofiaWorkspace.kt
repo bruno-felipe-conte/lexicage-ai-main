@@ -139,6 +139,8 @@ import java.io.InputStreamReader
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 @Immutable
 private enum class StudioCollectionTab {
@@ -441,7 +443,7 @@ fun StorieFilosofiaWorkspace(
                 ) {
                     statusFeedbackToast?.let { toastText ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = colors.textPrimary,
                             shadowElevation = 4.dp
                         ) {
@@ -459,7 +461,7 @@ fun StorieFilosofiaWorkspace(
                                 Text(
                                     text = toastText,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = colors.surface
                                 )
@@ -653,7 +655,7 @@ private fun StudioHeaderSection(
                 Text(
                     text = "Estúdio IA • Espelho + IPA + Gaiola 3+2",
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     color = colors.textSecondary,
                     maxLines = 1,
@@ -689,9 +691,9 @@ private fun StudioHeaderSection(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(colors.background)
-                        .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+                        .border(1.dp, colors.border, MaterialTheme.shapes.small)
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -714,7 +716,7 @@ private fun StudioHeaderSection(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = colors.accent,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -735,7 +737,7 @@ private fun StudioHeaderSection(
                         Text(
                             text = "Importar / Colar",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = accentContentColor,
                             softWrap = false
@@ -781,11 +783,11 @@ private fun StudioHeaderSection(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                Text(text = record.story.icone, fontSize = 13.sp)
+                                Text(text = record.story.icone, style = MaterialTheme.typography.chipLabel)
                                 Text(
                                     text = record.story.titulo,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) colors.accent else colors.textPrimary,
                                     maxLines = 1,
@@ -799,7 +801,7 @@ private fun StudioHeaderSection(
                                     Text(
                                         text = record.story.livello,
                                         fontFamily = LexiFonts.Mono,
-                                        fontSize = 10.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.textSecondary,
                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
@@ -864,7 +866,7 @@ private fun StudioHeaderSection(
             AnimatedVisibility(visible = bannerNotice != null) {
                 bannerNotice?.let { notice ->
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = colors.warningSoft,
                         border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.35f))
                     ) {
@@ -878,7 +880,7 @@ private fun StudioHeaderSection(
                             Text(
                                 text = notice,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
@@ -914,7 +916,7 @@ private fun SegmentTabButton(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = if (selected) colors.surface else Color.Transparent,
         shadowElevation = if (selected) 1.dp else 0.dp,
         modifier = modifier
@@ -929,7 +931,7 @@ private fun SegmentTabButton(
             Text(
                 text = label,
                 fontFamily = LexiFonts.Ui,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) colors.accent else colors.textSecondary,
                 maxLines = 1,
@@ -965,26 +967,26 @@ private fun StoryMetadataCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = colors.accentSoft,
                     modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(text = story.icone, fontSize = 20.sp)
+                        Text(text = story.icone, style = MaterialTheme.typography.titleLarge)
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = story.titulo,
                         fontFamily = LexiFonts.Reading,
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
                         text = story.tituloPt,
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         color = colors.textSecondary
                     )
                 }
@@ -1036,14 +1038,14 @@ private fun MetaPillChip(
         else -> colors.textSecondary
     }
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = bg,
         border = BorderStroke(1.dp, fg.copy(alpha = 0.22f))
     ) {
         Text(
             text = text,
             fontFamily = LexiFonts.Mono,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = fg,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1129,14 +1131,14 @@ private fun ParagraphReadingCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     color = colors.background,
                     border = BorderStroke(1.dp, colors.border)
                 ) {
                     Text(
                         text = "§ ${paragraph.numero}",
                         fontFamily = LexiFonts.Mono,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1145,7 +1147,7 @@ private fun ParagraphReadingCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     color = if (isExplored) colors.successSoft else colors.background
                 ) {
                     Row(
@@ -1164,7 +1166,7 @@ private fun ParagraphReadingCard(
                         Text(
                             text = if (isExplored) "Explorado" else "Novo",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isExplored) colors.success else colors.textSecondary,
                             softWrap = false
@@ -1175,7 +1177,7 @@ private fun ParagraphReadingCard(
                 Spacer(modifier = Modifier.weight(1f))
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = if (isSpeaking) colors.accent else colors.accentSoft,
                     border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.3f)),
                     modifier = Modifier
@@ -1198,7 +1200,7 @@ private fun ParagraphReadingCard(
                         Text(
                             text = if (isSpeaking) "Ouvindo IT" else "Ouvir IT",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isSpeaking) accentContentColor else colors.accent,
                             softWrap = false
@@ -1211,7 +1213,7 @@ private fun ParagraphReadingCard(
             Text(
                 text = annotatedItalian,
                 fontFamily = LexiFonts.Reading,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 lineHeight = 25.sp,
                 color = colors.textPrimary
             )
@@ -1240,14 +1242,14 @@ private fun ParagraphReadingCard(
                                 Text(
                                     text = glossaryItem.parola,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.accent
                                 )
                                 Text(
                                     text = glossaryItem.ipa,
                                     fontFamily = LexiFonts.Mono,
-                                    fontSize = 10.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
                             }
@@ -1258,7 +1260,7 @@ private fun ParagraphReadingCard(
 
             // Bilingual Mirror Button ("Espelho Bilíngue")
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 color = colors.background,
                 border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier
@@ -1287,7 +1289,7 @@ private fun ParagraphReadingCard(
                             "Espelho Bilíngue (Revelar Tradução PT)"
                         },
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.textPrimary,
                         modifier = Modifier.weight(1f)
@@ -1311,7 +1313,7 @@ private fun ParagraphReadingCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("storie_mirror_box_${paragraph.numero}"),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = colors.card,
                     border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.24f))
                 ) {
@@ -1324,14 +1326,14 @@ private fun ParagraphReadingCard(
                         Text(
                             text = "TRADUÇÃO EM ESPELHO (PT-BR)",
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.accent
                         )
                         Text(
                             text = paragraph.testoPt,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             lineHeight = 21.sp,
                             color = colors.textPrimary
                         )
@@ -1462,7 +1464,7 @@ private fun ImportBilingualTextDialog(
                         Text(
                             text = "Estúdio IA • Importar / Colar Texto",
                             fontFamily = LexiFonts.Reading,
-                            fontSize = 17.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -1486,7 +1488,7 @@ private fun ImportBilingualTextDialog(
                     Text(
                         text = "Cole um trecho filosófico, literário ou redação em italiano (ou abra um arquivo .txt/.md). A IA dividirá em parágrafos, gerará espelho PT-BR e glossário com IPA.",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         lineHeight = 17.sp,
                         color = colors.textSecondary
                     )
@@ -1501,14 +1503,14 @@ private fun ImportBilingualTextDialog(
                             Text(
                                 text = "Título Opcional",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.labelMedium
                             )
                         },
                         placeholder = {
                             Text(
                                 text = "Ex.: Lettera a Lucilio IV",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 13.sp
+                                style = MaterialTheme.typography.chipLabel
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
@@ -1548,7 +1550,7 @@ private fun ImportBilingualTextDialog(
                         Text(
                             text = importedFileLabel ?: "Nenhum arquivo selecionado",
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1567,14 +1569,14 @@ private fun ImportBilingualTextDialog(
                             Text(
                                 text = "Texto em Italiano",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.labelMedium
                             )
                         },
                         placeholder = {
                             Text(
                                 text = "Cole parágrafos em italiano aqui...",
                                 fontFamily = LexiFonts.Reading,
-                                fontSize = 14.sp
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
@@ -1595,7 +1597,7 @@ private fun ImportBilingualTextDialog(
                         Text(
                             text = "Nível Alvo do Glossário (CEFR)",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary
                         )
@@ -1624,7 +1626,7 @@ private fun ImportBilingualTextDialog(
                                         Text(
                                             text = cefr,
                                             fontFamily = LexiFonts.Mono,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isSelected) accentContentColor else colors.textPrimary
                                         )
@@ -1637,14 +1639,14 @@ private fun ImportBilingualTextDialog(
                     // Error Notice
                     errorNotice?.let { err ->
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = colors.warningSoft,
                             border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.4f))
                         ) {
                             Text(
                                 text = err,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textPrimary,
                                 modifier = Modifier.padding(10.dp)
                             )
@@ -1696,7 +1698,7 @@ private fun StudioIngestionShimmerCard(colors: ThemeColors) {
         modifier = Modifier
             .fillMaxWidth()
             .testTag("storie_ai_shimmer"),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         color = colors.card,
         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.28f))
     ) {
@@ -1709,7 +1711,7 @@ private fun StudioIngestionShimmerCard(colors: ThemeColors) {
             Text(
                 text = "Estúdio IA • Segmentando parágrafos, espelho PT e IPA...",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.accent
             )
@@ -1790,25 +1792,25 @@ private fun InlineGlossaryModal(
                             Text(
                                 text = glossaryWord.parola,
                                 fontFamily = LexiFonts.Reading,
-                                fontSize = 23.sp,
+                                style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary
                             )
                             Text(
                                 text = "Lema canônico: ${glossaryWord.lemma}",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textSecondary
                             )
                         }
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             color = colors.accentSoft
                         ) {
                             Text(
                                 text = glossaryWord.classeGramatical.ifBlank { "Vocabolo" },
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.accent,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1819,7 +1821,7 @@ private fun InlineGlossaryModal(
 
                     // IPA Box + Isolated Word TTS
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = colors.background,
                         border = BorderStroke(1.dp, colors.border)
                     ) {
@@ -1834,14 +1836,14 @@ private fun InlineGlossaryModal(
                                 Text(
                                     text = "PRONÚNCIA IPA (ITALIANO)",
                                     fontFamily = LexiFonts.Mono,
-                                    fontSize = 10.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textSecondary
                                 )
                                 Text(
                                     text = glossaryWord.ipa,
                                     fontFamily = LexiFonts.Mono,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.accent
                                 )
@@ -1869,7 +1871,7 @@ private fun InlineGlossaryModal(
 
                     // Contextual Meaning in Portuguese
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = colors.card,
                         border = BorderStroke(1.dp, colors.border)
                     ) {
@@ -1882,14 +1884,14 @@ private fun InlineGlossaryModal(
                             Text(
                                 text = "SIGNIFICADO CONTEXTUAL",
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textSecondary
                             )
                             Text(
                                 text = glossaryWord.traduzionePt,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.chatBody,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.textPrimary
                             )

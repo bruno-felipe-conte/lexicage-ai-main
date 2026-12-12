@@ -46,6 +46,7 @@ data class LemaComVariacoes(
             isSuspended = lema.isSuspended,
             buriedUntilEpochDay = lema.buriedUntilEpochDay,
             isIgnored = lema.isIgnored,
+            documentoId = lema.documentoId,
             mnemonicText = lema.mnemonicText,
             sourceOrigin = lema.sourceOrigin
         )

@@ -9,7 +9,7 @@ Toda alteração visual segue [docs/design-system.md](docs/design-system.md) e a
 3. Clicáveis customizados usam `bouncingClickable`; estados ativos contínuos usam `gentlePulse(active = ...)`.
 4. **Alvos de Toque (WCAG 2.2 AA):** Todo elemento interativo (botões, pílulas, seletores segmentados, chips) DEVE ter dimensão mínima de toque de 48dp (`minHeight = 48.dp` ou `heightIn(min = 48.dp)`).
 5. **Proibição de Bancada de Testes:** Provas de conceito e mockups enviados que contenham sliders de calibração, diagramas de raios, controles de dispersão óptica ou bancadas de laboratório servem apenas como referência visual de estilo. NUNCA coloque esses controles na interface do aplicativo real; implemente exclusivamente as abas e recursos do produto final.
-6. Suporte aos 6 temas dinâmicos (3 claros: Cupertino Pure, Pergaminho, Sálvia; 3 escuros: Espresso, Midnight, Floresta).
+6. Suporte aos 7 temas dinâmicos (3 claros: Cupertino Pure, Pergaminho, Sálvia; 4 escuros: Espresso, Midnight, Floresta, Agent Dark).
 7. **Estabilidade Compose (60/120 fps):** Modelos de dados transmitidos a telas e listas (`LazyColumn`/`LazyRow`) DEVEM usar `@androidx.compose.runtime.Immutable` para evitar recomposições redundantes.
 8. **Segurança de Rede & Conectores:** Webhooks e APIs externas DEVEM exigir protocolo seguro `https://` na validação de borda do cliente; tráfego em texto claro é estritamente proibido (`usesCleartextTraffic="false"`).
 9. Nunca remova nem renomeie `testTag` existente; nunca altere lógica ao mexer em visual.

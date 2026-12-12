@@ -79,6 +79,7 @@ import com.example.model.ThemeConfig
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.material3.MaterialTheme
 
 @androidx.compose.runtime.Immutable
 data class CanvasStroke(
@@ -190,8 +191,8 @@ fun DrawingCanvas(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surface.copy(alpha = toolbarGlassAlpha), RoundedCornerShape(12.dp))
-                .border(androidx.compose.foundation.BorderStroke(1.dp, toolbarVolumetricBorder), RoundedCornerShape(12.dp))
+                .background(colors.surface.copy(alpha = toolbarGlassAlpha), MaterialTheme.shapes.small)
+                .border(androidx.compose.foundation.BorderStroke(1.dp, toolbarVolumetricBorder), MaterialTheme.shapes.small)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +222,7 @@ fun DrawingCanvas(
                         Text(
                             text = I18n.t("pen", currentLanguage),
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = if (!isEraserMode) colors.accent else colors.textSecondary
                         )
@@ -252,7 +253,7 @@ fun DrawingCanvas(
                         Text(
                             text = I18n.t("eraser", currentLanguage),
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = if (isEraserMode) colors.accent else colors.textSecondary
                         )
@@ -317,7 +318,7 @@ fun DrawingCanvas(
                         Text(
                             text = if (isStylusOnlyMode) "Apenas Caneta" else "Caneta/Dedo",
                             fontFamily = uiFont,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = if (isStylusOnlyMode) colors.accent else colors.textSecondary
                         )
@@ -411,7 +412,7 @@ fun DrawingCanvas(
                 text = "Modo Caneta Exclusiva: Apoio da palma permitido (toques de dedo bloqueados no papel)",
                 color = colors.accent,
                 fontFamily = uiFont,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 4.dp, start = 4.dp)
             )
@@ -420,7 +421,7 @@ fun DrawingCanvas(
                 text = "Stylus detectada: Rejeição de palma ativa (toques acidentais ignorados)",
                 color = colors.accent,
                 fontFamily = uiFont,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(top = 4.dp, start = 4.dp)
             )
         }
@@ -432,9 +433,9 @@ fun DrawingCanvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(260.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.extraSmall)
                 .background(Color.White)
-                .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                .border(1.dp, colors.border, MaterialTheme.shapes.extraSmall)
                 // Native MotionEvent filter for hardware stylus detection & strict palm rejection
                 .pointerInteropFilter { motionEvent ->
                     val toolType = motionEvent.getToolType(0)
@@ -633,7 +634,7 @@ fun DrawingCanvas(
                 Text(
                     text = "Escreva aqui (toque para ponto, 2 dedos para rolar)...",
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontFamily = uiFont,
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -663,7 +664,7 @@ fun DrawingCanvas(
                 containerColor = colors.surface,
                 contentColor = colors.accent
             ),
-            shape = RoundedCornerShape(8.dp),
+            shape = MaterialTheme.shapes.extraSmall,
             border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
             modifier = Modifier
                 .fillMaxWidth()
@@ -680,14 +681,14 @@ fun DrawingCanvas(
                 Text(
                     text = I18n.t("ocr_progress", currentLanguage),
                     fontFamily = uiFont,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
             } else if (effectiveOcrOfflineBlocked) {
                 Text(
                     text = "OCR indisponível offline • Requer Gemini ou modelo Digital Ink",
                     fontFamily = uiFont,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
                     color = colors.textSecondary
                 )
@@ -706,7 +707,7 @@ fun DrawingCanvas(
                         I18n.t("convert_to_text", currentLanguage)
                     },
                     fontFamily = uiFont,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -722,7 +723,7 @@ fun DrawingCanvas(
                     containerColor = colors.accentSoft,
                     contentColor = colors.accent
                 ),
-                shape = RoundedCornerShape(8.dp),
+                shape = MaterialTheme.shapes.extraSmall,
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -739,14 +740,14 @@ fun DrawingCanvas(
                     Text(
                         text = "Baixando modelo de caligrafia offline (~20 MB)...",
                         fontFamily = uiFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                 } else {
                     Text(
                         text = "Baixar OCR 100% Offline (~20 MB)",
                         fontFamily = uiFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -758,7 +759,7 @@ fun DrawingCanvas(
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 color = colors.accentSoft,
-                shape = RoundedCornerShape(8.dp),
+                shape = MaterialTheme.shapes.extraSmall,
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -776,7 +777,7 @@ fun DrawingCanvas(
                         Text(
                             text = "Texto reconhecido e inserido no rascunho:",
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.accent
                         )
@@ -785,7 +786,7 @@ fun DrawingCanvas(
                     Text(
                         text = lastTranscribedText,
                         fontFamily = uiFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.textPrimary,
                         modifier = Modifier.padding(start = 2.dp)
                     )
@@ -794,7 +795,7 @@ fun DrawingCanvas(
                         Button(
                             onClick = onFocusDraftText,
                             colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
@@ -803,7 +804,7 @@ fun DrawingCanvas(
                             Text(
                                 text = "Ver no rascunho de digitação manual",
                                 fontFamily = uiFont,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White
                             )
@@ -817,7 +818,7 @@ fun DrawingCanvas(
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 color = colors.surface,
-                shape = RoundedCornerShape(8.dp),
+                shape = MaterialTheme.shapes.extraSmall,
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f)),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -838,7 +839,7 @@ fun DrawingCanvas(
                         Text(
                             text = ocrErrorNotice,
                             fontFamily = uiFont,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary
                         )
@@ -846,7 +847,7 @@ fun DrawingCanvas(
                         Text(
                             text = "Seus traços foram preservados intactos no papel para nova tentativa.",
                             fontFamily = uiFont,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
                     }

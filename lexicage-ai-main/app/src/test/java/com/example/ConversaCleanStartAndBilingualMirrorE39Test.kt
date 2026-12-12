@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -240,9 +241,12 @@ class ConversaCleanStartAndBilingualMirrorE39Test {
         composeRule.waitForIdle()
 
         // 5. Foco Auditivo oculta também a tradução até revelar
-        composeRule.onNodeWithTag("chat_audio_controls_toggle").performClick()
+        // (o toggle vive no sheet "Ferramentas da sessão", aberto pelo "+" do composer)
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("auditory_focus_toggle").performClick()
+        composeRule.onNodeWithTag("auditory_focus_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("blurred_message_container_m1", useUnmergedTree = true).assertExists()
         assertTrue(composeRule.onAllNodesWithTag("ai_translation_m1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())

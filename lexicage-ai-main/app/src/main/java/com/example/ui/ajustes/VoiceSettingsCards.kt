@@ -78,6 +78,9 @@ import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import java.util.Locale
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 @Composable
 fun VoiceBasicSettingsCard(
@@ -163,7 +166,7 @@ fun VoiceBasicSettingsCard(
                         text = "Escolher voz (${VoiceCatalog.normalizeLocaleTag(activeStudyLocale)})",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )
                     availableVoices.forEach { voice ->
@@ -191,7 +194,7 @@ fun VoiceBasicSettingsCard(
                                 Text(
                                     text = voice.label,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) colors.accent else colors.textPrimary,
                                     modifier = Modifier.weight(1f)
@@ -282,7 +285,7 @@ fun VoiceBasicSettingsCardContent(
                             text = "Voz & Leitura Híbrida",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             color = colors.textPrimary
                         )
                         val hasProxy = TtsSettingsRepository.normalizeProxyEndpoint(settings.proxyBaseUrl).isNotBlank()
@@ -299,7 +302,7 @@ fun VoiceBasicSettingsCardContent(
                         Text(
                             text = subtitleLabel,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = mutedColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -318,7 +321,7 @@ fun VoiceBasicSettingsCardContent(
                 text = "Modo de Voz",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textPrimary
             )
             FlowRow(
@@ -352,14 +355,14 @@ fun VoiceBasicSettingsCardContent(
                     text = "Velocidade da fala",
                     fontFamily = LexiFonts.Ui,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textPrimary
                 )
                 Text(
                     text = String.format(Locale.US, "%.2fx", settings.speed),
                     fontFamily = LexiFonts.Mono,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.accent,
                     modifier = Modifier.testTag("tts_speed_value")
                 )
@@ -402,7 +405,7 @@ fun VoiceBasicSettingsCardContent(
                                     text = "Voz Offline (${piperSpec.displayName})",
                                     fontFamily = LexiFonts.Ui,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     color = colors.textPrimary
                                 )
                                 Text(
@@ -417,7 +420,7 @@ fun VoiceBasicSettingsCardContent(
                                             "~${piperSpec.approxSizeMb} MB • fallback automático sem rede"
                                     },
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = mutedColor
                                 )
                             }
@@ -490,13 +493,13 @@ fun VoiceBasicSettingsCardContent(
                             text = "Voz ativa",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             color = colors.textPrimary
                         )
                         Text(
                             text = selectedVoiceLabel,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             maxLines = 2,
                             color = mutedColor
                         )
@@ -505,7 +508,7 @@ fun VoiceBasicSettingsCardContent(
                         text = "Escolher",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         color = colors.accent
                     )
                 }
@@ -556,13 +559,13 @@ fun VoiceBasicSettingsCardContent(
                             text = "Cache de áudio offline",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "$cacheMb / 50 MB",
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             color = mutedColor
                         )
                     }
@@ -582,7 +585,7 @@ fun VoiceBasicSettingsCardContent(
                 Text(
                     text = err,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.warning
                 )
             }
@@ -639,13 +642,13 @@ fun VoiceCloudAdvancedCard(
                         text = "Voz na Nuvem (TTS Híbrido)",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.chatBody,
                         color = colors.textPrimary
                     )
                     Text(
                         text = "Proxy único POST /api/tts • Cache LRU: $cacheMb / 50 MB",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = mutedColor
                     )
                 }
@@ -660,7 +663,7 @@ fun VoiceCloudAdvancedCard(
                 text = "Provedor Online",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textPrimary
             )
             FlowRow(
@@ -682,7 +685,7 @@ fun VoiceCloudAdvancedCard(
                 text = "Voz Selecionada (${VoiceCatalog.normalizeLocaleTag(activeStudyLocale)})",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textPrimary
             )
             FlowRow(
@@ -711,7 +714,7 @@ fun VoiceCloudAdvancedCard(
                     placeholder = { Text("Ex.: Fale de forma clara, calma e didática") },
                     singleLine = true,
                     colors = textFieldColors,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("tts_gemini_style_prompt_field")
@@ -729,7 +732,7 @@ fun VoiceCloudAdvancedCard(
                 singleLine = true,
                 isError = proxyError != null,
                 colors = textFieldColors,
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
                     .lexiClarityMask()
@@ -752,7 +755,7 @@ fun VoiceCloudAdvancedCard(
                     }
                 },
                 colors = textFieldColors,
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
                     .lexiClarityMask()
@@ -763,7 +766,7 @@ fun VoiceCloudAdvancedCard(
                 Text(
                     text = err,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.warning
                 )
             }
@@ -803,7 +806,7 @@ fun VoiceCloudAdvancedCard(
                 Text(
                     text = err,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.warning
                 )
             }
@@ -863,7 +866,7 @@ private fun VoiceSelectableChip(
                 Text(
                     text = label,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     color = if (selected) colors.accent else colors.textPrimary,
                     maxLines = 1,

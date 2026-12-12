@@ -45,6 +45,14 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
 
+/**
+ * Falha de importação causada pelo CONTEÚDO do arquivo (formato binário/não suportado, PDF sem
+ * camada de texto, protegido por senha, corrompido ou acima do limite): repetir com os mesmos
+ * bytes falharia do mesmo jeito, então quem chama não deve oferecer "tentar de novo".
+ * Falhas transitórias (LLM, rede, IO) continuam usando outras exceções.
+ */
+class UnsupportedDocumentException(message: String) : IllegalArgumentException(message)
+
 data class FsrsReviewReceipt(
     val logId: Long,
     val lemmaId: String,
@@ -853,15 +861,16 @@ class VocabularyRepository(context: Context) {
         if (bytes.size > PdfTextExtractor.MAX_PDF_BYTES) {
             val msg = "Arquivo excede o limite de 10 MB."
             _lastImportNotice.value = msg
-            return@withContext Result.failure(IllegalStateException(msg))
+            return@withContext Result.failure(UnsupportedDocumentException(msg))
         }
         val isPdf = name.endsWith(".pdf", ignoreCase = true) || PdfTextExtractor.isPdfHeader(bytes)
         val rawText = if (isPdf) {
             when (val pdfRes = PdfTextExtractor.extractTextFromBytes(bytes, appContext)) {
                 is PdfExtractionResult.Success -> pdfRes.text
                 is PdfExtractionResult.Error -> {
+                    // Determinístico para os mesmos bytes (sem texto, senha, corrompido...).
                     _lastImportNotice.value = pdfRes.userMessage
-                    return@withContext Result.failure(IllegalStateException(pdfRes.userMessage))
+                    return@withContext Result.failure(UnsupportedDocumentException(pdfRes.userMessage))
                 }
             }
         } else {
@@ -882,7 +891,7 @@ class VocabularyRepository(context: Context) {
             if (isLikelyBinary) {
                 val msg = "Formato de arquivo não suportado para \"$name\". Envie PDF textual, TXT ou Markdown."
                 _lastImportNotice.value = msg
-                return@withContext Result.failure(IllegalArgumentException(msg))
+                return@withContext Result.failure(UnsupportedDocumentException(msg))
             }
             bytes.toString(Charsets.UTF_8)
         }

@@ -336,6 +336,9 @@ class E66TetrisLiquidGravityTest {
         val vm = BaseViewModel(app)
         try {
             vm.repository.wipeAllDataSafely()
+            // P15: Tetris vem desligado por padrão; com ele ligado, trocar o idioma deve carregar o
+            // tabuleiro na hora, sem precisar desligar/religar.
+            if (!vm.isTetrisEnabled.value) vm.toggleTetrisEnabled()
             vm.setTargetLanguage("it-IT")
             val start = System.currentTimeMillis()
             while (vm.tetrisBoardState.value?.languageCode != "it-IT" && System.currentTimeMillis() - start < 8_000L) {
@@ -354,14 +357,26 @@ class E66TetrisLiquidGravityTest {
 
     @Test
     fun rf230_dataSettings_exposesInlineDiagnosticsProblemLogAndExpandsWithoutOverlapAt360dp() {
+        // AppErrorReporter é um singleton global do processo: outros testes (ou corrotinas remanescentes
+        // deles) podem ter deixado/registrado eventos. Zera no início e valida RELATIVO à contagem
+        // capturada antes da ação, em vez de um número absoluto dependente da ordem dos testes.
         AppErrorReporter.clearAll()
         try {
+            val baselineCount = AppErrorReporter.events.value.size
             AppErrorReporter.report(
                 domain = ErrorDomain.LLM_CLOUD,
                 code = "ERR-DIAG-TEST",
                 operation = "E66Test.probe",
                 userMessage = "Falha simulada para validar registro de problemas.",
                 severity = ErrorSeverity.WARN
+            )
+            assertTrue(
+                "O evento simulado deve estar no registro do AppErrorReporter",
+                AppErrorReporter.events.value.any { it.code == "ERR-DIAG-TEST" }
+            )
+            assertTrue(
+                "A contagem deve crescer ao menos 1 em relação à linha de base ($baselineCount)",
+                AppErrorReporter.events.value.size >= baselineCount + 1
             )
             val theme = ThemeConfig.Default
             composeRule.setContent {
@@ -393,7 +408,14 @@ class E66TetrisLiquidGravityTest {
             diagRow.assertIsDisplayed()
             assertTrue(diagRow.getUnclippedBoundsInRoot().height >= 47.9.dp)
             composeRule.onNodeWithText("Registro de problemas").assertIsDisplayed()
-            assertTrue(composeRule.onAllNodesWithText("1 evento(s) registrado(s)", substring = true).fetchSemanticsNodes().isNotEmpty())
+            // A linha exibe a contagem viva do reporter (>= 1, já que o evento simulado foi registrado).
+            // waitUntil converge mesmo que outro evento global chegue entre a leitura e a recomposição.
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                val liveCount = AppErrorReporter.events.value.size
+                liveCount >= baselineCount + 1 &&
+                    composeRule.onAllNodesWithText("$liveCount evento(s) registrado(s)", substring = true)
+                        .fetchSemanticsNodes().isNotEmpty()
+            }
 
             val privacyBounds = privacyRow.getUnclippedBoundsInRoot()
             val diagBounds = diagRow.getUnclippedBoundsInRoot()

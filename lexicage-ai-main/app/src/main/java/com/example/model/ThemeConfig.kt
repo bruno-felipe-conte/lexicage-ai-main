@@ -17,7 +17,17 @@ data class ThemeColors(
     val successSoft: Color,
     val warning: Color,
     val warningSoft: Color,
-    val border: Color
+    val border: Color,
+    /**
+     * Camada intermediária opcional (entre `card` e `border`). Quando não definida no JSON
+     * (`Color.Unspecified`), o tema Material usa `card` — comportamento idêntico ao dos 6 temas originais.
+     */
+    val surfaceVariant: Color = Color.Unspecified,
+    /**
+     * Cor de erro opcional do tema. Quando não definida (`Color.Unspecified`), usa o erro neutro
+     * padrão por polaridade (ver `ui/theme/Theme.kt`).
+     */
+    val error: Color = Color.Unspecified
 )
 
 @Immutable
@@ -74,7 +84,9 @@ data class ThemeConfig(
                 successSoft = parseHex(colorsObj.optString("successSoft", "#DCFCE7"), Color(0xFFDCFCE7)),
                 warning = parseHex(colorsObj.optString("warning", "#D97706"), Color(0xFFD97706)),
                 warningSoft = parseHex(colorsObj.optString("warningSoft", "#FFEDD5"), Color(0xFFFFEDD5)),
-                border = parseHex(colorsObj.optString("border", "#E7E5E4"), Color(0xFFE7E5E4))
+                border = parseHex(colorsObj.optString("border", "#E7E5E4"), Color(0xFFE7E5E4)),
+                surfaceVariant = parseHex(colorsObj.optString("surfaceVariant", ""), Color.Unspecified),
+                error = parseHex(colorsObj.optString("error", ""), Color.Unspecified)
             )
 
             val typography = ThemeTypography(
@@ -224,10 +236,124 @@ data class ThemeConfig(
   }
 }"""
 
+        /**
+         * 7º tema oficial (escuro): "Agent Dark", neutro e denso no estilo Antigravity,
+         * com um único acento azul e bordas finas. Define também `surfaceVariant` e `error`.
+         */
+        val AGENT_DARK_JSON = """{
+  "themeName": "Agent Dark",
+  "colors": {
+    "background": "#0B0C0F",
+    "surface": "#121317",
+    "card": "#17181D",
+    "surfaceVariant": "#1E2026",
+    "textPrimary": "#E8EAED",
+    "textSecondary": "#9AA0A6",
+    "accent": "#8AB4F8",
+    "accentSoft": "#1A2A44",
+    "success": "#81C995",
+    "successSoft": "#13291C",
+    "warning": "#FDD663",
+    "warningSoft": "#3A2E0A",
+    "error": "#F28B82",
+    "border": "#2A2C33"
+  },
+  "typography": {
+    "readingFont": "'Lora', Georgia, serif",
+    "uiFont": "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+    "monoFont": "'JetBrains Mono', monospace"
+  }
+}"""
+
         // Legados para compatibilidade
         val VANILLA_READER_JSON = PARCHMENT_AMBER_LIGHT_JSON
         val APPLE_LIGHT_JSON = CUPERTINO_PURE_LIGHT_JSON
 
         val Default = fromJson(CUPERTINO_PURE_LIGHT_JSON)
+
+        /** JSON dos 7 temas oficiais, na ordem exibida no seletor de tema (3 claros + 4 escuros). */
+        val OFFICIAL_THEME_JSONS: List<String>
+            get() = listOf(
+                CUPERTINO_PURE_LIGHT_JSON,
+                PARCHMENT_AMBER_LIGHT_JSON,
+                NORDIC_SAGE_LIGHT_JSON,
+                ESPRESSO_DARK_JSON,
+                MIDNIGHT_OBSIDIAN_DARK_JSON,
+                NORDIC_FOREST_DARK_JSON,
+                AGENT_DARK_JSON
+            )
+
+        /**
+         * Par claro/escuro de cada tema oficial, usado pelo modo "Seguir sistema":
+         * quando a polaridade do sistema difere da do tema escolhido, troca pelo par.
+         */
+        private fun systemCounterpartJson(themeName: String, wantDark: Boolean): String = when (themeName) {
+            "Cupertino Pure" -> AGENT_DARK_JSON
+            "Pergaminho & Âmbar" -> ESPRESSO_DARK_JSON
+            "Sálvia Nórdico" -> NORDIC_FOREST_DARK_JSON
+            "Espresso Dark" -> PARCHMENT_AMBER_LIGHT_JSON
+            "Midnight Obsidian" -> CUPERTINO_PURE_LIGHT_JSON
+            "Floresta Nórdica" -> NORDIC_SAGE_LIGHT_JSON
+            "Agent Dark" -> CUPERTINO_PURE_LIGHT_JSON
+            else -> if (wantDark) AGENT_DARK_JSON else CUPERTINO_PURE_LIGHT_JSON
+        }
+
+        /** Tema claro padrão do modo "Seguir sistema" quando o usuário ainda não escolheu um. */
+        const val DEFAULT_FOLLOW_SYSTEM_LIGHT_THEME_NAME = "Cupertino Pure"
+
+        /** Tema escuro padrão do modo "Seguir sistema" quando o usuário ainda não escolheu um. */
+        const val DEFAULT_FOLLOW_SYSTEM_DARK_THEME_NAME = "Midnight Obsidian"
+
+        /** Um dos 7 temas oficiais pelo `themeName`, ou `null` se não for oficial. */
+        fun officialThemeByName(themeName: String?): ThemeConfig? {
+            val wanted = themeName?.trim().orEmpty()
+            if (wanted.isEmpty()) return null
+            return OFFICIAL_THEME_JSONS
+                .asSequence()
+                .map { fromJson(it) }
+                .firstOrNull { it.themeName == wanted }
+        }
+
+        /**
+         * Modo "Seguir sistema" com escolhas explícitas do usuário: devolve o tema claro escolhido
+         * quando o sistema está claro e o escuro escolhido quando o sistema está escuro.
+         *
+         * [lightThemeJson]/[darkThemeJson] são os JSONs persistidos (podem ser temas personalizados);
+         * ausentes, inválidos ou de polaridade errada caem nos padrões Cupertino Pure / Midnight Obsidian.
+         */
+        fun resolveFollowSystem(
+            lightThemeJson: String?,
+            darkThemeJson: String?,
+            systemInDarkTheme: Boolean
+        ): ThemeConfig {
+            val rawJson = if (systemInDarkTheme) darkThemeJson else lightThemeJson
+            val parsed = rawJson
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { fromJson(it) }.getOrNull() }
+                ?.takeIf { it.isDark == systemInDarkTheme }
+            if (parsed != null) return parsed
+            val fallbackName = if (systemInDarkTheme) {
+                DEFAULT_FOLLOW_SYSTEM_DARK_THEME_NAME
+            } else {
+                DEFAULT_FOLLOW_SYSTEM_LIGHT_THEME_NAME
+            }
+            return officialThemeByName(fallbackName)
+                ?: fromJson(if (systemInDarkTheme) MIDNIGHT_OBSIDIAN_DARK_JSON else CUPERTINO_PURE_LIGHT_JSON)
+        }
+
+        internal fun counterpartFor(theme: ThemeConfig, systemInDarkTheme: Boolean): ThemeConfig {
+            if (theme.isDark == systemInDarkTheme) return theme
+            val counterpart = fromJson(systemCounterpartJson(theme.themeName, systemInDarkTheme))
+            // Garantia de polaridade mesmo para temas personalizados.
+            return if (counterpart.isDark == systemInDarkTheme) counterpart
+            else fromJson(if (systemInDarkTheme) AGENT_DARK_JSON else CUPERTINO_PURE_LIGHT_JSON)
+        }
     }
+
+    /**
+     * Modo "Seguir sistema": devolve este tema se a polaridade já coincide com a do sistema,
+     * senão o par oficial de polaridade oposta (ex.: Pergaminho ↔ Espresso, Cupertino ↔ Agent Dark).
+     * Sem o modo ativo, o tema escolhido é sempre respeitado (os 7 temas mantêm a própria polaridade).
+     */
+    fun resolveForSystem(systemInDarkTheme: Boolean): ThemeConfig = counterpartFor(this, systemInDarkTheme)
 }

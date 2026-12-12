@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +29,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,10 +53,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppLanguage
 import com.example.data.I18n
 import com.example.data.PluginDescriptor
@@ -62,6 +68,8 @@ import com.example.ui.screens.iconForPlugin
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import com.example.ui.theme.chatBody
+import com.example.ui.theme.chipLabel
 
 @Immutable
 enum class TopBarMode {
@@ -87,7 +95,14 @@ fun LexiTopBar(
     contextTitle: String? = null,
     onOpenDrawer: (() -> Unit)? = null,
     compactTrailingContent: (@Composable RowScope.() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * P13: conteúdo que substitui o título no modo COMPACT (ex.: chip "Modelo ▾" da Conversa).
+     * Ocupa o espaço flexível do título; `null` mantém o título textual.
+     */
+    compactTitleContent: (@Composable RowScope.() -> Unit)? = null,
+    /** P15: ações no fim da 1ª linha do modo FULL (ex.: botão "Tarefas" com badge). */
+    fullTrailingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     if (mode == TopBarMode.HIDDEN) return
 
@@ -137,16 +152,25 @@ fun LexiTopBar(
                             )
                         }
                     }
-                    Text(
-                        text = contextTitle ?: activeDocName.ifBlank { "LexiCage AI" },
-                        fontFamily = LexiFonts.Reading,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (compactTitleContent != null) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            compactTitleContent()
+                        }
+                    } else {
+                        Text(
+                            text = contextTitle ?: activeDocName.ifBlank { "LexiCage AI" },
+                            fontFamily = LexiFonts.Reading,
+                            style = MaterialTheme.typography.chatBody,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     if (compactTrailingContent != null) {
                         compactTrailingContent()
                     }
@@ -213,7 +237,7 @@ fun LexiTopBar(
                 }
                 Surface(
                     color = colors.accentSoft,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -229,12 +253,15 @@ fun LexiTopBar(
                 Text(
                     text = activeDocName.ifBlank { "LexiCage AI" },
                     fontFamily = if (activeDocName.isBlank()) LexiFonts.Reading else uiFont,
-                    fontSize = if (activeDocName.isBlank()) 16.sp else 13.5.sp,
+                    style = if (activeDocName.isBlank()) MaterialTheme.typography.titleMedium else MaterialTheme.typography.chipLabel,
                     fontWeight = if (activeDocName.isBlank()) FontWeight.Bold else FontWeight.SemiBold,
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+            if (fullTrailingContent != null) {
+                fullTrailingContent()
             }
         }
 
@@ -254,7 +281,7 @@ fun LexiTopBar(
             Text(
                 text = I18n.t("real_coverage", currentLanguage),
                 fontFamily = uiFont,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
                 color = colors.textSecondary
             )
@@ -263,7 +290,7 @@ fun LexiTopBar(
                 Text(
                     text = "${totalCoverage.toInt()}%",
                     fontFamily = monoFont,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = colors.success
                 )
@@ -271,7 +298,7 @@ fun LexiTopBar(
                     Text(
                         text = " ( +${todayCoverage.toInt()}% ${I18n.t("today", currentLanguage)} )",
                         fontFamily = monoFont,
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Normal,
                         color = colors.accent
                     )
@@ -286,14 +313,14 @@ fun LexiTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .clip(CircleShape)
                 .background(colors.border.copy(alpha = 0.5f))
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(animatedSoftFraction)
                     .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(CircleShape)
                     .background(colors.accent.copy(alpha = 0.45f))
             )
 
@@ -301,7 +328,7 @@ fun LexiTopBar(
                 modifier = Modifier
                     .fillMaxWidth(animatedSolidFraction)
                     .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(CircleShape)
                     .background(colors.success)
             )
         }
@@ -326,7 +353,7 @@ fun LexiTopBar(
                         val isActive = activePluginId == plugin.id
                         Surface(
                             color = if (isActive) colors.accent else colors.card,
-                            shape = RoundedCornerShape(9999.dp),
+                            shape = CircleShape,
                             border = BorderStroke(
                                 1.dp,
                                 if (isActive) colors.accent else colors.accent.copy(alpha = 0.35f)
@@ -349,7 +376,7 @@ fun LexiTopBar(
                                 Text(
                                     text = plugin.shortBadge(currentLanguage),
                                     fontFamily = uiFont,
-                                    fontSize = 10.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isActive) Color.White else colors.textPrimary
                                 )
@@ -362,7 +389,7 @@ fun LexiTopBar(
                             Box {
                                 Surface(
                                     color = colors.accentSoft,
-                                    shape = RoundedCornerShape(9999.dp),
+                                    shape = CircleShape,
                                     border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
                                     modifier = Modifier
                                         .bouncingClickable { showOverflowMenu = true }
@@ -371,7 +398,7 @@ fun LexiTopBar(
                                     Text(
                                         text = "+${overflowPlugins.size}",
                                         fontFamily = monoFont,
-                                        fontSize = 10.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.accent,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -388,7 +415,7 @@ fun LexiTopBar(
                                                 Text(
                                                     text = "${overflowPlugin.iconGlyph} ${overflowPlugin.title(currentLanguage)}",
                                                     fontFamily = uiFont,
-                                                    fontSize = 12.sp
+                                                    style = MaterialTheme.typography.labelMedium
                                                 )
                                             },
                                             onClick = {
@@ -408,6 +435,103 @@ fun LexiTopBar(
         HorizontalDivider(thickness = 1.dp, color = colors.border)
     }
 }
+}
+
+/**
+ * Chip "Modelo ▾" da top bar da Conversa (P13 / análise §4.2): mostra o nome curto do modelo
+ * ativo e, quando [tokensPerSecondFlow] é informado (diagnóstico de debug), a velocidade do
+ * último streaming ("· N tok/s"). Abre o sheet de presets (LexiModelPresetSheet).
+ * Alvo de toque >= 48dp com escala visual calma (visualChipHeight).
+ */
+@Composable
+fun LexiModelChip(
+    label: String,
+    theme: ThemeConfig,
+    currentLanguage: AppLanguage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    configured: Boolean = true,
+    enabled: Boolean = true,
+    tokensPerSecondFlow: kotlinx.coroutines.flow.StateFlow<Float?>? = null
+) {
+    val colors = theme.colors
+    val tokens = LocalLexiTokens.current
+    val chipShape = RoundedCornerShape(tokens.radiusPill)
+    val modelWord = com.example.ui.components.lexiString("model_chip_label", "Modelo", currentLanguage)
+    Box(
+        modifier = modifier
+            .heightIn(min = tokens.touchTargetMin)
+            .clip(chipShape)
+            .bouncingClickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = "$modelWord: $label" }
+            .testTag("top_bar_model_chip"),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = tokens.visualChipHeight)
+                .clip(chipShape)
+                .background(if (configured) colors.card else colors.warningSoft)
+                .border(
+                    width = tokens.borderHairline,
+                    color = if (configured) colors.border else colors.warning,
+                    shape = chipShape
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (configured) colors.success else colors.warning)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (configured) colors.textPrimary else colors.warning,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (tokensPerSecondFlow != null) {
+                ModelChipTokensPerSecond(tokensPerSecondFlow = tokensPerSecondFlow, theme = theme)
+            }
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Coleta tok/s aqui para que as atualizações (~500ms) recomponham só este rótulo.
+ * Único ponto de exibição da telemetria tok/s (o composer não a mostra mais): o contêiner
+ * carrega `chat_tokens_per_second` e o texto `top_bar_tokens_per_second`, para que ambos os
+ * testTags continuem alcançáveis em builds de debug.
+ */
+@Composable
+private fun ModelChipTokensPerSecond(
+    tokensPerSecondFlow: kotlinx.coroutines.flow.StateFlow<Float?>,
+    theme: ThemeConfig
+) {
+    val tps by tokensPerSecondFlow.collectAsStateWithLifecycle()
+    val value = tps ?: return
+    Box(modifier = Modifier.testTag("chat_tokens_per_second")) {
+        Text(
+            text = "· ${Math.round(value)} tok/s",
+            style = MaterialTheme.typography.labelSmall,
+            color = theme.colors.textSecondary,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.testTag("top_bar_tokens_per_second")
+        )
+    }
 }
 
 @Composable

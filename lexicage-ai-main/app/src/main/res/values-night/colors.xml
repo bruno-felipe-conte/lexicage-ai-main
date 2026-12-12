@@ -1,6 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_due_cards_bg">#1C1917</color>
-    <color name="widget_due_cards_title">#E7E2DA</color>
-    <color name="widget_due_cards_count">#FDBA74</color>
-    <color name="widget_due_cards_subtitle">#C7BFB4</color>
+    <!-- Escuro = background do tema Agent Dark (ThemeConfig.AGENT_DARK_JSON), par de Cupertino Pure. -->
+    <color name="app_bg">#FF0B0C0F</color>
+
+    <!-- Widget alinhado ao Agent Dark: bg = surface, title = textPrimary, count = accent, subtitle = textSecondary. -->
+    <color name="widget_due_cards_bg">#121317</color>
+    <color name="widget_due_cards_title">#E8EAED</color>
+    <color name="widget_due_cards_count">#8AB4F8</color>
+    <color name="widget_due_cards_subtitle">#9AA0A6</color>
 </resources>

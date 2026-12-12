@@ -50,7 +50,8 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
+    # S8: so os cabecalhos que o app realmente envia (antes: "*").
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 # SQLite Database Setup
@@ -171,9 +172,15 @@ def health_check():
     return {"status": "ok", "app": "LexiCage AI", "version": "1.0.0"}
 
 @app.get("/api/health")
-def api_health():
+def api_health(authorization: Optional[str] = Header(default=None)):
+    # S8: sem token, o health anonimo so diz "ok"; detalhes de configuracao exigem o token da API.
+    base = {"status": "connected"}
+    try:
+        _verify_api_auth(authorization)
+    except HTTPException:
+        return base
     return {
-        "status": "connected",
+        **base,
         "database": DB_PATH,
         "spacy_ready": get_nlp() is not None,
         "piper_ready": _piper_is_ready(),
@@ -491,13 +498,28 @@ def _enforce_tts_rate_limit(client_key: str) -> None:
 
 
 def _verify_tts_auth(authorization: Optional[str]) -> str:
-    required_token = os.getenv("LEXICAGE_TTS_API_TOKEN", "").strip()
+    """S8: /api/tts segue a mesma politica de /api/*: token obrigatorio, exceto LEXICAGE_DEV_MODE=1.
+
+    Aceita LEXICAGE_TTS_API_TOKEN (token dedicado ao proxy de voz) ou, na sua ausencia, LEXICAGE_API_TOKEN.
+    Sem nenhum token configurado e fora do modo dev, o endpoint responde 503 em vez de servir anonimamente
+    (o proxy chama APIs pagas de TTS com as credenciais do servidor).
+    """
+    required_token = (
+        os.getenv("LEXICAGE_TTS_API_TOKEN", "").strip()
+        or os.getenv("LEXICAGE_API_TOKEN", "").strip()
+    )
     provided = _extract_bearer_token(authorization)
-    if required_token:
-        if not provided or not hmac.compare_digest(provided, required_token):
-            raise HTTPException(status_code=401, detail="Token de sessao invalido ou ausente.")
-        return provided[:16]
-    return (provided or "anon")[:16]
+    if not required_token:
+        dev_mode = os.getenv("LEXICAGE_DEV_MODE", "").strip().lower() in {"1", "true", "yes"}
+        if dev_mode:
+            return (provided or "anon")[:16]
+        raise HTTPException(
+            status_code=503,
+            detail="LEXICAGE_TTS_API_TOKEN nao configurado (defina LEXICAGE_DEV_MODE=1 apenas em desenvolvimento local)."
+        )
+    if not provided or not hmac.compare_digest(provided, required_token):
+        raise HTTPException(status_code=401, detail="Token de sessao invalido ou ausente.")
+    return provided[:16]
 
 
 def synthesize_google_cloud(req: TtsProxyRequest) -> Tuple[bytes, str]:
@@ -774,4 +796,6 @@ if __name__ == "__main__":
     import uvicorn
     host = os.getenv("LEXICAGE_HOST", "127.0.0.1")
     port = int(os.getenv("LEXICAGE_PORT", "8000"))
-    uvicorn.run("server:app", host=host, port=port, reload=True)
+    # S8: auto-reload so em desenvolvimento (LEXICAGE_DEV_MODE=1); em producao o systemd gerencia o processo.
+    dev_reload = os.getenv("LEXICAGE_DEV_MODE", "").strip().lower() in {"1", "true", "yes"}
+    uvicorn.run("server:app", host=host, port=port, reload=dev_reload)

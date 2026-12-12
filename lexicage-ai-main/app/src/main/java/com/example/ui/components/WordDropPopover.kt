@@ -67,6 +67,7 @@ import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import com.example.ui.ux.LocalReducedMotion
 import kotlin.math.roundToInt
+import com.example.ui.theme.chipLabel
 
 /**
  * Resultado geométrico de posicionamento do balão-gota ancorado à palavra (E60 / RF-205).
@@ -340,7 +341,7 @@ fun WordDropPopover(
                             Text(
                                 text = "0,65x",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.textPrimary
                             )
@@ -378,7 +379,7 @@ fun WordDropPopover(
                             Text(
                                 text = "Como falar (BR): $ptBrPron",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.accent,
                                 maxLines = 2,
@@ -390,7 +391,7 @@ fun WordDropPopover(
                                 Text(
                                     text = "Dica de boca: $tip",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     lineHeight = 16.sp,
                                     color = colors.textSecondary,
                                     maxLines = 2,
@@ -441,7 +442,7 @@ fun WordDropPopover(
                                 Text(
                                     text = translation,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.textPrimary,
                                     maxLines = 2,
@@ -466,7 +467,7 @@ fun WordDropPopover(
                                 Text(
                                     text = notice,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -489,7 +490,7 @@ fun WordDropPopover(
                                 Text(
                                     text = "Enriquecer com IA",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.accent
                                 )
@@ -531,7 +532,7 @@ fun WordDropPopover(
                             },
                             color = if (isAlreadySavedInSrs) colors.success else colors.accent,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -548,7 +549,7 @@ fun WordDropPopover(
                             text = "Ver completo",
                             color = colors.textPrimary,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )

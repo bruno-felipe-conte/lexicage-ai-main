@@ -112,4 +112,39 @@ class GgufJniAndStreamingE22Test {
         assertEquals(4, GgufInferenceEngine.optimalThreadCount(6))
         assertEquals(4, GgufInferenceEngine.optimalThreadCount(8))
     }
+
+    @Test
+    fun countPerformanceCores_detectsBigCoresFromMaxFrequencies() {
+        val bigLittle = listOf(2_840_000L) + List(3) { 2_420_000L } + List(4) { 1_800_000L }
+        assertEquals(4, GgufInferenceEngine.countPerformanceCores(bigLittle))
+        assertEquals(0, GgufInferenceEngine.countPerformanceCores(emptyList()))
+        assertEquals(6, GgufInferenceEngine.countPerformanceCores(List(6) { 2_000_000L }))
+    }
+
+    @Test
+    fun recommendedThreadCount_doesNotMixLittleCoresOnCloseClockSoCs() {
+        // Helio G99 / Dimensity 700: 2x A76 2.2 GHz + 6x A55 2.0 GHz, sem cpu_capacity.
+        val closeClocks = List(2) { 2_200_000L } + List(6) { 2_000_000L }
+        assertEquals(4, GgufInferenceEngine.recommendedThreadCountFor(emptyList(), closeClocks, 8))
+        // Unisoc T606: clocks iguais em 8 núcleos -> teto antigo de 4.
+        assertEquals(4, GgufInferenceEngine.recommendedThreadCountFor(emptyList(), List(8) { 1_600_000L }, 8))
+        // Com cpu_capacity (EAS), os 2 A76 são separados dos A55 independentemente do clock.
+        val capacities = List(2) { 1024L } + List(6) { 400L }
+        assertEquals(2, GgufInferenceEngine.recommendedThreadCountFor(capacities, closeClocks, 8))
+        // 1+3+4 (prime + big + little) via capacidade.
+        val primeBigLittle = listOf(1024L) + List(3) { 870L } + List(4) { 380L }
+        assertEquals(4, GgufInferenceEngine.recommendedThreadCountFor(primeBigLittle, emptyList(), 8))
+        // Sem sysfs: fallback para optimalThreadCount.
+        assertEquals(4, GgufInferenceEngine.recommendedThreadCountFor(emptyList(), emptyList(), 8))
+        // Quad-core homogêneo continua usando os 4 núcleos.
+        assertEquals(4, GgufInferenceEngine.recommendedThreadCountFor(emptyList(), List(4) { 2_000_000L }, 4))
+    }
+
+    @Test
+    fun defaultThreadsBatch_matchesNativeBaseline() {
+        assertEquals(4, GgufInferenceEngine.defaultThreadsBatch(2))
+        assertEquals(6, GgufInferenceEngine.defaultThreadsBatch(4))
+        assertEquals(6, GgufInferenceEngine.defaultThreadsBatch(6))
+        assertEquals(8, GgufInferenceEngine.defaultThreadsBatch(8))
+    }
 }

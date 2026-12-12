@@ -67,6 +67,7 @@ import com.example.ui.perf.intentPrefetch
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import com.example.ui.theme.chipLabel
 
 @Composable
 fun ImitazioneShadowingWorkspace(
@@ -201,14 +202,14 @@ fun ImitazioneShadowingWorkspace(
                 Text(
                     text = currentDrill.contextInfo,
                     fontFamily = LexiFonts.Mono,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.accent
                 )
                 Text(
                     text = currentDrill.italianSentence,
                     fontFamily = LexiFonts.Reading,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     lineHeight = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
@@ -216,13 +217,13 @@ fun ImitazioneShadowingWorkspace(
                 Text(
                     text = currentDrill.ipa,
                     fontFamily = LexiFonts.Mono,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary
                 )
                 Text(
                     text = currentDrill.translationPt,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     fontStyle = FontStyle.Italic,
                     color = colors.textSecondary
                 )
@@ -317,7 +318,7 @@ fun ImitazioneShadowingWorkspace(
                             "Repita a frase em voz alta mantendo o ritmo"
                         },
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary,
                         modifier = Modifier.weight(1f)
                     )
@@ -338,17 +339,17 @@ fun ImitazioneShadowingWorkspace(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(colors.accent))
-                            Text("Modelo Nativo", fontFamily = LexiFonts.Ui, fontSize = 10.sp, color = colors.textSecondary)
+                            Text("Modelo Nativo", fontFamily = LexiFonts.Ui, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(if (isRecording) colors.warning else colors.success))
-                            Text(if (isRecording) "Gravando..." else "Sua Emissão", fontFamily = LexiFonts.Ui, fontSize = 10.sp, color = colors.textSecondary)
+                            Text(if (isRecording) "Gravando..." else "Sua Emissão", fontFamily = LexiFonts.Ui, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                         }
                     }
                     Text(
                         text = "Concordância 94%",
                         fontFamily = LexiFonts.Mono,
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.accent
                     )
@@ -358,14 +359,14 @@ fun ImitazioneShadowingWorkspace(
                 AnimatedVisibility(visible = shownError != null) {
                     shownError?.let { msg ->
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             color = colors.warningSoft,
                             border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.35f))
                         ) {
                             Text(
                                 text = msg,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textPrimary,
                                 modifier = Modifier.padding(10.dp)
                             )
@@ -399,7 +400,7 @@ fun ImitazioneShadowingWorkspace(
 
                 activeEvaluation?.let { result ->
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = if (result.isAcceptable) colors.successSoft else colors.warningSoft,
                         border = BorderStroke(
                             1.dp,
@@ -488,7 +489,7 @@ internal fun ContinuousAcousticWaveform(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(colors.card)
     ) {
         val width = size.width

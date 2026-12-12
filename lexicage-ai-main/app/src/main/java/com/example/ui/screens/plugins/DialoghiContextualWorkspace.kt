@@ -63,6 +63,7 @@ import com.example.ui.perf.intentPrefetch
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bounceClick
 import com.example.ui.theme.bouncingClickable
+import com.example.ui.theme.chipLabel
 
 /**
  * Plugin: Diálogos Contextuais Interativos (dialoghi)
@@ -325,7 +326,7 @@ fun DialoghiContextualWorkspace(
 
                 Surface(
                     color = colors.warningSoft,
-                    shape = RoundedCornerShape(9999.dp)
+                    shape = CircleShape
                 ) {
                     Text(
                         text = "+$earnedXpTotal XP",
@@ -355,7 +356,7 @@ fun DialoghiContextualWorkspace(
                 Text(
                     text = "Lemas em foco nesta conversa:",
                     fontFamily = uiFont,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = colors.accent
                 )
@@ -363,7 +364,7 @@ fun DialoghiContextualWorkspace(
                 Text(
                     text = lemmasFromBridge.take(5).joinToString(", ") { "${it.lemma} (${it.translation})" },
                     fontFamily = uiFont,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary,
                     lineHeight = 16.sp
                 )
@@ -398,7 +399,7 @@ fun DialoghiContextualWorkspace(
                         Text(
                             text = "${turno.speakerAvatar} ${turno.speaker}",
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isUser) userTextColor else colors.accent
                         )
@@ -438,7 +439,7 @@ fun DialoghiContextualWorkspace(
                         Text(
                             text = turno.frasePt,
                             fontFamily = uiFont,
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             lineHeight = 16.sp,
                             fontWeight = FontWeight.Medium,
                             color = if (isUser) userTextColor.copy(alpha = 0.88f) else colors.textSecondary,
@@ -464,7 +465,7 @@ fun DialoghiContextualWorkspace(
                 Text(
                     text = "Sua Vez de Responder:",
                     fontFamily = uiFont,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = colors.accent
                 )
@@ -472,7 +473,7 @@ fun DialoghiContextualWorkspace(
                 Text(
                     text = pendingChallengeTurn.challengeQuestion ?: "Selecione a resposta ideal:",
                     fontFamily = serifFont,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     color = colors.textPrimary
                 )
 
@@ -485,7 +486,7 @@ fun DialoghiContextualWorkspace(
                         color = if (isChosen && isCorrect) colors.success.copy(alpha = 0.2f)
                         else if (isChosen) colors.warning.copy(alpha = 0.2f)
                         else colors.card,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         border = BorderStroke(1.dp, if (isChosen && isCorrect) colors.success else colors.border),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -506,7 +507,7 @@ fun DialoghiContextualWorkspace(
                             Text(
                                 text = optText,
                                 fontFamily = uiFont,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textPrimary
                             )
                         }
@@ -556,6 +557,8 @@ internal fun buildScenariosFromLemmas(
     val opt1 = lines[4]
     val opt2 = lines[5]
 
+    val shuffledOptions = listOf(opt0, opt1, opt2)
+        .shuffled(java.util.Random(("$word1|$word2|$word3").hashCode().toLong()))
     return listOf(
         DialogoScenario(
             id = "dial_user_doc_1_${targetPreset.isoCode}",
@@ -573,8 +576,9 @@ internal fun buildScenariosFromLemmas(
                     "Ótimo! Podemos explorar '$word3' juntos?",
                     true,
                     challengeQuestion = "Como confirmar que você concorda em explorar '$word3'?",
-                    challengeOptions = listOf(opt0, opt1, opt2),
-                    correctOptionIndex = 0,
+                    // PL6: a opção correta não é mais sempre a primeira (ordem estável por cenário).
+                    challengeOptions = shuffledOptions,
+                    correctOptionIndex = shuffledOptions.indexOf(opt0),
                     explanation = "Resposta afirmativa natural em ${targetPreset.displayNamePt}."
                 ),
                 DialogoTurno("Você", "🙋", opt0, "Sim, podemos fazer juntos.", false)

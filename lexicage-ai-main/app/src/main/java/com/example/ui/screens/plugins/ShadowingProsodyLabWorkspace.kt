@@ -172,13 +172,13 @@ fun ShadowingProsodyLabWorkspace(
                 Text(
                     text = drill.minimalPair,
                     fontFamily = LexiFonts.Mono,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = colors.accent
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
@@ -186,7 +186,7 @@ fun ShadowingProsodyLabWorkspace(
                     Text(
                         text = drill.italianSentence,
                         fontFamily = LexiFonts.Reading,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
                         color = colors.textPrimary,
                         modifier = Modifier.padding(12.dp)
@@ -196,7 +196,7 @@ fun ShadowingProsodyLabWorkspace(
                 Text(
                     text = drill.phoneticTip,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary
                 )
             }
@@ -208,7 +208,7 @@ fun ShadowingProsodyLabWorkspace(
                 Text(
                     text = "Onda Acústica em Tempo Real (RMS):",
                     fontFamily = LexiFonts.Mono,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.accent
                 )
                 ContinuousAcousticWaveform(
@@ -285,7 +285,7 @@ fun ShadowingProsodyLabWorkspace(
 
         message?.let { msg ->
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 color = colors.accentSoft,
                 border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
@@ -293,7 +293,7 @@ fun ShadowingProsodyLabWorkspace(
                 Text(
                     text = msg,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textPrimary,
                     modifier = Modifier.padding(12.dp)
                 )

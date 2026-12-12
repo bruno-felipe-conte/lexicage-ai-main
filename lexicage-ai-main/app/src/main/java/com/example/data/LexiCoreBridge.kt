@@ -125,6 +125,19 @@ class LexiCoreBridge(
             onError(t)
         }
     },
+    /**
+     * PL5: variante com o modo de estudo (NORMAL/REVERSE/CONTEXT/LISTENING/SPELLING/SURVIVAL) para o
+     * log de revisões. O padrão delega a [onReviewLemmaOptimistic] e descarta o modo.
+     */
+    val onReviewLemmaOptimisticInMode: (
+        lemmaId: String,
+        rating: com.example.model.FSRSRating,
+        studyMode: String,
+        onSettled: () -> Unit,
+        onError: (Throwable) -> Unit
+    ) -> Unit = { lemmaId, rating, _, onSettled, onError ->
+        onReviewLemmaOptimistic(lemmaId, rating, onSettled, onError)
+    },
     val reviewLogsState: StateFlow<List<com.example.data.local.FlashcardReviewLog>> = MutableStateFlow(emptyList()),
     val studyPreferencesState: StateFlow<com.example.core.study.StudyPreferences> =
         MutableStateFlow(com.example.core.study.StudyPreferences()),

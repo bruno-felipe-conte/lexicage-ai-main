@@ -53,6 +53,9 @@ import com.example.ui.theme.LocalLexiThemeConfig
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import java.util.Locale
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 @Composable
 fun TopLanguagesSelectorCard(
@@ -63,7 +66,11 @@ fun TopLanguagesSelectorCard(
     onSaveApiKey: (String) -> Unit,
     onTestApiKey: () -> Unit,
     modifier: Modifier = Modifier,
-    theme: ThemeConfig = LocalLexiThemeConfig.current
+    theme: ThemeConfig = LocalLexiThemeConfig.current,
+    // P14 (onboarding no chat): permite reutilizar só a grade de idiomas.
+    showStatusAndApiKey: Boolean = true,
+    showCustomLanguage: Boolean = true,
+    showSelectionToast: Boolean = true
 ) {
     val context = LocalContext.current
     val tokens = LocalLexiTokens.current
@@ -99,6 +106,7 @@ fun TopLanguagesSelectorCard(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (showStatusAndApiKey) {
         // Header / Status card
         LexiSurfaceCard(
             theme = theme,
@@ -117,14 +125,14 @@ fun TopLanguagesSelectorCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(text = selectedLang?.flagEmoji ?: "🌍", fontSize = 24.sp)
+                            Text(text = selectedLang?.flagEmoji ?: "🌍", style = MaterialTheme.typography.headlineSmall)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = selectedLang?.let { "Padrão: ${it.namePt}" }
                                         ?: "Idioma Padrão & Motor Adaptativo",
                                     fontFamily = LexiFonts.Reading,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.chatBody,
                                     color = colors.textPrimary
                                 )
                                 Text(
@@ -134,7 +142,7 @@ fun TopLanguagesSelectorCard(
                                         "Insira sua Chave de API para destravar novos idiomas"
                                     },
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = mutedColor
                                 )
                             }
@@ -157,14 +165,14 @@ fun TopLanguagesSelectorCard(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(text = selectedLang?.flagEmoji ?: "🌍", fontSize = 26.sp)
+                            Text(text = selectedLang?.flagEmoji ?: "🌍", style = MaterialTheme.typography.headlineSmall)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = selectedLang?.let { "Padrão: ${it.namePt} (${it.nameNative})" }
                                         ?: "Idioma Padrão & Motor Adaptativo",
                                     fontFamily = LexiFonts.Reading,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.chatBody,
                                     color = colors.textPrimary
                                 )
                                 Text(
@@ -174,7 +182,7 @@ fun TopLanguagesSelectorCard(
                                         "Insira sua Chave de API para destravar qualquer novo idioma"
                                     },
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = mutedColor
                                 )
                             }
@@ -213,7 +221,7 @@ fun TopLanguagesSelectorCard(
                     text = "Chave de API para Novos Idiomas (Gemini)",
                     fontFamily = LexiFonts.Ui,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     color = colors.textPrimary
                 )
             }
@@ -226,7 +234,7 @@ fun TopLanguagesSelectorCard(
                 placeholder = {
                     Text(
                         text = "Insira sua chave de API para novos idiomas...",
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -254,7 +262,7 @@ fun TopLanguagesSelectorCard(
                 },
                 colors = textFieldColors,
                 singleLine = true,
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("api_key_input")
@@ -319,6 +327,8 @@ fun TopLanguagesSelectorCard(
             }
         }
 
+        } // fim showStatusAndApiKey
+
         // Top 10 World Languages grouped cleanly inside a single self-contained Card (compact 2-col grid)
         LexiSurfaceCard(
             theme = theme,
@@ -332,13 +342,13 @@ fun TopLanguagesSelectorCard(
                     text = "Top 10 Idiomas Mais Falados",
                     fontFamily = LexiFonts.Reading,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.chatBody,
                     color = colors.textPrimary
                 )
                 Text(
                     text = "Toque para definir o idioma padrão de aprendizado:",
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = mutedColor
                 )
 
@@ -361,7 +371,7 @@ fun TopLanguagesSelectorCard(
                                             primaryColor = primaryColor,
                                             onClick = {
                                                 onSelectLanguage(lang)
-                                                Toast.makeText(
+                                                if (showSelectionToast) Toast.makeText(
                                                     context,
                                                     "${lang.flagEmoji} Idioma padrão alterado para ${lang.namePt}!",
                                                     Toast.LENGTH_SHORT
@@ -388,7 +398,7 @@ fun TopLanguagesSelectorCard(
                                     primaryColor = primaryColor,
                                     onClick = {
                                         onSelectLanguage(lang)
-                                        Toast.makeText(
+                                        if (showSelectionToast) Toast.makeText(
                                             context,
                                             "${lang.flagEmoji} Idioma padrão alterado para ${lang.namePt}!",
                                             Toast.LENGTH_SHORT
@@ -424,19 +434,19 @@ fun TopLanguagesSelectorCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(text = "🏛️", fontSize = 20.sp)
+                    Text(text = "🏛️", style = MaterialTheme.typography.titleLarge)
                     Column {
                         Text(
                             text = "Outros Idiomas de Destaque (${WorldLanguage.OTHER_FEATURED_LANGUAGES.size})",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.labelLarge,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "Idiomas adicionais para estudo",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = mutedColor
                         )
                     }
@@ -465,7 +475,7 @@ fun TopLanguagesSelectorCard(
                             primaryColor = primaryColor,
                             onClick = {
                                 onSelectLanguage(lang)
-                                Toast.makeText(
+                                if (showSelectionToast) Toast.makeText(
                                     context,
                                     "${lang.flagEmoji} Idioma padrão alterado para ${lang.namePt}!",
                                     Toast.LENGTH_SHORT
@@ -478,7 +488,7 @@ fun TopLanguagesSelectorCard(
         }
 
         // Custom Language expandable card
-        LexiSurfaceCard(
+        if (showCustomLanguage) LexiSurfaceCard(
             theme = theme,
             modifier = Modifier.testTag("custom_lang_card"),
             translucent = true,
@@ -498,19 +508,19 @@ fun TopLanguagesSelectorCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(text = "✨", fontSize = 20.sp)
+                    Text(text = "✨", style = MaterialTheme.typography.titleLarge)
                     Column {
                         Text(
                             text = "Habilitar Novo Idioma Personalizado",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.labelLarge,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "Coreano, Grego, Holandês, Turco, Latim, etc.",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = mutedColor
                         )
                     }
@@ -535,7 +545,7 @@ fun TopLanguagesSelectorCard(
                         label = { Text("Nome do Novo Idioma (ex: Coreano, Grego)") },
                         colors = textFieldColors,
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -551,7 +561,7 @@ fun TopLanguagesSelectorCard(
                                     label = { Text("Código ISO (ex: ko, el)") },
                                     colors = textFieldColors,
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MaterialTheme.shapes.small,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -560,7 +570,7 @@ fun TopLanguagesSelectorCard(
                                     label = { Text("Emoji") },
                                     colors = textFieldColors,
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MaterialTheme.shapes.small,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -577,7 +587,7 @@ fun TopLanguagesSelectorCard(
                                     label = { Text("Código ISO (ex: ko, el)") },
                                     colors = textFieldColors,
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MaterialTheme.shapes.small,
                                     modifier = Modifier.weight(1f)
                                 )
                                 OutlinedTextField(
@@ -586,7 +596,7 @@ fun TopLanguagesSelectorCard(
                                     label = { Text("Emoji") },
                                     colors = textFieldColors,
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MaterialTheme.shapes.small,
                                     modifier = Modifier.width(96.dp)
                                 )
                             }
@@ -666,13 +676,13 @@ private fun CompactWorldLanguageTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(text = lang.flagEmoji, fontSize = 18.sp)
+            Text(text = lang.flagEmoji, style = MaterialTheme.typography.titleLarge)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = lang.namePt,
                     fontFamily = LexiFonts.Ui,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (isSelected) primaryColor else colors.textPrimary
@@ -680,7 +690,7 @@ private fun CompactWorldLanguageTile(
                 Text(
                     text = lang.speakersEstimate,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = mutedColor
@@ -732,20 +742,20 @@ private fun WorldLanguageItemCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Text(text = lang.flagEmoji, fontSize = 24.sp)
+                Text(text = lang.flagEmoji, style = MaterialTheme.typography.headlineSmall)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "${lang.namePt} (${lang.nameNative})",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         color = if (isSelected) primaryColor else colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Falantes: ${lang.speakersEstimate} • Exemplo: ${lang.sampleLiterature}",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = mutedColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis

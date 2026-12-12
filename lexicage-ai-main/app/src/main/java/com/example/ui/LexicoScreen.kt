@@ -1025,7 +1025,7 @@ fun LexicoScreen(
                     Text(
                         text = "Topo",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.accent
                     )
@@ -1231,9 +1231,9 @@ private fun PalaceWordDetailDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(colors.surface)
-                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                        .border(1.dp, colors.border, MaterialTheme.shapes.small)
                         .padding(12.dp)
                 ) {
                     Column {
@@ -1283,12 +1283,12 @@ fun FilterPill(
     Box(
         modifier = Modifier
             .heightIn(min = tokens.touchTargetMin)
-            .clip(RoundedCornerShape(9999.dp))
+            .clip(CircleShape)
             .background(if (isSelected) colors.accent else tokens.surfaceTranslucent)
             .border(
                 1.dp,
                 if (isSelected) colors.accent else colors.border.copy(alpha = 0.65f),
-                RoundedCornerShape(9999.dp)
+                CircleShape
             )
             .bouncingClickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1490,9 +1490,9 @@ fun LemmaCard(
                             Row(
                                 modifier = Modifier
                                     .heightIn(min = tokens.touchTargetMin)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(colors.surface)
-                                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                                    .border(1.dp, colors.border, MaterialTheme.shapes.small)
                                     .bouncingClickable { onRestore() }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1514,9 +1514,9 @@ fun LemmaCard(
                             Row(
                                 modifier = Modifier
                                     .heightIn(min = tokens.touchTargetMin)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(colors.surface)
-                                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                                    .border(1.dp, colors.border, MaterialTheme.shapes.small)
                                     .bouncingClickable { onMarkMastered() }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                                     .testTag("mark_mastered_${item.id}"),
@@ -1558,9 +1558,9 @@ fun LemmaCard(
                             Row(
                                 modifier = Modifier
                                     .heightIn(min = tokens.touchTargetMin)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(MaterialTheme.shapes.medium)
                                     .background(colors.surface)
-                                    .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                                    .border(1.dp, colors.border, MaterialTheme.shapes.medium)
                                     .intentPrefetch(variation.form) { onPrefetchAudio(variation.form) }
                                     .bouncingClickable { onSpeak(variation.form) }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1588,9 +1588,9 @@ fun LemmaCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(colors.surface)
-                            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                            .border(1.dp, colors.border, MaterialTheme.shapes.small)
                             .padding(12.dp)
                     ) {
                         Column {
@@ -1609,7 +1609,7 @@ fun LemmaCard(
                                 Row(
                                     modifier = Modifier
                                         .heightIn(min = tokens.touchTargetMin)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(MaterialTheme.shapes.small)
                                         .background(colors.accent)
                                         .intentPrefetch(item.exampleSentence) { onPrefetchAudio(item.exampleSentence) }
                                         .bouncingClickable { onSpeak(item.exampleSentence) }

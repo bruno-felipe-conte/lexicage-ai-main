@@ -139,11 +139,15 @@ class LocalBackupManager(
         }
     }
 
-    suspend fun exportBackupJson(): Result<Pair<String, Int>> = withContext(Dispatchers.IO) {
+    /**
+     * @param includeConversations S3: `false` exporta só vocabulário/progresso (sem conversas,
+     * mensagens e correções do aluno — os dados mais sensíveis do backup).
+     */
+    suspend fun exportBackupJson(includeConversations: Boolean = true): Result<Pair<String, Int>> = withContext(Dispatchers.IO) {
         runCatching {
             val docs = documentoDao.getAllDocumentos().first()
             val lemas = lemaDao.getAllLemasLight().first()
-            val conversas = conversaDao.getAllConversasFlow().first()
+            val conversas = if (includeConversations) conversaDao.getAllConversasFlow().first() else emptyList()
             val allMessages = mutableListOf<MensagemEntity>()
             for (conv in conversas) {
                 allMessages += mensagemDao.getMensagensForConversa(conv.id)
@@ -331,24 +335,42 @@ class LocalBackupManager(
         }
     }
 
-    suspend fun exportBackupToUri(uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+    /**
+     * @param password S3: quando não nulo/vazio, o JSON é cifrado com AES-256-GCM (chave derivada
+     * por PBKDF2 da senha) antes de ser gravado; a senha não é guardada pelo app.
+     */
+    suspend fun exportBackupToUri(
+        uri: Uri,
+        password: CharArray? = null,
+        includeConversations: Boolean = true
+    ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val (json, total) = exportBackupJson().getOrThrow()
-            writeTextToUri(uri, json)
+            val (json, total) = exportBackupJson(includeConversations).getOrThrow()
+            val payload = if (password != null && password.isNotEmpty()) BackupCrypto.encrypt(json, password) else json
+            writeTextToUri(uri, payload)
             total
         }
     }
 
-    suspend fun importBackupFromUri(uri: Uri): Result<ImportMergeReport> = withContext(Dispatchers.IO) {
+    /** @throws BackupPasswordRequiredException (dentro do Result) se o arquivo for cifrado e a senha faltar/errar. */
+    suspend fun importBackupFromUri(uri: Uri, password: CharArray? = null): Result<ImportMergeReport> = withContext(Dispatchers.IO) {
         runCatching {
             val content = readTextFromUri(uri)
-            importBackupJsonMerge(content).getOrThrow()
+            importBackupJsonMerge(content, password).getOrThrow()
         }
     }
 
-    suspend fun importBackupJsonMerge(jsonContent: String): Result<ImportMergeReport> = withContext(Dispatchers.IO) {
+    suspend fun importBackupJsonMerge(
+        rawContent: String,
+        password: CharArray? = null
+    ): Result<ImportMergeReport> = withContext(Dispatchers.IO) {
         try {
-            require(jsonContent.isNotBlank()) { "Arquivo de backup vazio." }
+            require(rawContent.isNotBlank()) { "Arquivo de backup vazio." }
+            val jsonContent = if (BackupCrypto.isEncryptedEnvelope(rawContent)) {
+                BackupCrypto.decrypt(rawContent, password)
+            } else {
+                rawContent
+            }
             val root = JSONObject(jsonContent)
             val format = root.optString("backupFormat", "")
             require(format == BACKUP_FORMAT_V1 || format == BACKUP_FORMAT_V2) {

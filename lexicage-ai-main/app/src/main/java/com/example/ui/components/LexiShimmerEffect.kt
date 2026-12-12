@@ -24,20 +24,40 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ThemeColors
+import com.example.ui.theme.LexiMotion
+import com.example.ui.ux.LocalReducedMotion
+import androidx.compose.material3.MaterialTheme
+
+/** Descrição acessível padrão do esqueleto de carregamento da Conversa. */
+const val LEXI_SHIMMER_LOADING_REPLY_DESCRIPTION: String = "Carregando resposta"
+
+/** Descrição acessível padrão do esqueleto de extração de lemas. */
+const val LEXI_SHIMMER_LEMMA_EXTRACTION_DESCRIPTION: String = "Extraindo lemas morfológicos..."
+
+private val ShimmerPlaceholderShape = RoundedCornerShape(4.dp)
 
 @Composable
 fun rememberLexiShimmerBrush(colors: ThemeColors): Brush {
-    if (com.example.ui.ux.LocalReducedMotion.current) {
+    if (LocalReducedMotion.current) {
         return Brush.linearGradient(
             colors = listOf(
                 colors.border.copy(alpha = 0.28f),
@@ -69,19 +89,77 @@ fun rememberLexiShimmerBrush(colors: ThemeColors): Brush {
     )
 }
 
+/**
+ * Preenchimento shimmer de um placeholder (esqueleto) como Modifier (P9).
+ *
+ * Usa `drawWithCache` com a largura REAL do elemento: a faixa de brilho tem ~60% da largura e
+ * atravessa o placeholder de ponta a ponta a cada [LexiMotion.ShimmerMs], qualquer que seja o
+ * tamanho. O progresso é lido só na fase de desenho (sem recomposição por frame). Com
+ * [LocalReducedMotion] o preenchimento é um gradiente estático.
+ *
+ * Substitui `clip(shape).background(rememberLexiShimmerBrush(colors))`.
+ */
+fun Modifier.lexiShimmerPlaceholder(
+    colors: ThemeColors,
+    shape: Shape = ShimmerPlaceholderShape
+): Modifier = composed {
+    val baseColor = colors.border.copy(alpha = 0.28f)
+    if (LocalReducedMotion.current) {
+        val staticBrush = remember(baseColor, colors.accentSoft) {
+            Brush.linearGradient(listOf(baseColor, colors.accentSoft.copy(alpha = 0.45f)))
+        }
+        return@composed this
+            .clip(shape)
+            .background(staticBrush)
+    }
+    val highlightColor = colors.accentSoft.copy(alpha = 0.78f)
+    val progress = rememberInfiniteTransition(label = "lexi_shimmer_placeholder").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = LexiMotion.ShimmerMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "lexi_shimmer_placeholder_progress"
+    )
+    val shimmerColors = remember(baseColor, highlightColor) {
+        listOf(baseColor, highlightColor, baseColor)
+    }
+    this.drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val width = size.width
+        val band = (width * 0.6f).coerceAtLeast(48.dp.toPx())
+        onDrawBehind {
+            // Percorre de -band até width: a faixa entra pela esquerda e sai pela direita.
+            val startX = -band + progress.value * (width + band)
+            drawOutline(
+                outline = outline,
+                brush = Brush.horizontalGradient(
+                    colors = shimmerColors,
+                    startX = startX,
+                    endX = startX + band
+                )
+            )
+        }
+    }
+}
+
 @Composable
 fun LemmaResultsShimmerCard(
     colors: ThemeColors,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loadingDescription: String = LEXI_SHIMMER_LEMMA_EXTRACTION_DESCRIPTION
 ) {
-    val shimmerBrush = rememberLexiShimmerBrush(colors)
-
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 14.dp)
-            .testTag("lemma_extraction_shimmer"),
-        shape = RoundedCornerShape(12.dp),
+            .testTag("lemma_extraction_shimmer")
+            .clearAndSetSemantics {
+                contentDescription = loadingDescription
+                liveRegion = LiveRegionMode.Polite
+            },
+        shape = MaterialTheme.shapes.small,
         color = colors.background,
         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.22f))
     ) {
@@ -98,7 +176,7 @@ fun LemmaResultsShimmerCard(
             ) {
                 Text(
                     text = "Extraindo lemas morfológicos...",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.accent
                 )
@@ -106,8 +184,7 @@ fun LemmaResultsShimmerCard(
                     modifier = Modifier
                         .width(56.dp)
                         .height(16.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(shimmerBrush)
+                        .lexiShimmerPlaceholder(colors, RoundedCornerShape(6.dp))
                 )
             }
 
@@ -117,7 +194,6 @@ fun LemmaResultsShimmerCard(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         repeat(3) {
                             ShimmerLemmaTilePlaceholder(
-                                brush = shimmerBrush,
                                 colors = colors,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -131,12 +207,10 @@ fun LemmaResultsShimmerCard(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 ShimmerLemmaTilePlaceholder(
-                                    brush = shimmerBrush,
                                     colors = colors,
                                     modifier = Modifier.weight(1f)
                                 )
                                 ShimmerLemmaTilePlaceholder(
-                                    brush = shimmerBrush,
                                     colors = colors,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -151,15 +225,14 @@ fun LemmaResultsShimmerCard(
 
 @Composable
 private fun ShimmerLemmaTilePlaceholder(
-    brush: Brush,
     colors: ThemeColors,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(colors.surface)
-            .border(1.dp, colors.border.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+            .border(1.dp, colors.border.copy(alpha = 0.4f), MaterialTheme.shapes.small)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -172,91 +245,106 @@ private fun ShimmerLemmaTilePlaceholder(
                 modifier = Modifier
                     .fillMaxWidth(0.55f)
                     .height(13.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(brush)
+                    .lexiShimmerPlaceholder(colors)
             )
             Box(
                 modifier = Modifier
                     .width(34.dp)
                     .height(11.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(brush)
+                    .lexiShimmerPlaceholder(colors)
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.8f)
                 .height(11.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(brush)
+                .lexiShimmerPlaceholder(colors)
         )
     }
 }
 
+/**
+ * Esqueleto da resposta da Conversa enquanto a IA pensa.
+ *
+ * @param label rótulo do cabeçalho do card; `null` omite o cabeçalho (ex.: quando o balão
+ *   "pensando" já mostra a etapa da geração). Antes era fixo em "Extraindo lemas...", que não
+ *   descreve o chat.
+ * @param loadingDescription anúncio do TalkBack (região viva educada).
+ * @param framed `false` remove fundo/borda/recuo próprios para usar o esqueleto dentro de outro balão.
+ */
 @Composable
 fun ConversaShimmerResultCard(
     colors: ThemeColors,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    loadingDescription: String = lexiString("chat_loading_reply_a11y", LEXI_SHIMMER_LOADING_REPLY_DESCRIPTION),
+    framed: Boolean = true
 ) {
-    val shimmerBrush = rememberLexiShimmerBrush(colors)
-
+    val cardShape = RoundedCornerShape(
+        topStart = 12.dp,
+        topEnd = 12.dp,
+        bottomStart = 2.dp,
+        bottomEnd = 12.dp
+    )
     Column(
         modifier = modifier
-            .fillMaxWidth(0.86f)
-            .clip(
-                RoundedCornerShape(
-                    topStart = 12.dp,
-                    topEnd = 12.dp,
-                    bottomStart = 2.dp,
-                    bottomEnd = 12.dp
-                )
+            .fillMaxWidth(if (framed) 0.86f else 1f)
+            .then(
+                if (framed) {
+                    Modifier
+                        .clip(cardShape)
+                        .background(colors.card)
+                        .border(1.dp, colors.border, MaterialTheme.shapes.small)
+                        .padding(12.dp)
+                } else {
+                    Modifier
+                }
             )
-            .background(colors.card)
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(12.dp)
-            .testTag("conversa_lemma_shimmer"),
+            .testTag("conversa_lemma_shimmer")
+            .clearAndSetSemantics {
+                contentDescription = loadingDescription
+                liveRegion = LiveRegionMode.Polite
+            },
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "LexiCage AI • Extraindo lemas...",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.accent
-            )
-            Box(
-                modifier = Modifier
-                    .width(40.dp)
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(shimmerBrush)
-            )
+        if (label != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.accent
+                )
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(12.dp)
+                        .lexiShimmerPlaceholder(colors)
+                )
+            }
         }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .height(13.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(shimmerBrush)
+                .lexiShimmerPlaceholder(colors)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.82f)
                 .height(13.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(shimmerBrush)
+                .lexiShimmerPlaceholder(colors)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.58f)
                 .height(13.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(shimmerBrush)
+                .lexiShimmerPlaceholder(colors)
         )
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -266,15 +354,13 @@ fun ConversaShimmerResultCard(
                 modifier = Modifier
                     .width(74.dp)
                     .height(22.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(shimmerBrush)
+                    .lexiShimmerPlaceholder(colors, RoundedCornerShape(6.dp))
             )
             Box(
                 modifier = Modifier
                     .width(88.dp)
                     .height(22.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(shimmerBrush)
+                    .lexiShimmerPlaceholder(colors, RoundedCornerShape(6.dp))
             )
         }
     }

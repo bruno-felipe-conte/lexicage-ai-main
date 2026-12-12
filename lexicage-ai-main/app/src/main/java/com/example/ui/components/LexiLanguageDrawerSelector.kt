@@ -41,6 +41,8 @@ import com.example.model.ThemeConfig
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
 
 @Immutable
 data class LexiLanguageOption(
@@ -116,12 +118,12 @@ fun LexiLanguageDrawerSelector(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (selectedOption != null) {
-                    Text(text = selectedOption.flagEmoji, fontSize = 18.sp)
+                    Text(text = selectedOption.flagEmoji, style = MaterialTheme.typography.titleLarge)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = selectedOption.title,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             fontWeight = FontWeight.Bold,
                             color = colors.accent,
                             maxLines = 1,
@@ -131,7 +133,7 @@ fun LexiLanguageDrawerSelector(
                             Text(
                                 text = selectedOption.subtitle,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -148,7 +150,7 @@ fun LexiLanguageDrawerSelector(
                     Text(
                         text = placeholderText,
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.textPrimary,
                         maxLines = 1,
@@ -209,12 +211,12 @@ fun LexiLanguageDrawerSelector(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(text = option.flagEmoji, fontSize = 18.sp)
+                                Text(text = option.flagEmoji, style = MaterialTheme.typography.titleLarge)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = option.title,
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.chipLabel,
                                         fontWeight = if (isOptionSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isOptionSelected) colors.accent else colors.textPrimary,
                                         maxLines = 1,
@@ -224,7 +226,7 @@ fun LexiLanguageDrawerSelector(
                                         Text(
                                             text = option.subtitle,
                                             fontFamily = LexiFonts.Ui,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = colors.textSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis

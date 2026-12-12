@@ -37,8 +37,11 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -102,6 +105,14 @@ class ChatRepository(
 
     fun clearPhase2FailureNotice() {
         _phase2FailureNotice.value = null
+    }
+
+    /** C9: aviso quando a resposta da Fase 1 veio num idioma diferente do idioma-alvo da conversa. */
+    private val _languageMismatchNotice = MutableStateFlow<String?>(null)
+    val languageMismatchNotice: StateFlow<String?> = _languageMismatchNotice.asStateFlow()
+
+    fun clearLanguageMismatchNotice() {
+        _languageMismatchNotice.value = null
     }
 
     val activeSessionTargetLanguage: Flow<String?> = combine(
@@ -241,6 +252,10 @@ class ChatRepository(
 
     init {
         scope.launch {
+            // C5: análises PENDING deixadas por um processo morto viram FAILED (reabre "Tentar análise").
+            runCatching { mensagemDao.failOrphanPendingAnalyses() }
+        }
+        scope.launch {
             runCatching {
                 val inferred = vocabularyRepository.inferMostFrequentLanguage()
                 languageSettings.inferAndPersistIfUnset(inferred)
@@ -279,7 +294,15 @@ class ChatRepository(
     }
 
     suspend fun deleteMensagem(mensagemId: String) = withContext(Dispatchers.IO) {
+        cancelPhase2For(mensagemId)
         mensagemDao.deleteMensagemById(mensagemId)
+    }
+
+    /** Fase 2 em voo por `aiMsgId` (C4). */
+    private val phase2Jobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+
+    private fun cancelPhase2For(aiMsgId: String) {
+        phase2Jobs.remove(aiMsgId)?.cancel()
     }
 
     /**
@@ -289,7 +312,8 @@ class ChatRepository(
     suspend fun persistPartialInterruptedAiMessage(
         conversaId: String,
         partialText: String,
-        targetLanguage: String
+        targetLanguage: String,
+        interruptedAtMs: Long = System.currentTimeMillis()
     ): String? = withContext(Dispatchers.IO) {
         val clean = partialText.trim()
         if (clean.isBlank()) return@withContext null
@@ -301,7 +325,8 @@ class ChatRepository(
             autor = "AI",
             texto = clean,
             bonusWordsJson = "[]",
-            criadaEm = System.currentTimeMillis(),
+            // C7: fixa o instante do "Parar" para o parcial não aparecer depois da próxima mensagem.
+            criadaEm = interruptedAtMs,
             wordCount = WordCounter.count(clean, targetLanguage),
             analysisStatus = "PARTIAL_INTERRUPTED"
         )
@@ -320,6 +345,7 @@ class ChatRepository(
         val history = mensagemDao.getMensagensForConversa(targetConvId)
         val lastMsg = history.lastOrNull() ?: return@withContext null
         if (lastMsg.autor.equals("AI", ignoreCase = true)) {
+            cancelPhase2For(lastMsg.id)
             mensagemDao.deleteMensagemById(lastMsg.id)
         }
         history.lastOrNull { it.autor.equals("USER", ignoreCase = true) }?.texto
@@ -343,6 +369,7 @@ class ChatRepository(
         updateMensagemTexto(userMessageId, clean)
         mensagemDao.updateUserCorrection(userMessageId, "", false)
         for (idx in (userIdx + 1) until history.size) {
+            cancelPhase2For(history[idx].id)
             mensagemDao.deleteMensagemById(history[idx].id)
         }
         conversaDao.touchConversa(targetConvId)
@@ -587,7 +614,9 @@ class ChatRepository(
         uiLanguage: String = NativeLanguage.BCP47_CODE,
         precomputedUserMsgId: String? = null,
         excludeDocumentContext: Boolean = false,
-        onBeforePersistAiReply: (() -> Unit)? = null
+        onBeforePersistAiReply: (() -> Unit)? = null,
+        /** Chamado logo após o ContextPack ficar pronto, antes da chamada ao LLM (GenerationPhase.PREFILL). */
+        onContextReady: (() -> Unit)? = null
     ): Pair<TutorTurnResult, String> = withContext(Dispatchers.IO) {
         val activeExisting = _activeConversaId.value
             .takeIf { it.isNotBlank() }
@@ -631,38 +660,67 @@ class ChatRepository(
         }
         val sessionTargetForLearned = LanguageCatalog.normalizeToBcp47(conversaObj?.targetLanguage)
             ?: languageSettings.getTargetLanguage()
-        val allLearnedGlobal = if (sessionTargetForLearned != null) {
-            usoPalavraDao.getPalavrasAprendidasByLanguageFlow(
-                language = sessionTargetForLearned,
-                minUsos = 3,
-                minDias = 2
-            ).first()
-        } else {
-            emptyList()
-        }
         val allLemmasGlobal = vocabularyRepository.lemmasState.value
-
-        val lemmaFormsMap = allLemmasGlobal.associate { lemmaItem ->
-            val forms = lemmaItem.variations.map { it.form } + lemmaItem.lemma
-            lemmaItem.lemma to forms
-        }
+        val lemmaFormsMap = lemmaFormsMapFor(allLemmasGlobal)
         val detectedCandidates = UsageEvaluator.detectLemmaCandidates(texto, lemmaFormsMap)
+        val isLocalModel = config.provider == LLMProvider.NATIVE
 
-        val docIdsThisChat = if (excludeDocumentContext) emptyList() else conversaDao.getDocumentoIdsForConversa(conversaId)
-        val sessionDocIds = if (excludeDocumentContext) {
-            emptyList()
-        } else {
-            (listOfNotNull(conversaObj?.primaryDocumentId?.takeIf { it.isNotBlank() }) + docIdsThisChat)
-                .distinct()
+        // #11 (ADR 0058): consultas Room independentes em paralelo; lemas/documentos da sessão via IN (...).
+        val gathered = coroutineScope {
+            val learnedDeferred = async {
+                if (sessionTargetForLearned != null) {
+                    usoPalavraDao.getPalavrasAprendidasByLanguageFlow(
+                        language = sessionTargetForLearned,
+                        minUsos = 3,
+                        minDias = 2
+                    ).first()
+                } else {
+                    emptyList<String>()
+                }
+            }
+            val recentDeferred = async {
+                mensagemDao.getUltimasMensagens(conversaId, limit = budgetProfile.maxRecentMessages + 1)
+            }
+            val errorsDeferred = async {
+                erroGramaticaDao.getUltimosErrosForConversa(conversaId, limit = 10)
+            }
+            val docIdsThisChat = if (excludeDocumentContext) emptyList() else conversaDao.getDocumentoIdsForConversa(conversaId)
+            val sessionDocIds = if (excludeDocumentContext) {
+                emptyList()
+            } else {
+                (listOfNotNull(conversaObj?.primaryDocumentId?.takeIf { it.isNotBlank() }) + docIdsThisChat)
+                    .distinct()
+            }
+            val lemaIdsDeferred = async {
+                if (sessionDocIds.isEmpty()) emptySet<String>() else lemaOcorrenciaDao.getLemaIdsForDocumentos(sessionDocIds).toSet()
+            }
+            val docContextDeferred = async<com.example.data.document.RetrievedMultiDocumentContext?> {
+                if (sessionDocIds.isEmpty()) return@async null
+                val byId = documentoDao.getDocumentosByIds(sessionDocIds).associateBy { it.id }
+                val attachedDocs = sessionDocIds.mapNotNull { byId[it] }
+                if (attachedDocs.isEmpty()) return@async null
+                runCatching {
+                    DocumentContextRetriever.retrieveMultiple(
+                        documentos = attachedDocs,
+                        userQuery = texto,
+                        chunkDao = documentoChunkDao,
+                        isLocalModel = isLocalModel
+                    )
+                }.getOrNull()
+            }
+            ChatContextQueries(
+                learnedGlobal = learnedDeferred.await(),
+                recentRaw = recentDeferred.await(),
+                frequentErrors = errorsDeferred.await(),
+                sessionLemmaIds = lemaIdsDeferred.await(),
+                retrievedDocs = docContextDeferred.await()
+            )
         }
-        val chatDocLemmas = if (sessionDocIds.isEmpty()) {
+        val allLearnedGlobal = gathered.learnedGlobal
+        val chatDocLemmas = if (gathered.sessionLemmaIds.isEmpty()) {
             emptyList()
         } else {
-            val sessionLemmaIds = sessionDocIds
-                .flatMap { lemaOcorrenciaDao.getOcorrenciasByDocumentoSync(it) }
-                .map { it.lemaId }
-                .toSet()
-            allLemmasGlobal.filter { it.id in sessionLemmaIds }
+            allLemmasGlobal.filter { it.id in gathered.sessionLemmaIds }
         }
 
         val nicheVocabulary = chatDocLemmas
@@ -670,28 +728,12 @@ class ChatRepository(
             .take(budgetProfile.maxNicheVocabItems)
             .map { it.lemma }
 
-        var documentContextBlock = ""
-        var documentTitle = ""
-        var documentSummary = ""
-        val attachedDocs = sessionDocIds.mapNotNull { id -> documentoDao.getDocumentoById(id) }
-        if (attachedDocs.isNotEmpty()) {
-            val retrieved = runCatching {
-                DocumentContextRetriever.retrieveMultiple(
-                    documentos = attachedDocs,
-                    userQuery = texto,
-                    chunkDao = documentoChunkDao,
-                    isLocalModel = config.provider == LLMProvider.NATIVE
-                )
-            }.getOrNull()
-            if (retrieved != null) {
-                documentContextBlock = retrieved.formattedContextBlock
-                documentTitle = retrieved.combinedTitle
-                documentSummary = retrieved.combinedSummary
-            }
-        }
+        val retrieved = gathered.retrievedDocs
+        val documentContextBlock = retrieved?.formattedContextBlock ?: ""
+        val documentTitle = retrieved?.combinedTitle ?: ""
+        val documentSummary = retrieved?.combinedSummary ?: ""
 
-        val recentEntities = mensagemDao
-            .getUltimasMensagens(conversaId, limit = budgetProfile.maxRecentMessages + 1)
+        val recentEntities = gathered.recentRaw
             .reversed()
             .filterNot { it.id == userMsgId }
             .takeLast(budgetProfile.maxRecentMessages)
@@ -701,7 +743,7 @@ class ChatRepository(
         val lastAiMessage = recentEntities.filter { it.autor == "AI" }.lastOrNull()?.texto
         val isEcho = UsageEvaluator.isEchoOrParrot(texto, lastAiMessage)
 
-        val frequentErrors = erroGramaticaDao.getUltimosErrosForConversa(conversaId, limit = 10)
+        val frequentErrors = gathered.frequentErrors
 
         val normalizedUiLang = LanguageCatalog.normalizeToBcp47(uiLanguage) ?: NativeLanguage.BCP47_CODE
         val uiIso = LanguageCatalog.normalizeIsoCode(uiLanguage) ?: NativeLanguage.ISO_CODE
@@ -748,6 +790,7 @@ class ChatRepository(
             roleplayScenarioTitle = rpTitle,
             roleplayScenarioContext = rpContext
         )
+        onContextReady?.invoke()
 
         // 4. Fluxo desacoplado em 2 fases (I-04): Fase 1 imediata + Fase 2 assíncrona no Cloud / SKIPPED no NATIVE
         if (config.twoPhaseStreamingEnabled && onStreamingChunk != null) {
@@ -759,7 +802,8 @@ class ChatRepository(
             )
 
             val aiMsgId = UUID.randomUUID().toString()
-            val isNativeOffline = config.provider == LLMProvider.NATIVE
+            // ADR 0058: Fase 2 on-device é opt-in (LLMConfig.onDevicePhase2Enabled, padrão false).
+            val isNativeOffline = config.provider == LLMProvider.NATIVE && !config.onDevicePhase2Enabled
             val initialStatus = if (isNativeOffline) "SKIPPED" else "PENDING"
 
             val aiEntity = MensagemEntity(
@@ -786,6 +830,21 @@ class ChatRepository(
             )
             maybeTriggerPostTurnSrsCard(allLemmasGlobal)
             onAiReplyReady(replyText)
+            // C9: verificação do idioma da resposta (modelos pequenos on-device respondem em pt/en).
+            if (!isEcho) {
+                detectReplyLanguageMismatch(replyText, sessionTargetLanguage)?.let { notice ->
+                    _languageMismatchNotice.value = notice
+                    com.example.data.diagnostics.AppErrorReporter.report(
+                        domain = com.example.data.diagnostics.ErrorDomain.LLM_CLOUD,
+                        code = "WARN-REPLY-LANGUAGE-MISMATCH",
+                        operation = "ChatRepository.enviarMensagemEstudante",
+                        throwable = null,
+                        userMessage = notice,
+                        severity = com.example.data.diagnostics.ErrorSeverity.WARN,
+                        metadata = mapOf("backend" to modelUsed.orEmpty(), "expected" to sessionTargetLanguage.orEmpty())
+                    )
+                }
+            }
 
             if (isNativeOffline) {
                 val updatedLocalSummary = buildLocalRollingSummary(
@@ -807,7 +866,9 @@ class ChatRepository(
                 }
                 dailySessionRepository.recordChatTurn(sessionTargetLanguage)
             } else {
-                scope.launch {
+                // C4: a Fase 2 fica rastreável por aiMsgId para ser cancelada se o turno for
+                // apagado (Regenerar / Editar / Excluir) antes de ela terminar.
+                val phase2Job = scope.launch {
                     val phase2Res = llmManager.runPedagogicalAnalysisPhase2(
                         userMessage = texto,
                         tutorReply = replyText,
@@ -824,6 +885,8 @@ class ChatRepository(
                         phase2Res = phase2Res
                     )
                 }
+                phase2Jobs[aiMsgId] = phase2Job
+                phase2Job.invokeOnCompletion { phase2Jobs.remove(aiMsgId, phase2Job) }
             }
 
             return@withContext TutorTurnResult(replyText = replyText) to modelUsed
@@ -892,6 +955,32 @@ class ChatRepository(
         turnResult to modelUsed
     }
 
+    /** Resultado das consultas paralelas de contexto do turno (#11 / ADR 0058). */
+    private class ChatContextQueries(
+        val learnedGlobal: List<String>,
+        val recentRaw: List<MensagemEntity>,
+        val frequentErrors: List<ErroGramatica>,
+        val sessionLemmaIds: Set<String>,
+        val retrievedDocs: com.example.data.document.RetrievedMultiDocumentContext?
+    )
+
+    /**
+     * Cache do mapa lema → formas (#11 / ADR 0058). Recalculado somente quando a lista de lemas
+     * do [VocabularyRepository] muda de identidade (novo snapshot do StateFlow).
+     */
+    @Volatile
+    private var lemmaFormsCache: Pair<List<LemmaItem>, Map<String, List<String>>>? = null
+
+    private fun lemmaFormsMapFor(lemmas: List<LemmaItem>): Map<String, List<String>> {
+        val cached = lemmaFormsCache
+        if (cached != null && cached.first === lemmas) return cached.second
+        val built = lemmas.associate { item ->
+            item.lemma to (item.variations.map { it.form } + item.lemma)
+        }
+        lemmaFormsCache = lemmas to built
+        return built
+    }
+
     private fun maybeScheduleAutoTitle(
         conversa: Conversa?,
         isFirstAiReply: Boolean,
@@ -957,9 +1046,7 @@ class ChatRepository(
             minDias = 2
         ).first()
         val allLemmasGlobal = vocabularyRepository.lemmasState.value
-        val lemmaFormsMap = allLemmasGlobal.associate { item ->
-            item.lemma to (item.variations.map { it.form } + item.lemma)
-        }
+        val lemmaFormsMap = lemmaFormsMapFor(allLemmasGlobal)
         val detectedCandidates = UsageEvaluator.detectLemmaCandidates(userMsg.texto, lemmaFormsMap)
         val normalizedUiLang = LanguageCatalog.normalizeToBcp47(uiLanguage) ?: NativeLanguage.BCP47_CODE
         val uiIso = LanguageCatalog.normalizeIsoCode(uiLanguage) ?: NativeLanguage.ISO_CODE
@@ -1023,6 +1110,8 @@ class ChatRepository(
         skipTranslation: Boolean,
         phase2Res: Result<TutorTurnResult>
     ) {
+        // C4: turno apagado durante a análise → nenhum efeito colateral (usos, erros, resumo).
+        if (mensagemDao.getMensagemById(aiMsgId) == null) return
         val turnResult = phase2Res.getOrNull()
         if (turnResult == null) {
             runCatching { mensagemDao.updateAnalysisStatus(aiMsgId, "FAILED") }
@@ -1235,6 +1324,29 @@ class ChatRepository(
                 else -> (currentRetention + 2).coerceAtMost(3)
             }
             return nextDays to nextRetention
+        }
+
+        /** C9: tamanho mínimo para a heurística do [com.example.data.language.LanguageDetector] ser confiável. */
+        private const val LANGUAGE_CHECK_MIN_CHARS = 60
+        private const val LANGUAGE_CHECK_MIN_WORDS = 12
+
+        /**
+         * C9: devolve um aviso em pt-BR se [replyText] estiver, com confiança, num idioma diferente de
+         * [expectedBcp47]; `null` quando está no idioma certo, quando o texto é curto demais ou quando
+         * o detector não tem confiança (evita falsos positivos em respostas curtas/mistas).
+         */
+        internal fun detectReplyLanguageMismatch(replyText: String, expectedBcp47: String?): String? {
+            val expectedIso = expectedBcp47?.substringBefore('-')?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
+            val text = replyText.trim()
+            if (text.length < LANGUAGE_CHECK_MIN_CHARS) return null
+            if (text.split(Regex("\\s+")).size < LANGUAGE_CHECK_MIN_WORDS) return null
+            val detection = com.example.data.language.LanguageDetector.detect(text)
+            if (detection.isLowConfidence || detection.isoCode == "und") return null
+            val detectedIso = detection.isoCode.substringBefore('-').lowercase()
+            if (detectedIso == expectedIso) return null
+            val expectedName = com.example.core.language.LanguageCatalog.entryOrNull(expectedIso)?.displayNamePt ?: expectedIso
+            val detectedName = com.example.core.language.LanguageCatalog.entryOrNull(detectedIso)?.displayNamePt ?: detectedIso
+            return "O tutor respondeu em $detectedName em vez de $expectedName. Toque em Regenerar para tentar de novo."
         }
 
         fun formatSrsIntervalLabel(intervalDays: Int): String = when (intervalDays) {

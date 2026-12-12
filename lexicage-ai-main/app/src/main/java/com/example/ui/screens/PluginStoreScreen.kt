@@ -110,6 +110,8 @@ import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bounceClick
 import java.util.Locale
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 enum class PluginStoreFilter(
     val labelPt: String,
@@ -297,7 +299,7 @@ fun PluginStoreScreen(
                             Text(
                                 text = "Buscar plugin ou ferramenta...",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 color = colors.textSecondary
                             )
                         },
@@ -377,7 +379,7 @@ fun PluginStoreScreen(
                                                 Text(
                                                     text = filter.labelPt,
                                                     fontFamily = LexiFonts.Ui,
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                     color = if (isSelected) colors.accent else colors.textPrimary.copy(alpha = 0.78f),
                                                     maxLines = 1,
@@ -484,7 +486,7 @@ private fun PluginCatalogCard(
                     modifier = Modifier.size(46.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(text = plugin.iconGlyph, fontSize = 22.sp)
+                        Text(text = plugin.iconGlyph, style = MaterialTheme.typography.headlineSmall)
                     }
                 }
 
@@ -495,7 +497,7 @@ private fun PluginCatalogCard(
                     Text(
                         text = plugin.title(currentLanguage),
                         fontFamily = LexiFonts.Reading,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.chatBody,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
@@ -522,7 +524,7 @@ private fun PluginCatalogCard(
             Text(
                 text = plugin.description(currentLanguage),
                 fontFamily = LexiFonts.Ui,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 lineHeight = 18.sp,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -543,7 +545,7 @@ private fun PluginCatalogCard(
                     Text(
                         text = "Baixando e validando contrato...",
                         fontFamily = LexiFonts.Mono,
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.accent
                     )
                 }
@@ -639,6 +641,8 @@ fun ActivePluginWorkspaceModal(
     val title = descriptor?.title(bridge.currentLanguage) ?: pluginId
     val iconGlyph = descriptor?.iconGlyph ?: "🧩"
     val lastEvent by bridge.lastEventState.collectAsState()
+    // PL4a: contexto (conversa/documentos) com que o plugin foi aberto a partir do chat.
+    val launchContext = pluginRegistry?.launchContext?.collectAsState()?.value
 
     Box(
         modifier = Modifier
@@ -698,12 +702,12 @@ fun ActivePluginWorkspaceModal(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(text = iconGlyph, fontSize = 22.sp)
+                        Text(text = iconGlyph, style = MaterialTheme.typography.headlineSmall)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = title,
                                 fontFamily = LexiFonts.Reading,
-                                fontSize = 16.sp,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary,
                                 maxLines = 1,
@@ -712,7 +716,7 @@ fun ActivePluginWorkspaceModal(
                             Text(
                                 text = "Plugin Runtime • 3+2 Sync",
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary
                             )
                         }
@@ -753,7 +757,7 @@ fun ActivePluginWorkspaceModal(
                         Text(
                             text = "Offline • Recursos locais disponíveis",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = colors.textSecondary
                         )
@@ -783,7 +787,7 @@ fun ActivePluginWorkspaceModal(
                             Text(
                                 text = text,
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.accent,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
@@ -812,13 +816,15 @@ fun ActivePluginWorkspaceModal(
                         if (pluginId == PluginRegistry.PLUGIN_STORIE_STUDIO) {
                             StorieFilosofiaWorkspace(bridge = bridge, theme = currentTheme)
                         } else if (pluginId == PluginRegistry.PLUGIN_FLASHCARDS &&
-                            (!fsrsInitialFilter.isNullOrBlank() || !fsrsInitialCardId.isNullOrBlank())
+                            (!fsrsInitialFilter.isNullOrBlank() || !fsrsInitialCardId.isNullOrBlank() ||
+                                launchContext?.hasDocuments == true)
                         ) {
                             FSRSFlashcardsWorkspace(
                                 bridge = bridge,
                                 theme = currentTheme,
                                 initialFilterOverride = fsrsInitialFilter,
-                                initialCardId = fsrsInitialCardId
+                                initialCardId = fsrsInitialCardId,
+                                launchContext = launchContext
                             )
                         } else if (contract != null) {
                             contract.Content(bridge = bridge, theme = currentTheme)
@@ -966,21 +972,21 @@ private fun Flashcards3Plus2Workspace(
                 Text(
                     text = currentCard.lemma,
                     fontFamily = LexiFonts.Reading,
-                    fontSize = 24.sp,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
                 )
                 Text(
                     text = currentCard.exampleSentence,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     color = colors.textSecondary
                 )
                 if (isRevealed) {
                     Text(
                         text = currentCard.translation,
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.chatBody,
                         fontWeight = FontWeight.Bold,
                         color = colors.accent
                     )

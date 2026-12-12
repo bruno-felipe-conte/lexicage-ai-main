@@ -219,7 +219,9 @@ class E49LanguageAndSrsOverhaulTest {
 
     @Test
     fun migration12To13_normalizesLegacyCodes_acrossAllSevenTablesAndLegacyInferencePreservesExistingInstall() = runBlocking {
-        val dbName = "e49_mig12_13_${System.currentTimeMillis()}.db"
+        // Nome curto: no Windows o caminho do .db (pasta temporária do Robolectric + nome do teste)
+        // não pode passar de 260 caracteres (MAX_PATH).
+        val dbName = "m1213_${java.util.UUID.randomUUID().toString().take(8)}.db"
         val factory = FrameworkSQLiteOpenHelperFactory()
         val helper = factory.create(
             SupportSQLiteOpenHelper.Configuration.builder(context)

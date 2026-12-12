@@ -50,6 +50,8 @@ import com.example.ui.theme.LocalLexiTokens
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
 
 @Immutable
 data class ParetoChartPoint(
@@ -104,7 +106,7 @@ fun LexicalParetoRechartsDashboard(
                 modifier = Modifier.weight(1f)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = primaryColor.copy(alpha = 0.14f),
                     modifier = Modifier.size(38.dp)
                 ) {
@@ -123,13 +125,13 @@ fun LexicalParetoRechartsDashboard(
                         text = "Cobertura de Pareto Léxica (80/20)",
                         fontFamily = LexiFonts.Reading,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )
                     Text(
                         text = "Baseado em palavras processadas e armazenadas no cache Room",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = mutedColor
                     )
                 }
@@ -149,7 +151,7 @@ fun LexicalParetoRechartsDashboard(
                 Text(
                     text = "Nenhum lema em cache ainda. Importe um texto ou analise rascunhos para ver a cobertura real de Pareto.",
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     lineHeight = 17.sp,
                     color = mutedColor,
                     modifier = Modifier.padding(14.dp)
@@ -241,7 +243,7 @@ fun LexicalParetoRechartsDashboard(
             Text(
                 text = "Gráfico Dinâmico de Pareto (Recharts)",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.textPrimary
             )
@@ -265,7 +267,7 @@ fun LexicalParetoRechartsDashboard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(225.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.small)
                 .testTag("recharts_webview_container")
         ) {
             RechartsWebView(htmlContent = htmlContent)
@@ -289,7 +291,7 @@ fun LexicalParetoRechartsDashboard(
             Text(
                 text = "Princípio de Pareto: Dominar os 20% de lemas mais frequentes confere 80% de compreensão prática nos textos processados.",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 lineHeight = 15.sp,
                 color = mutedColor
             )
@@ -319,7 +321,7 @@ private fun MetricSummaryCard(
         Text(
             text = title,
             fontFamily = LexiFonts.Ui,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             color = accentColor.copy(alpha = 0.85f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -328,14 +330,14 @@ private fun MetricSummaryCard(
         Text(
             text = value,
             fontFamily = LexiFonts.Mono,
-            fontSize = 18.sp,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = accentColor
         )
         Text(
             text = subtitle,
             fontFamily = LexiFonts.Ui,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.labelSmall,
             color = accentColor.copy(alpha = 0.7f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

@@ -11,11 +11,15 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +93,38 @@ class NativeLlmManager private constructor(private val appContext: Context) {
 
     private val _isRunningInference = MutableStateFlow(false)
     val isRunningInference: StateFlow<Boolean> = _isRunningInference.asStateFlow()
+
+    /**
+     * Estado do pré-aquecimento do motor on-device (P3 / ADR 0058). A UI exibe
+     * "Preparando modelo..." enquanto [NativeWarmupState.PREPARING].
+     */
+    private val _warmupState = MutableStateFlow(NativeWarmupState.IDLE)
+    val warmupState: StateFlow<NativeWarmupState> = _warmupState.asStateFlow()
+
+    /**
+     * `true` enquanto o modelo local está sendo carregado na memória (por [warmUp] ou pela
+     * primeira geração sem warmup). Ideal para a etapa LOADING_MODEL da UI.
+     */
+    private val _isPreparingModel = MutableStateFlow(false)
+    val isPreparingModel: StateFlow<Boolean> = _isPreparingModel.asStateFlow()
+
+    private val warmupMutex = Mutex()
+
+    @Volatile
+    private var warmedModelId: String? = null
+
+    /**
+     * Última barreira para falhas não capturadas no warmup agendado ([scheduleWarmUp]): registra e
+     * garante que [_warmupState] nunca fique preso em [NativeWarmupState.PREPARING].
+     */
+    private val warmupExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        runCatching {
+            android.util.Log.w("NativeLlmManager", "Warmup agendado: exceção não tratada: ${throwable.message}", throwable)
+        }
+        if (_warmupState.value == NativeWarmupState.PREPARING) {
+            _warmupState.value = NativeWarmupState.FAILED
+        }
+    }
 
     init {
         refreshInstalledStates()
@@ -176,8 +212,136 @@ class NativeLlmManager private constructor(private val appContext: Context) {
     }
 
     fun setActiveModelId(modelId: String?) {
+        setActiveModelId(modelId, warmUpAfter = false)
+    }
+
+    /**
+     * Define o modelo ativo e, se [warmUpAfter], agenda o pré-aquecimento em segundo plano
+     * (P3 / ADR 0058) para que o 1º envio não inclua o tempo de carga.
+     */
+    fun setActiveModelId(modelId: String?, warmUpAfter: Boolean) {
         _activeModelId.value = modelId
         prefs.edit().putString(KEY_ACTIVE_MODEL_ID, modelId).apply()
+        if (modelId == null || modelId != warmedModelId) {
+            _warmupState.value = NativeWarmupState.IDLE
+        }
+        if (warmUpAfter && modelId != null) {
+            scheduleWarmUp()
+        }
+    }
+
+    /** Dispara [warmUp] sem bloquear o chamador (ex.: ao abrir a Conversa com provedor NATIVE). */
+    fun scheduleWarmUp() {
+        scope.launch(warmupExceptionHandler) {
+            try {
+                warmUp()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                android.util.Log.w("NativeLlmManager", "Warmup agendado falhou: ${t.message}", t)
+                if (_warmupState.value == NativeWarmupState.PREPARING) {
+                    _warmupState.value = NativeWarmupState.FAILED
+                }
+            }
+        }
+    }
+
+    /**
+     * Pré-aquece o motor on-device (P3 / ADR 0058): sob [engineMutex] carrega o modelo ativo
+     * (`ensureEngineInitializedLocked`) e, no GGUF, gera 1 token com um prompt de sistema fixo,
+     * descartando a saída. Idempotente por modelo e sem execuções paralelas duplicadas: chamadas
+     * concorrentes aguardam o warmup em curso e reutilizam o resultado.
+     *
+     * Robustez do estado: qualquer [Throwable] (exceto [CancellationException], relançada após voltar a
+     * [NativeWarmupState.IDLE]) vira [NativeWarmupState.FAILED] com log — o estado nunca fica preso em
+     * [NativeWarmupState.PREPARING]. Só marca [NativeWarmupState.READY] se o modelo aquecido ainda for o
+     * modelo ativo ao final; se o modelo ativo mudou durante o warmup, volta para [NativeWarmupState.IDLE]
+     * (ver [resolveWarmupTerminalState]) e retorna `false`, permitindo um novo warmup para o novo modelo
+     * (o agendado por `setActiveModelId(..., warmUpAfter = true)` aguarda o [warmupMutex] e roda em seguida).
+     *
+     * @return `true` se o modelo ativo ficou carregado e aquecido.
+     */
+    suspend fun warmUp(): Boolean = withContext(inferenceDispatcher) {
+        val preSpec = getActiveModelSpec() ?: return@withContext false
+        if (_installStates.value[preSpec.id] !is NativeModelInstallState.Installed) {
+            return@withContext false
+        }
+        if (warmedModelId == preSpec.id && loadedModelId == preSpec.id) {
+            _warmupState.value = NativeWarmupState.READY
+            return@withContext true
+        }
+        warmupMutex.withLock {
+            // Relê o modelo ativo sob o lock: pode ter mudado enquanto aguardávamos outro warmup.
+            val spec = getActiveModelSpec() ?: return@withLock false
+            val installState = _installStates.value[spec.id] as? NativeModelInstallState.Installed
+                ?: return@withLock false
+            // Outro warmup pode ter concluído enquanto aguardávamos o lock.
+            if (warmedModelId == spec.id && loadedModelId == spec.id) {
+                _warmupState.value = NativeWarmupState.READY
+                return@withLock true
+            }
+            _warmupState.value = NativeWarmupState.PREPARING
+            val outcome: WarmupOutcome = try {
+                engineMutex.withLock {
+                    ensureEngineInitializedTrackedLocked(spec.id, installState.filePath)
+                    val gguf = activeGgufEngine
+                    if (gguf != null) {
+                        val modelHint = "${spec.id} ${installState.filePath}"
+                        val formatted = resolveGgufFormattedPrompt(
+                            gguf = gguf,
+                            modelHint = modelHint,
+                            systemInstruction = WARMUP_SYSTEM_PROMPT,
+                            prompt = WARMUP_USER_PROMPT
+                        )
+                        val startMs = System.currentTimeMillis()
+                        runCatching { gguf.generate(formatted, maxTokens = WARMUP_MAX_TOKENS) }
+                        com.example.data.diagnostics.AppMetricsTracker.record(
+                            category = com.example.data.diagnostics.MetricCategory.MODEL_LOAD,
+                            operation = "gguf.warmUp",
+                            durationMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L),
+                            success = true,
+                            provider = "NATIVE_GGUF",
+                            model = spec.id
+                        )
+                    }
+                    // LiteRT-LM: o custo dominante é a inicialização do Engine, já feita acima.
+                    warmedModelId = spec.id
+                }
+                WarmupOutcome.SUCCEEDED
+            } catch (ce: CancellationException) {
+                _warmupState.value = NativeWarmupState.IDLE
+                throw ce
+            } catch (t: Throwable) {
+                // Throwable (não só Exception): UnsatisfiedLinkError/OutOfMemoryError do motor nativo
+                // não podem deixar o estado preso em PREPARING.
+                runCatching {
+                    android.util.Log.w("NativeLlmManager", "Warmup on-device falhou (${spec.id}): ${t.message}", t)
+                }
+                WarmupOutcome.FAILED
+            }
+            val activeAtEnd = _activeModelId.value
+            val terminal = resolveWarmupTerminalState(
+                warmedModelId = spec.id,
+                activeModelIdAtEnd = activeAtEnd,
+                outcome = outcome
+            )
+            if (activeAtEnd != spec.id) {
+                runCatching {
+                    android.util.Log.i(
+                        "NativeLlmManager",
+                        "Warmup de ${spec.id} concluído, mas o modelo ativo mudou para $activeAtEnd; estado -> IDLE."
+                    )
+                }
+            }
+            _warmupState.value = terminal
+            terminal == NativeWarmupState.READY
+        }
+    }
+
+    /** Resultado bruto de uma tentativa de warmup (antes de considerar troca de modelo ativo). */
+    internal enum class WarmupOutcome {
+        SUCCEEDED,
+        FAILED
     }
 
     fun getActiveModelSpec(): NativeLlmModelSpec? {
@@ -351,7 +515,7 @@ class NativeLlmManager private constructor(private val appContext: Context) {
                         output.write(buffer, 0, read)
                         downloaded += read
                         val now = System.currentTimeMillis()
-                        if (now - lastUiUpdate >= 200L) {
+                        if (now - lastUiUpdate >= 250L) {
                             lastUiUpdate = now
                             val progress = (downloaded.toFloat() / totalBytes.coerceAtLeast(1L).toFloat())
                                 .coerceIn(0f, 0.99f)
@@ -456,6 +620,7 @@ class NativeLlmManager private constructor(private val appContext: Context) {
         updateState(modelId, NativeModelInstallState.NotInstalled)
     }
 
+    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun importLocalModel(
         spec: NativeLlmModelSpec,
         sourceUri: Uri,
@@ -469,7 +634,9 @@ class NativeLlmManager private constructor(private val appContext: Context) {
         }
         cancelledDownloadIds.remove(spec.id)
 
-        val job = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        // ATOMIC: mesmo cancelado antes de despachar, o corpo roda até o 1º ponto de
+        // cancelamento e entrega onComplete (a central de tarefas depende desse retorno).
+        val job = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch(start = CoroutineStart.ATOMIC) {
             val tempFile = File(modelsDir, "${spec.id}.litertlm.part")
             val targetFile = File(modelsDir, "${spec.id}.litertlm")
             updateState(
@@ -511,21 +678,34 @@ class NativeLlmManager private constructor(private val appContext: Context) {
                 val input = resolver.openInputStream(sourceUri)
                     ?: throw IllegalStateException("Não foi possível abrir o arquivo selecionado.")
 
+                // A cópia é IO bloqueante: verifica o cancelamento (job cancelado ou
+                // cancelDownload) a cada bloco, senão "Cancelar" não interrompe a importação.
+                val importScope = this@launch
+                val ensureImportNotCancelled: () -> Unit = {
+                    if (!importScope.isActive || cancelledDownloadIds.contains(spec.id)) {
+                        throw CancellationException("Import cancelled")
+                    }
+                }
+
                 var copied = 0L
                 input.use { stream ->
                     FileOutputStream(tempFile).use { output ->
                         val buffer = ByteArray(64 * 1024)
                         var lastUiUpdate = 0L
                         while (true) {
+                            ensureImportNotCancelled()
                             val read = stream.read(buffer)
                             if (read == -1) break
                             output.write(buffer, 0, read)
                             copied += read
                             val now = System.currentTimeMillis()
-                            if (now - lastUiUpdate >= 200L) {
+                            if (now - lastUiUpdate >= 250L) {
                                 lastUiUpdate = now
                                 val progress = (copied.toFloat() / totalBytes.coerceAtLeast(1L).toFloat())
                                     .coerceIn(0.05f, 0.99f)
+                                // Não reemite "Importando" depois de um cancelamento (o espelho da
+                                // central de tarefas reabriria a tarefa).
+                                ensureImportNotCancelled()
                                 updateState(
                                     spec.id,
                                     NativeModelInstallState.Downloading(
@@ -546,6 +726,8 @@ class NativeLlmManager private constructor(private val appContext: Context) {
                     throw IllegalStateException("Arquivo vazio ou muito pequeno para um modelo local.")
                 }
 
+                // Último ponto de cancelamento: depois daqui o modelo é instalado e ativado.
+                ensureImportNotCancelled()
                 if (targetFile.exists()) targetFile.delete()
                 if (staleAltFile.exists()) staleAltFile.delete()
                 if (!tempFile.renameTo(targetFile)) {
@@ -562,17 +744,38 @@ class NativeLlmManager private constructor(private val appContext: Context) {
                 )
                 setActiveModelId(spec.id)
 
-                withContext(Dispatchers.Main) {
+                // Instalação já concluída: entrega o resultado mesmo se um cancelamento chegar agora.
+                withContext(NonCancellable + Dispatchers.Main) {
                     onComplete(true, "${spec.displayName} importado e ativado!")
                 }
+                if (cancelledDownloadIds.remove(spec.id)) {
+                    // cancelDownload tardio marcou NotInstalled: recalcula a partir do disco.
+                    refreshInstalledStates()
+                }
+            } catch (e: CancellationException) {
+                // Precisa vir antes de `catch (Exception)`: CancellationException é uma Exception.
+                if (tempFile.exists()) tempFile.delete()
+                cancelledDownloadIds.remove(spec.id)
+                // Força o recálculo a partir do disco (refreshInstalledStates preserva Downloading).
+                updateState(spec.id, NativeModelInstallState.NotInstalled)
+                refreshInstalledStates()
+                withContext(NonCancellable + Dispatchers.Main) {
+                    onComplete(false, IMPORT_CANCELLED_MESSAGE)
+                }
+                throw e
             } catch (e: Exception) {
                 if (tempFile.exists()) tempFile.delete()
+                cancelledDownloadIds.remove(spec.id)
+                // Sem isto o estado ficaria preso em Downloading("Importando..."), pois
+                // refreshInstalledStates mantém entradas Downloading.
+                updateState(spec.id, NativeModelInstallState.NotInstalled)
                 refreshInstalledStates()
-                withContext(Dispatchers.Main) {
+                withContext(NonCancellable + Dispatchers.Main) {
                     onComplete(false, e.localizedMessage ?: "Falha na importação.")
                 }
             } finally {
-                activeImportJobs.remove(spec.id)
+                // Só remove a própria entrada: uma nova importação pode já ter se registrado.
+                coroutineContext[Job]?.let { self -> activeImportJobs.remove(spec.id, self) }
             }
         }
         activeImportJobs[spec.id] = job
@@ -618,7 +821,7 @@ class NativeLlmManager private constructor(private val appContext: Context) {
         val effectiveMaxTokens = maxTokens.coerceIn(64, DEFAULT_NATIVE_OUTPUT_TOKENS)
         try {
             engineMutex.withLock {
-                ensureEngineInitializedLocked(spec.id, installState.filePath)
+                ensureEngineInitializedTrackedLocked(spec.id, installState.filePath)
                 val (trimmedSystem, trimmedPrompt) = fitSystemAndPromptToBudget(
                     systemInstruction = systemInstruction,
                     prompt = prompt,
@@ -706,7 +909,7 @@ class NativeLlmManager private constructor(private val appContext: Context) {
         val effectiveMaxTokens = maxTokens.coerceIn(64, DEFAULT_NATIVE_OUTPUT_TOKENS)
         try {
             engineMutex.withLock {
-                ensureEngineInitializedLocked(spec.id, installState.filePath)
+                ensureEngineInitializedTrackedLocked(spec.id, installState.filePath)
                 val (trimmedSystem, trimmedPrompt) = fitSystemAndPromptToBudget(
                     systemInstruction = systemInstruction,
                     prompt = prompt,
@@ -838,6 +1041,21 @@ class NativeLlmManager private constructor(private val appContext: Context) {
         }
     }
 
+    /**
+     * Igual a [ensureEngineInitializedLocked], mas sinaliza [isPreparingModel] enquanto o modelo
+     * precisa ser carregado (chamar sempre sob [engineMutex]).
+     */
+    private fun ensureEngineInitializedTrackedLocked(modelId: String, modelPath: String) {
+        val alreadyLoaded = (activeEngine != null || activeGgufEngine != null) && loadedModelId == modelId
+        if (alreadyLoaded) return
+        _isPreparingModel.value = true
+        try {
+            ensureEngineInitializedLocked(modelId, modelPath)
+        } finally {
+            _isPreparingModel.value = false
+        }
+    }
+
     private fun ensureEngineInitializedLocked(modelId: String, modelPath: String) {
         if ((activeEngine != null || activeGgufEngine != null) && loadedModelId == modelId) return
         val modelFile = File(modelPath)
@@ -855,7 +1073,7 @@ class NativeLlmManager private constructor(private val appContext: Context) {
                 throw IllegalStateException(ramError)
             }
             val loadStartMs = System.currentTimeMillis()
-            val gguf = GgufInferenceEngine()
+            val gguf = GgufInferenceEngine(appContext.applicationInfo?.nativeLibraryDir)
             val loaded = gguf.loadModel(modelFile, ON_DEVICE_MAX_TOKENS)
             val loadElapsedMs = (System.currentTimeMillis() - loadStartMs).coerceAtLeast(1L)
             com.example.data.diagnostics.AppMetricsTracker.record(
@@ -933,6 +1151,11 @@ class NativeLlmManager private constructor(private val appContext: Context) {
         activeEngine = null
         activeGgufEngine = null
         loadedModelId = null
+        warmedModelId = null
+        // Durante um warmup em curso (PREPARING) o estado é conduzido por warmUp().
+        if (_warmupState.value == NativeWarmupState.READY) {
+            _warmupState.value = NativeWarmupState.IDLE
+        }
         activeBackendName = "Não carregado"
     }
 
@@ -1004,6 +1227,51 @@ class NativeLlmManager private constructor(private val appContext: Context) {
         internal const val ON_DEVICE_MAX_INPUT_TOKENS = 1536
         internal const val DEFAULT_NATIVE_OUTPUT_TOKENS = 512
         private const val CHARS_PER_TOKEN_ESTIMATE = 3.5
+
+        /**
+         * Mensagem entregue a `onComplete(false, ...)` de [importLocalModel] quando a importação é
+         * cancelada (central de tarefas ou botão do card); distingue cancelamento de falha.
+         */
+        const val IMPORT_CANCELLED_MESSAGE = "Importação cancelada."
+
+        /** Prompt fixo e curto do warmup (P3 / ADR 0058); a saída é descartada. */
+        internal const val WARMUP_SYSTEM_PROMPT = "Você é um tutor de idiomas. Responda de forma breve."
+        internal const val WARMUP_USER_PROMPT = "Olá"
+        internal const val WARMUP_MAX_TOKENS = 1
+
+        /**
+         * Estado final de um warmup (função pura, testável na JVM). Só é [NativeWarmupState.READY] se o
+         * modelo aquecido ainda for o ativo; troca de modelo durante o warmup -> [NativeWarmupState.IDLE]
+         * (permite novo warmup para o novo modelo); falha com o mesmo modelo -> [NativeWarmupState.FAILED].
+         * Nunca retorna [NativeWarmupState.PREPARING].
+         */
+        internal fun resolveWarmupTerminalState(
+            warmedModelId: String,
+            activeModelIdAtEnd: String?,
+            outcome: WarmupOutcome
+        ): NativeWarmupState = when {
+            activeModelIdAtEnd != warmedModelId -> NativeWarmupState.IDLE
+            outcome == WarmupOutcome.SUCCEEDED -> NativeWarmupState.READY
+            else -> NativeWarmupState.FAILED
+        }
+
+        /**
+         * `true` quando um warmup que não resultou em READY deve ser repetido para o NOVO modelo ativo:
+         * o modelo ativo mudou durante a tentativa, o estado voltou a IDLE e ainda há tentativas.
+         * A verificação de provedor NATIVE fica a cargo do chamador (`LLMManager.warmUpNativeModel`).
+         */
+        internal fun shouldRetryWarmUpForNewModel(
+            modelIdBefore: String?,
+            modelIdAfter: String?,
+            stateAfter: NativeWarmupState,
+            attemptsSoFar: Int,
+            maxAttempts: Int = MAX_WARMUP_ATTEMPTS
+        ): Boolean = attemptsSoFar < maxAttempts &&
+            modelIdAfter != null &&
+            modelIdAfter != modelIdBefore &&
+            stateAfter == NativeWarmupState.IDLE
+
+        internal const val MAX_WARMUP_ATTEMPTS = 2
 
         internal fun selectPreferredAssetFromHfTree(
             spec: NativeLlmModelSpec,
@@ -1314,7 +1582,7 @@ class NativeLlmManager private constructor(private val appContext: Context) {
             return if (availableRamBytes < requiredBytes) {
                 "RAM livre insuficiente para carregar este modelo GGUF " +
                     "(disponível: ${formatBytes(availableRamBytes)}, estimado necessário: ${formatBytes(requiredBytes)}). " +
-                    "Feche outros aplicativos ou use uma quantização menor (ex: Q4_K_M)."
+                    "Feche outros aplicativos ou use uma quantização menor (ex: Q4_0, mais rápido em ARM, ou Q4_K_M)."
             } else {
                 null
             }

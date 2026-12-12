@@ -920,7 +920,7 @@ O levantamento de requisitos para a **Etapa 9 (Motor FSRS-4.5 Real, Integridade 
 ### Decisões Consolidadas do `/discover` (`E59 → E60 → E61`, 05/12/2026)
 - **C1 (`a`):** Topo da Conversa unifica `"20 palavras"` + `"Resumo"` no botão `"Sessão"` (sheet de abas `Palavras | Resumo`); `⚙` vira popover flutuante apenas com ações do chat (`🎧 Foco Auditivo`, `Pedir Dica`), removendo `Velocidade` da Conversa.
 - **C2 (`a`):** Toque direto em cada parágrafo da resposta do tutor alterna a tradução apenas daquele parágrafo (sem conflitar com clique em palavra), mantendo `👁` global no topo e `ai_toggle_translation_<id>` no menu overflow.
-- **C3 (`a`):** Mini-tabuleiro Tetris (`~96dp`) visível por padrão no topo quando há idioma ativo e tabuleiro pronto, ocultável em 1 toque (`chat_tetris_toggle_btn`).
+- **C3 (`a`):** Mini-tabuleiro Tetris (`~96dp`) visível por padrão no topo quando há idioma ativo e tabuleiro pronto, ocultável em 2 toques pelo `+` do composer → sheet "Ferramentas da sessão" → linha `chat_tetris_toggle_btn` (P15: o toggle saiu do cabeçalho; a linha continua habilitada para desligar mesmo sem idioma de estudo).
 - **G1 (`a`):** Tokens semânticos da paleta Tetris em `LexiDesignTokens.kt` adaptados aos 6 temas, preservando `scripts/check_design.sh = 0`.
 - **C4 (`a`, E60):** Autodetecção de chave API usa prefixo só como prioridade (`AIza`/`AQ.`, `sk-or-`, `sk-ant-`, `gsk_`, `xai-`, `sk-`) e valida por `GET /models` em paralelo se ambíguo, com opção `"Servidor próprio (URL)"`.
 - **E1 (`a`, E61):** Backup local (`LocalBackupManager`) inclui progresso do Tetris + cache de cards enriquecidos (`word_card_cache`).

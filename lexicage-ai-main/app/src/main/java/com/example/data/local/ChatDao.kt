@@ -256,6 +256,13 @@ interface MensagemDao {
     @Query("UPDATE mensagens SET analysisStatus = :status WHERE id = :id")
     suspend fun updateAnalysisStatus(id: String, status: String)
 
+    /**
+     * C5: a Fase 2 marca `PENDING` e só conclui ao fim da coroutine. Se o processo morrer no meio,
+     * a mensagem ficaria sem análise e sem botão "Tentar análise" para sempre. Chamado no boot.
+     */
+    @Query("UPDATE mensagens SET analysisStatus = 'FAILED' WHERE analysisStatus = 'PENDING'")
+    suspend fun failOrphanPendingAnalyses(): Int
+
     @Query(
         "UPDATE mensagens SET bonusWordsJson = :bonusWordsJson, replyTranslation = :replyTranslation, " +
             "mainTipText = :mainTipText, suggestedVocabJson = :suggestedVocabJson, " +

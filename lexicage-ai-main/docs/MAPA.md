@@ -9,7 +9,10 @@
 | :--- | :---: | :--- | :--- |
 | `MainActivity` | `ui` | [`app/src/main/java/com/example/MainActivity.kt`](../app/src/main/java/com/example/MainActivity.kt) | Host Activity, navegação principal, permissões SAF/áudio, deep-links e ciclo de memória |
 | `BaseViewModel` | `ui` | [`app/src/main/java/com/example/ui/BaseViewModel.kt`](../app/src/main/java/com/example/ui/BaseViewModel.kt) | Estado global do app, fluxos Chat/Léxico/Idiomas/FSRS, anexos múltiplos e guarda de idioma |
-| `ConversaScreen` | `ui` | [`app/src/main/java/com/example/ui/ConversaScreen.kt`](../app/src/main/java/com/example/ui/ConversaScreen.kt) | Tela de conversa com tutor, streaming, traduções, anexos N:N e shadowing inline |
+| `ConversaScreen` | `ui` | [`app/src/main/java/com/example/ui/ConversaScreen.kt`](../app/src/main/java/com/example/ui/ConversaScreen.kt) | Orquestrador da aba Conversa: estado de painéis (`ChatActiveOverlay`, 1 por vez), foco IME, Tetris de vocabulário e montagem de composer, lista e overlays |
+| `ConversaComposer` | `ui` | [`app/src/main/java/com/example/ui/ConversaComposer.kt`](../app/src/main/java/com/example/ui/ConversaComposer.kt) | Composer em 2 andares (`ChatInputBar`), menções `@`, sugestões iniciais, metas diárias e card SRS pós-turno |
+| `ConversaMessageList` | `ui` | [`app/src/main/java/com/example/ui/ConversaMessageList.kt`](../app/src/main/java/com/example/ui/ConversaMessageList.kt) | Timeline de mensagens (`ChatMessageList`), balões tutor/usuário, streaming, espelho bilíngue e spans de palavras clicáveis |
+| `ConversaOverlays` | `ui` | [`app/src/main/java/com/example/ui/ConversaOverlays.kt`](../app/src/main/java/com/example/ui/ConversaOverlays.kt) | Cabeçalho compacto, sheet de sessão, dicas de resposta, balão-gota de palavra, edição/reenvio e modal de idioma do documento |
 | `LexicoScreen` | `ui` | [`app/src/main/java/com/example/ui/LexicoScreen.kt`](../app/src/main/java/com/example/ui/LexicoScreen.kt) | Léxico por idioma, fila otimista de revisão rápida e acesso ao Palácio |
 | `AjustesScreen` | `ui` | [`app/src/main/java/com/example/ui/AjustesScreen.kt`](../app/src/main/java/com/example/ui/AjustesScreen.kt) | Ajustes categorizados (IA, Idiomas, Voz, Backup, Diagnóstico) |
 | `WritingLabScreen` | `ui` | [`app/src/main/java/com/example/ui/screens/WritingLabScreen.kt`](../app/src/main/java/com/example/ui/screens/WritingLabScreen.kt) | Laboratório de escrita manuscrita e ditado por idioma |
@@ -64,7 +67,12 @@ flowchart LR
     MainActivity --> BaseViewModel
     MainActivity --> LexiLanguageDrawerSelector
     AjustesScreen --> LexiLanguageDrawerSelector
-    ConversaScreen --> LexiLanguageDrawerSelector
+    ConversaScreen --> ConversaComposer
+    ConversaScreen --> ConversaMessageList
+    ConversaScreen --> ConversaOverlays
+    ConversaOverlays --> LexiLanguageDrawerSelector
+    ConversaOverlays --> WordDropPopover
+    WritingLabViewModel --> VoiceConversationManager
     BaseViewModel --> ChatRepository
     BaseViewModel --> VocabularyRepository
     BaseViewModel --> StudyLanguageSettings
@@ -88,3 +96,14 @@ flowchart LR
     DailyReviewReminderWorker --> LexiCageDatabase
     PluginRegistry --> LexiCoreBridge
 ```
+
+## Símbolos da Conversa por Arquivo
+
+A antiga `ConversaScreen.kt` monolítica foi dividida em quatro arquivos do pacote `com.example.ui`. Ao procurar um símbolo da aba Conversa, use a tabela abaixo (verificada por `grep` nas declarações atuais).
+
+| Arquivo | Símbolos principais |
+| :--- | :--- |
+| [`ConversaScreen.kt`](../app/src/main/java/com/example/ui/ConversaScreen.kt) | `ConversaScreen`, `ChatActiveOverlay`, `LayoutCoordsRef`; integra Tetris (`rememberTetrisLiquidState`, `VocabTetrisMiniStrip`, `VocabTetrisExpandedSheet`) |
+| [`ConversaComposer.kt`](../app/src/main/java/com/example/ui/ConversaComposer.kt) | `ChatInputBar`, `ChatComposerSendButton`, `ChatMentionSuggestions`, `ChatPostTurnSrsSection`, `ChatDailyTargetsStrip`, `ChatStarterSuggestion`, `DefaultChatStarterSuggestions`, `ChatStarterSuggestionChips` |
+| [`ConversaMessageList.kt`](../app/src/main/java/com/example/ui/ConversaMessageList.kt) | `ChatMessageList`, `ChatEmptyState`, `AiMessageBubble`, `AiMessageTextContent`, `AiMessageFooterActions`, `AiCopyActionButton`, `UserMessageBubble`, `StreamingReplySlot`, `StreamingTutorBubble`, `ThinkingTutorBubble`, `ThinkingStatusRow`, `TutorAvatarHeader`, `TutorDisclosurePill`, `SrsInlineActionButton`, `BonusWordFlowRow`, `ChatStreamAutoFollow`, `TutorTab`, `MessageWordSpan`, `resolveMessageWordSpans`, `buildBilingualMirrorBlocks`, `previewFsrsIntervalLabel`, `computeUserWordFrequencies` |
+| [`ConversaOverlays.kt`](../app/src/main/java/com/example/ui/ConversaOverlays.kt) | `ChatCompactHeaderBar`, `ChatSessionSheet`, `ChatReplyHintsSheet`, `ChatWordDropOverlay` (abre `WordDropPopover`), `ChatEditResubmitDialog`, `ChatDocLanguageModal` (usa `LexiLanguageDrawerSelector`) |

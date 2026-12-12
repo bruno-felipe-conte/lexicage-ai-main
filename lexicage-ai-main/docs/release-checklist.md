@@ -44,6 +44,42 @@
 
 ---
 
+## 2b. Publicação Play Store — pendências (relatório de análise 2026-12-12, itens PUB/S)
+
+Itens que **dependem do usuário** (não automatizáveis pelo código):
+
+- [ ] **Keystore de upload** (`upload-keystore.jks`, fora do repositório). Gere uma vez e guarde com backup:
+  ```powershell
+  keytool -genkeypair -v -keystore upload-keystore.jks -alias lexicage-upload -keyalg RSA -keysize 4096 -validity 10000
+  ```
+  Em `~/.gradle/gradle.properties` (nunca no repo): `RELEASE_STORE_FILE=C:/caminho/upload-keystore.jks`,
+  `RELEASE_STORE_PASSWORD=…`, `RELEASE_KEY_ALIAS=lexicage-upload`, `RELEASE_KEY_PASSWORD=…`.
+  O `app/build.gradle.kts` já aplica `signingConfigs.releaseConfig` automaticamente quando essas propriedades existem.
+- [ ] **AAB assinado** (a Play Store exige App Bundle, não APK):
+  ```powershell
+  .\gradlew.bat :app:bundleRelease
+  ```
+  Saída: `app/build/outputs/bundle/release/app-release.aab` + `app/build/outputs/mapping/release/mapping.txt`
+  (enviar o mapping para desofuscar crashes no Play Console). Validar que o R8 ofuscou:
+  `apkanalyzer dex packages app-release.aab` não deve listar `com.example.ui.*` com nomes legíveis.
+- [ ] **Política de privacidade pública**: hospedar `docs/privacy-policy.md` e trocar
+  `PrivacyNotice.PRIVACY_POLICY_URL` (`app/src/main/java/com/example/data/privacy/PrivacyNotice.kt`).
+- [ ] **Data Safety (Play Console)** — declarar: *Mensagens/Outros conteúdos do usuário* e *Áudio* (ditado) — coletados
+  opcionalmente, **não compartilhados pelo desenvolvedor** mas enviados a terceiros escolhidos pelo usuário
+  (provedores de IA BYOK, TTS, conectores); *Dados de uso/Diagnóstico* — opcional (Clarity opt-in); sem anúncios;
+  dados cifrados em trânsito; usuário pode solicitar exclusão (botão "Apagar todos os dados").
+- [ ] **Declaração de IA generativa** (formulário da Console) e botão "Reportar resposta" (pendência Fase 5).
+- [ ] **Assets de loja**: ícone 512×512, feature graphic 1024×500, ≥ 2 screenshots por formato (telefone e tablet 7"/10").
+- [ ] **Classificação IARC** e **público-alvo** (13+ por IA generativa).
+- [ ] **Teste em ≥ 2 aparelhos reais** (1 ARMv8.0 4 GB + 1 ARMv9 8 GB): splash/tema (A2/A3), onboarding (N1),
+  inferência GGUF (SIGILL/OOM só aparecem em hardware), download 16 KB page size.
+- [ ] **Decisão Sherpa-ONNX**: incluir `app/libs/sherpa-onnx*.aar` (+15–30 MB) ou ocultar a opção de voz neural offline.
+
+Itens já cobertos pelo código nesta rodada: `ndkVersion` fixado + `-Wl,-z,max-page-size=16384` (D2), R8 real sem
+keep global + logs removidos em release (S1), aviso inline de terceiros + tela de privacidade (S2), backup com senha
+e sem conversas (S3), "Apagar tudo" apaga credenciais/tokens/diagnóstico/cache TTS (S7), `server.py` com TTS
+autenticado e health mínimo anônimo (S8).
+
 ## 3. Portão Final de Publicação Externa (Exige Aprovação Explícita do Usuário)
 
 - [ ] **Aprovação explícita do usuário (`"aprovado"`)** antes de taguear `v2.8.0` ou publicar externamente.

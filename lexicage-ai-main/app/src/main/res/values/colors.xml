@@ -1,8 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="widget_due_cards_bg">#FBF8F3</color>
-    <color name="widget_due_cards_title">#4E4A43</color>
-    <color name="widget_due_cards_count">#9C4A1A</color>
-    <color name="widget_due_cards_subtitle">#6F6A61</color>
+
+    <!-- Fundo da janela/splash antes do Compose desenhar (evita flash branco no modo escuro).
+         Claro = background do tema padrão Cupertino Pure (ThemeConfig.CUPERTINO_PURE_LIGHT_JSON). -->
+    <color name="app_bg">#FFFFFFFF</color>
+    <!-- A3: fundos de polaridade fixa (iguais em values e values-night) para Theme.MyApplication.Force*. -->
+    <color name="app_bg_light">#FFFFFFFF</color>
+    <color name="app_bg_dark">#FF0B0C0F</color>
+
+    <!-- Widget de cards vencidos alinhado ao tema padrão claro Cupertino Pure:
+         bg = surface, title = textPrimary, count = accent, subtitle = textSecondary. -->
+    <color name="widget_due_cards_bg">#F5F5F7</color>
+    <color name="widget_due_cards_title">#1D1D1F</color>
+    <color name="widget_due_cards_count">#005BBF</color>
+    <color name="widget_due_cards_subtitle">#5E5E63</color>
 </resources>

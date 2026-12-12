@@ -63,6 +63,7 @@ import com.example.ui.ux.LocalLexiHapticsEnabled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.example.ui.theme.chatBody
 
 @Composable
 fun SocraticCageRoleplayWorkspace(
@@ -198,7 +199,7 @@ fun SocraticCageRoleplayWorkspace(
                             Text(
                                 text = speaker,
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.accent
                             )
@@ -220,7 +221,7 @@ fun SocraticCageRoleplayWorkspace(
                         Text(
                             text = line,
                             fontFamily = LexiFonts.Reading,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             lineHeight = 22.sp,
                             color = colors.textPrimary
                         )
@@ -347,7 +348,7 @@ fun SocraticCageRoleplayWorkspace(
 
         statusNotice?.let { notice ->
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 color = colors.warningSoft,
                 border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.45f)),
                 modifier = Modifier
@@ -357,7 +358,7 @@ fun SocraticCageRoleplayWorkspace(
                 Text(
                     text = notice,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )

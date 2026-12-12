@@ -1,3 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- DayNight: este arquivo define a variante clara; values-night/themes.xml define a escura.
+         windowBackground vem de @color/app_bg (qualificado por values/values-night), eliminando
+         o flash branco ao abrir o app no modo escuro. -->
+    <style name="Base.Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:colorBackground">@color/app_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- values-v31 sobrescreve este estilo para acrescentar o fundo da splash screen do Android 12+. -->
+    <style name="Theme.MyApplication" parent="Base.Theme.MyApplication" />
+
+    <!-- A3: polaridade fixa aplicada em MainActivity.onCreate (antes do 1º frame) quando o tema
+         salvo tem polaridade oposta ao sistema e "Seguir sistema" está desligado. -->
+    <style name="Theme.MyApplication.ForceLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg_light</item>
+        <item name="android:colorBackground">@color/app_bg_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Theme.MyApplication.ForceDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg_dark</item>
+        <item name="android:colorBackground">@color/app_bg_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- A2: splash curta com a marca vetorial animada (core-splashscreen). Sem atraso artificial:
+         a splash sai assim que a Activity desenha o 1º frame. -->
+    <style name="Theme.MyApplication.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/app_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_animated</item>
+        <item name="windowSplashScreenAnimationDuration">700</item>
+        <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
+    </style>
 </resources>

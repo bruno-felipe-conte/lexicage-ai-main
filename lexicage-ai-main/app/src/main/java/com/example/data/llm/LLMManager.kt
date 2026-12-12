@@ -40,9 +40,20 @@ class LLMManager(private val context: Context? = null) {
     }
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15L, TimeUnit.SECONDS)
+        // ADR 0058 (P12): provedor fora do ar falha rápido; o 1º chunk SSE tem guarda própria de 8s.
+        .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(25L, TimeUnit.SECONDS)
         .build()
+
+    private fun loadLastWorkingModel(storeKey: String): String? {
+        val ctx = boundAppContext ?: context ?: return null
+        return LlmSettingsRepository.loadLastWorkingModel(ctx, storeKey)
+    }
+
+    private fun saveLastWorkingModel(storeKey: String, model: String) {
+        val ctx = boundAppContext ?: context ?: return
+        LlmSettingsRepository.saveLastWorkingModel(ctx, storeKey, model)
+    }
 
     private val ollamaClient = client.newBuilder()
         .connectTimeout(2L, TimeUnit.SECONDS)
@@ -61,7 +72,9 @@ class LLMManager(private val context: Context? = null) {
                     refreshModelsOn404 = { key ->
                         fetchAvailableGeminiModels(key).getOrDefault(emptyList())
                     },
-                    maxNon404Attempts = 5,
+                    maxNon404Attempts = DEFAULT_MAX_CANDIDATE_MODELS,
+                    lastWorkingModelLoader = ::loadLastWorkingModel,
+                    lastWorkingModelSaver = ::saveLastWorkingModel,
                     onModelAutoSwitched = { workingModel ->
                         val current = latestObservedConfig
                         if (current != null && !current.geminiSelectedModel.equals(workingModel, ignoreCase = true)) {
@@ -73,7 +86,11 @@ class LLMManager(private val context: Context? = null) {
                         }
                     }
                 ),
-                LlmBackend.ID_CUSTOM to OpenAiCompatLlmBackend(client),
+                LlmBackend.ID_CUSTOM to OpenAiCompatLlmBackend(
+                    client = client,
+                    lastWorkingModelLoader = ::loadLastWorkingModel,
+                    lastWorkingModelSaver = ::saveLastWorkingModel
+                ),
                 LlmBackend.ID_OLLAMA to OllamaLlmBackend(ollamaClient),
                 LlmBackend.ID_NATIVE to NativeOnDeviceLlmBackend { boundAppContext ?: context }
             ),
@@ -544,12 +561,14 @@ class LLMManager(private val context: Context? = null) {
         return (listOf(primaryModel) + ranked.take(4) + listOf(
             "gemini-3.5-flash-lite",
             DEFAULT_GEMINI_FALLBACK_MODEL,
-            "gemini-2.5-flash-lite",
-            "gemini-flash-latest",
-            "gemini-2.0-flash"
+            LlmModelDefaults.DEFAULT_GEMINI_ANALYSIS_MODEL,
+            "gemini-flash-latest"
         ))
             .map { it.trim() }
-            .filter { it.isNotBlank() && isTextChatGeminiModel(it) }
+            .filter {
+                it.isNotBlank() && isTextChatGeminiModel(it) &&
+                    (it == primaryModel || !LlmSettingsRepository.isDeprecatedGeminiModel(it))
+            }
             .distinct()
             .take(8)
     }
@@ -559,6 +578,41 @@ class LLMManager(private val context: Context? = null) {
         return runCatching {
             NativeLlmManager.getInstance(ctx).getInstalledModelsCount() > 0
         }.getOrDefault(false)
+    }
+
+    /**
+     * Pré-aquece o motor on-device (P3 / ADR 0058) quando o provedor ativo é NATIVE.
+     * Idempotente e sem execuções paralelas duplicadas (delegado a [NativeLlmManager.warmUp]).
+     */
+    suspend fun warmUpNativeModel(config: LLMConfig = resolveEffectiveConfig()): Boolean {
+        if (config.provider != LLMProvider.NATIVE) return false
+        val ctx = boundAppContext ?: context ?: return false
+        return try {
+            val native = NativeLlmManager.getInstance(ctx)
+            var ready = false
+            var attempts = 0
+            while (attempts < NativeLlmManager.MAX_WARMUP_ATTEMPTS) {
+                val modelBefore = native.activeModelId.value
+                ready = native.warmUp()
+                attempts++
+                if (ready) break
+                // Modelo ativo trocado durante o warmup (estado voltou a IDLE): aquece o novo modelo,
+                // desde que o provedor ainda seja NATIVE.
+                val retry = NativeLlmManager.shouldRetryWarmUpForNewModel(
+                    modelIdBefore = modelBefore,
+                    modelIdAfter = native.activeModelId.value,
+                    stateAfter = native.warmupState.value,
+                    attemptsSoFar = attempts
+                ) && resolveEffectiveConfig().provider == LLMProvider.NATIVE
+                if (!retry) break
+            }
+            ready
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.w(TAG, "Warmup on-device ignorado: ${e.message}")
+            false
+        }
     }
 
     fun isNativeInferenceRunning(): Boolean {
@@ -1000,9 +1054,10 @@ class LLMManager(private val context: Context? = null) {
             system = contextPack.systemInstruction,
             turns = normalizedTurns,
             temperature = 0.6,
-            maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) 700 else 2048,
+            maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) 700 else LlmModelDefaults.CLOUD_MIN_MAX_TOKENS,
             json = true,
-            schema = ContextPackBuilder.buildTutorTurnJsonSchema()
+            schema = ContextPackBuilder.buildTutorTurnJsonSchema(),
+            cloudMaxTokens = LlmModelDefaults.CLOUD_MIN_MAX_TOKENS
         )
 
         when (val res = fallbackChain.run(req, effectiveConfig, order, tutorTimeoutFor(effectiveConfig.provider))) {
@@ -1049,12 +1104,11 @@ class LLMManager(private val context: Context? = null) {
                 roleplayScenarioContext = contextPack.roleplayScenarioContext
             )
         }
-        val phase1Req = LlmRequest(
+        val phase1Req = buildPhase1Request(
             system = phase1System,
-            turns = normalizedTurns,
-            temperature = 0.65,
-            maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) 512 else 2048,
-            json = false
+            normalizedTurns = normalizedTurns,
+            effectiveConfig = effectiveConfig,
+            contextPack = contextPack
         )
         val phase1Res = if (onStreamingChunk != null) {
             fallbackChain.runStream(
@@ -1075,11 +1129,14 @@ class LLMManager(private val context: Context? = null) {
         when (phase1Res) {
             is LlmResult.Fail -> handleTutorFailure(userMessage, contextPack, effectiveConfig, phase1Res.error, phase1Res.backendId)
             is LlmResult.Ok -> {
-                val reply = if (phase1Res.backendId == LlmBackend.ID_NATIVE) {
-                    NativeLlmManager.sanitizeNativeTutorReply(phase1Res.text, lastUserMessage = userMessage)
-                } else {
-                    ThinkTagStreamFilter().let { f -> (f.feed(phase1Res.text) + f.flush()).trim() }
-                }
+                // C2: Markdown cru (`**`, `#`, cercas) nunca chega à bolha nem ao contador de palavras.
+                val reply = MarkdownLite.strip(
+                    if (phase1Res.backendId == LlmBackend.ID_NATIVE) {
+                        NativeLlmManager.sanitizeNativeTutorReply(phase1Res.text, lastUserMessage = userMessage)
+                    } else {
+                        ThinkTagStreamFilter().let { f -> (f.feed(phase1Res.text) + f.flush()).trim() }
+                    }
+                ).trim()
                 if (reply.isBlank()) {
                     handleTutorFailure(userMessage, contextPack, effectiveConfig, LlmError.Parse, phase1Res.backendId)
                 }
@@ -1130,9 +1187,13 @@ class LLMManager(private val context: Context? = null) {
                 isPhase2PedagogicallyIncomplete(firstParsed, skipTranslation)
 
             val finalParsed = if (needsCompletenessRetry) {
+                // ADR 0058 (P12): o retry de completude pede somente os campos que faltaram.
+                val missingFields = missingPhase2Fields(firstParsed, skipTranslation)
+                val retrySystem = analysisSystem +
+                    ContextPackBuilder.buildMissingFieldsRetryInstruction(missingFields)
                 val retryParsed = runCatching {
                     executePhase2AnalysisAttempt(
-                        analysisSystem = analysisSystem,
+                        analysisSystem = retrySystem,
                         analysisUser = analysisUser,
                         tutorReply = tutorReply,
                         userMessage = userMessage,
@@ -1140,7 +1201,8 @@ class LLMManager(private val context: Context? = null) {
                         effectiveConfig = effectiveConfig,
                         order = order,
                         timeoutMs = timeoutMs,
-                        useStructuredJson = false
+                        useStructuredJson = false,
+                        isCompletenessRetry = true
                     )
                 }.getOrNull()
                 if (retryParsed != null) {
@@ -1174,15 +1236,15 @@ class LLMManager(private val context: Context? = null) {
         effectiveConfig: LLMConfig,
         order: List<String>,
         timeoutMs: Long,
-        useStructuredJson: Boolean
+        useStructuredJson: Boolean,
+        isCompletenessRetry: Boolean = false
     ): TutorTurnResult {
-        val phase2Req = LlmRequest(
-            system = analysisSystem,
-            turns = listOf("user" to analysisUser),
-            temperature = 0.2,
-            maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) 700 else 2048,
-            json = useStructuredJson,
-            schema = if (useStructuredJson) ContextPackBuilder.buildTutorAnalysisJsonSchema() else null
+        val phase2Req = buildPhase2Request(
+            analysisSystem = analysisSystem,
+            analysisUser = analysisUser,
+            effectiveConfig = effectiveConfig,
+            useStructuredJson = useStructuredJson,
+            isCompletenessRetry = isCompletenessRetry
         )
         return when (val res = fallbackChain.run(phase2Req, effectiveConfig, order, timeoutMs = timeoutMs)) {
             is LlmResult.Fail -> error("Fase 2 falhou (${res.error})")
@@ -1195,6 +1257,70 @@ class LLMManager(private val context: Context? = null) {
                 }
                 parsed
             }
+        }
+    }
+
+    /**
+     * Requisição da Fase 1 (ADR 0058):
+     * - NATIVE: maxTokens conforme o tamanho de resposta (SHORT 160 / MEDIUM 220 / LONG 400);
+     * - nuvem: mantém `maxTokens >= 2048` (AGENTS.md), inclusive se o NATIVE cair para a nuvem (`cloudMaxTokens`);
+     * - `thinkingBudget = 0`, aplicado pelo backend Gemini somente à allowlist [GeminiThinkingPolicy].
+     */
+    private fun buildPhase1Request(
+        system: String,
+        normalizedTurns: List<Pair<String, String>>,
+        effectiveConfig: LLMConfig,
+        contextPack: ContextPack
+    ): LlmRequest = LlmRequest(
+        system = system,
+        turns = normalizedTurns,
+        temperature = 0.65,
+        maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) {
+            nativePhase1MaxTokens(contextPack.responseLength)
+        } else {
+            LlmModelDefaults.CLOUD_MIN_MAX_TOKENS
+        },
+        json = false,
+        thinkingBudget = PHASE1_THINKING_BUDGET,
+        cloudMaxTokens = LlmModelDefaults.CLOUD_MIN_MAX_TOKENS
+    )
+
+    /**
+     * Requisição da Fase 2 (ADR 0058): usa o modelo de análise (Gemini) quando configurado e
+     * mantém `maxTokens >= 2048` em nuvem; on-device o retry de completude usa 512 tokens.
+     */
+    private fun buildPhase2Request(
+        analysisSystem: String,
+        analysisUser: String,
+        effectiveConfig: LLMConfig,
+        useStructuredJson: Boolean,
+        isCompletenessRetry: Boolean = false
+    ): LlmRequest = LlmRequest(
+        system = analysisSystem,
+        turns = listOf("user" to analysisUser),
+        temperature = 0.2,
+        maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) {
+            if (isCompletenessRetry) NATIVE_PHASE2_RETRY_MAX_TOKENS else NATIVE_PHASE2_MAX_TOKENS
+        } else {
+            LlmModelDefaults.CLOUD_MIN_MAX_TOKENS
+        },
+        json = useStructuredJson,
+        schema = if (useStructuredJson) ContextPackBuilder.buildTutorAnalysisJsonSchema() else null,
+        geminiModelOverride = effectiveConfig.resolvedGeminiAnalysisModel(),
+        cloudMaxTokens = LlmModelDefaults.CLOUD_MIN_MAX_TOKENS
+    )
+
+    /** Campos pedagógicos ausentes na 1ª tentativa da Fase 2 (base do retry focado). */
+    private fun missingPhase2Fields(
+        parsed: TutorTurnResult,
+        skipTranslation: Boolean
+    ): List<String> = buildList {
+        // Espelha isPhase2PedagogicallyIncomplete: tradução ausente e/ou glossário+dica+feedback ausentes.
+        if (!skipTranslation && parsed.replyTranslation.isBlank()) add("reply_translation")
+        if (parsed.newWords.isEmpty() && parsed.grammarTip == null && parsed.usageFeedback.isBlank()) {
+            add("new_words")
+            add("grammar_tip")
+            add("usage_feedback")
         }
     }
 
@@ -1271,19 +1397,19 @@ class LLMManager(private val context: Context? = null) {
                 roleplayScenarioContext = contextPack.roleplayScenarioContext
             )
         }
-        val phase1Req = LlmRequest(
+        val phase1Req = buildPhase1Request(
             system = phase1System,
-            turns = normalizedTurns,
-            temperature = 0.65,
-            maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) 512 else 2048,
-            json = false
+            normalizedTurns = normalizedTurns,
+            effectiveConfig = effectiveConfig,
+            contextPack = contextPack
         )
 
         val phase1Res = fallbackChain.runStream(
             req = phase1Req,
             cfg = effectiveConfig,
             order = order,
-            timeoutMs = GLOBAL_TUTOR_TIMEOUT_MS,
+            // C12: mesmo timeout por provedor do caminho principal (NATIVE precisa de mais que 45 s).
+            timeoutMs = tutorTimeoutFor(effectiveConfig.provider),
             onAccumulatedText = onStreamingChunk
         )
 
@@ -1295,18 +1421,24 @@ class LLMManager(private val context: Context? = null) {
                 } else {
                     ThinkTagStreamFilter().let { f -> (f.feed(phase1Res.text) + f.flush()).trim() }
                 }.ifBlank { phase1Res.text.trim() }
+                if (effectiveConfig.provider == LLMProvider.NATIVE && !effectiveConfig.onDevicePhase2Enabled) {
+                    // ADR 0058: Fase 2 on-device é opt-in (libera o motor local logo após a Fase 1).
+                    return TutorTurnResult(
+                        replyText = replyText,
+                        verdicts = emptyList(),
+                        rollingSummary = contextPack.rollingSummary
+                    ) to phase1Res.label
+                }
                 val (analysisSystem, analysisUser) = ContextPackBuilder.buildAnalysisPrompt(
                     userMessage = userMessage,
                     tutorReply = replyText,
                     contextPack = contextPack
                 )
-                val phase2Req = LlmRequest(
-                    system = analysisSystem,
-                    turns = listOf("user" to analysisUser),
-                    temperature = 0.2,
-                    maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) 700 else 2048,
-                    json = true,
-                    schema = ContextPackBuilder.buildTutorAnalysisJsonSchema()
+                val phase2Req = buildPhase2Request(
+                    analysisSystem = analysisSystem,
+                    analysisUser = analysisUser,
+                    effectiveConfig = effectiveConfig,
+                    useStructuredJson = true
                 )
                 val phase2Res = fallbackChain.run(
                     req = phase2Req,
@@ -1917,9 +2049,25 @@ class LLMManager(private val context: Context? = null) {
 
     companion object {
         private const val TAG = "LLMManager"
-        const val DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-2.5-flash"
+        /** Alias histórico: a fonte única é [LlmModelDefaults.DEFAULT_GEMINI_MODEL] (ADR 0058). */
+        const val DEFAULT_GEMINI_FALLBACK_MODEL = LlmModelDefaults.DEFAULT_GEMINI_MODEL
         private const val GLOBAL_TUTOR_TIMEOUT_MS = 45_000L
         private const val NATIVE_TUTOR_TIMEOUT_MS = 120_000L
+        private const val CONNECT_TIMEOUT_SECONDS = 5L
+
+        /** Fase 1 sem raciocínio (aplicado só à allowlist de [GeminiThinkingPolicy]). */
+        internal const val PHASE1_THINKING_BUDGET = 0
+
+        internal const val NATIVE_PHASE2_MAX_TOKENS = 700
+        internal const val NATIVE_PHASE2_RETRY_MAX_TOKENS = 512
+
+        /** Orçamento de saída on-device da Fase 1 por tamanho de resposta (P5 / ADR 0058). Nunca usado em nuvem. */
+        internal fun nativePhase1MaxTokens(responseLength: com.example.core.study.ResponseLength): Int =
+            when (responseLength) {
+                com.example.core.study.ResponseLength.SHORT -> 160
+                com.example.core.study.ResponseLength.MEDIUM -> 220
+                com.example.core.study.ResponseLength.LONG -> 400
+            }
 
         fun buildLocalHeuristicTitle(
             userMessage: String,
@@ -2041,6 +2189,39 @@ class LLMManager(private val context: Context? = null) {
 
         fun loadPersistedConfig(context: Context): LLMConfig? {
             return LlmSettingsRepository.load(context)
+        }
+
+        private val configWriteLock = Any()
+
+        /**
+         * Setter sem ViewModel (presets): define o modelo da Fase 2 (análise) sobre a configuração
+         * efetiva atual, persiste via [LlmSettingsRepository] e atualiza o cache [latestObservedConfig].
+         * `null`/em branco/descontinuado volta a [LlmModelDefaults.DEFAULT_GEMINI_ANALYSIS_MODEL].
+         *
+         * @return a configuração resultante, ou `null` se nenhum contexto foi vinculado ([bindContext]).
+         */
+        fun setAnalysisModel(model: String?): LLMConfig? {
+            val ctx = boundAppContext ?: return null
+            return synchronized(configWriteLock) {
+                val updated = LlmSettingsRepository.setAnalysisModel(ctx, model, base = resolveEffectiveConfig())
+                latestObservedConfig = updated
+                updated
+            }
+        }
+
+        /**
+         * Setter sem ViewModel (presets): liga/desliga a Fase 2 on-device sobre a configuração efetiva
+         * atual, persiste via [LlmSettingsRepository] e atualiza o cache [latestObservedConfig].
+         *
+         * @return a configuração resultante, ou `null` se nenhum contexto foi vinculado ([bindContext]).
+         */
+        fun setOnDevicePhase2Enabled(enabled: Boolean): LLMConfig? {
+            val ctx = boundAppContext ?: return null
+            return synchronized(configWriteLock) {
+                val updated = LlmSettingsRepository.setOnDevicePhase2Enabled(ctx, enabled, base = resolveEffectiveConfig())
+                latestObservedConfig = updated
+                updated
+            }
         }
 
         fun resolveEffectiveConfig(): LLMConfig {

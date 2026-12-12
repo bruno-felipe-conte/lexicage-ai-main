@@ -29,6 +29,7 @@ import com.example.model.ThemeConfig
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import androidx.compose.material3.MaterialTheme
 
 /**
  * Barra unificada de avaliação SRS (Errei / Difícil / Lembrei / Fácil) com intervalo previsto
@@ -106,7 +107,7 @@ fun SrsRatingBar(
                     Text(
                         text = if (isSuggested) "★ $label" else label,
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (rating == FSRSRating.GOOD || isSuggested) FontWeight.Bold else FontWeight.SemiBold,
                         color = contentColor,
                         maxLines = 1,
@@ -116,7 +117,7 @@ fun SrsRatingBar(
                         Text(
                             text = interval,
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = contentColor.copy(alpha = 0.88f),
                             maxLines = 1

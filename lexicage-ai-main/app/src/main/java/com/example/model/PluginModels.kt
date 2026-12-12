@@ -121,8 +121,37 @@ data class FSRSCard(
     val buriedUntilEpochDay: Long = 0L,
     val isIgnored: Boolean = false,
     val mnemonicText: String = "",
-    val sourceOrigin: String = "DOCUMENT"
-)
+    val sourceOrigin: String = "DOCUMENT",
+    /** PL4a: documento de origem do lema (deck "Desta conversa"). */
+    val documentoId: String = ""
+) {
+    /**
+     * PL2: card extraído ainda não enriquecido (tradução = a própria palavra ou frase placeholder).
+     * Nos modos Reverso, Contexto e Escrita a resposta estaria na pergunta — esses cards saem da fila.
+     */
+    val isPlaceholderTranslation: Boolean
+        get() = translation.isBlank() ||
+            translation.trim().equals(lemma.trim(), ignoreCase = true) ||
+            exampleSentence.startsWith("Praticar o termo", ignoreCase = true) ||
+            exampleSentence.startsWith("Termo em estudo:", ignoreCase = true)
+}
+
+/**
+ * PL4a: contexto com que um plugin foi aberto a partir do chat (`@plugin`, "+", top bar).
+ * Permite ao workspace oferecer o recorte "Desta conversa" em vez do léxico global.
+ */
+@Immutable
+data class PluginLaunchContext(
+    val conversaId: String? = null,
+    val documentIds: Set<String> = emptySet(),
+    val documentTitle: String? = null
+) {
+    val hasDocuments: Boolean get() = documentIds.isNotEmpty()
+}
+
+/** Modos em que um card placeholder (PL2) não pode ser estudado. */
+val FSRSStudyMode.requiresRealTranslation: Boolean
+    get() = this == FSRSStudyMode.REVERSE || this == FSRSStudyMode.CONTEXT || this == FSRSStudyMode.SPELLING
 
 /**
  * Turn of Dialoghi Contextual Simulation

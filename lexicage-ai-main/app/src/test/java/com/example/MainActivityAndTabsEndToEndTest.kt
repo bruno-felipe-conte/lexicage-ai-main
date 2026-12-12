@@ -36,20 +36,28 @@ class MainActivityAndTabsEndToEndTest {
         activityRule.waitForIdle()
         activityRule.onNodeWithTag("conversa_text_input").assertIsDisplayed()
         activityRule.onNodeWithTag("conversa_text_input").performTextInput("Buon giorno! Come stai oggi?")
-        activityRule.onNodeWithTag("chat_audio_controls_toggle").performClick()
+        // Foco Auditivo liga/desliga pelo sheet "Ferramentas da sessão" (aberto/fechado pelo "+" do composer)
+        activityRule.onNodeWithTag("chat_session_tools_button").performClick()
         activityRule.waitForIdle()
-        activityRule.onNodeWithTag("auditory_focus_toggle").performClick()
+        activityRule.onNodeWithTag("auditory_focus_toggle").performScrollTo().performClick()
         activityRule.waitForIdle()
-        activityRule.onNodeWithTag("chat_audio_controls_toggle").performClick()
+        activityRule.onNodeWithTag("chat_session_tools_button").performClick()
         activityRule.waitForIdle()
-        activityRule.onNodeWithTag("auditory_focus_toggle").performClick()
+        activityRule.onNodeWithTag("chat_session_tools_button").performClick()
+        activityRule.waitForIdle()
+        activityRule.onNodeWithTag("auditory_focus_toggle").performScrollTo().performClick()
+        activityRule.waitForIdle()
+        activityRule.onNodeWithTag("chat_session_tools_button").performClick()
         activityRule.waitForIdle()
         activityRule.onNodeWithTag("conversa_send_button").performClick()
         activityRule.waitForIdle()
 
-        // 2. Escrita tab
+        // 2. Escrita (P13: sub-aba da Biblioteca) — Drawer -> Biblioteca -> sub-aba Escrita
         activityRule.onNodeWithTag("chat_sessions_button").performClick()
         activityRule.waitForIdle()
+        activityRule.onNodeWithTag("tab_button_lexico").performClick()
+        activityRule.waitForIdle()
+        activityRule.onNodeWithTag("biblioteca_subtab_control").assertIsDisplayed()
         activityRule.onNodeWithTag("tab_button_escrita").performClick()
         activityRule.waitForIdle()
 
@@ -76,6 +84,9 @@ class MainActivityAndTabsEndToEndTest {
         activityRule.waitForIdle()
         activityRule.onNodeWithTag("tab_button_ajustes").performClick()
         activityRule.waitForIdle()
+        // P13: Você preserva a sub-aba (vinha de Ferramentas/Plugins); seleciona a sub-aba Ajustes.
+        activityRule.onNodeWithTag("voce_subtab_ajustes").performClick()
+        activityRule.waitForIdle()
         activityRule.onNodeWithTag("settings_category_ai").performScrollTo().performClick()
         activityRule.waitForIdle()
         activityRule.onNodeWithTag("open_native_catalog_btn").performScrollTo().performClick()
@@ -89,10 +100,20 @@ class MainActivityAndTabsEndToEndTest {
         activityRule.onNodeWithTag("settings_category_back_btn").performClick()
         activityRule.waitForIdle()
 
-        // 5. Return to Léxico tab
+        // 5. Return to Léxico tab (Biblioteca abre no Léxico; a sub-aba Léxico também está acessível)
         activityRule.onNodeWithTag("chat_sessions_button").performClick()
         activityRule.waitForIdle()
         activityRule.onNodeWithTag("tab_button_lexico").performClick()
         activityRule.waitForIdle()
+        activityRule.onNodeWithTag("biblioteca_subtab_lexico").performClick()
+        activityRule.waitForIdle()
+        activityRule.onNodeWithTag("top_bar_pareto_coverage_section").assertIsDisplayed()
+
+        // 6. Back em qualquer destino que não seja a Conversa volta para a Conversa (home)
+        activityRule.runOnUiThread {
+            activityRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        activityRule.waitForIdle()
+        activityRule.onNodeWithTag("conversa_text_input").assertIsDisplayed()
     }
 }

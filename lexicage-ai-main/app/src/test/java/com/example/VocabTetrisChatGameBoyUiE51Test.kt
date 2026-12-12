@@ -7,11 +7,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import com.example.data.AppLanguage
@@ -121,10 +126,18 @@ class VocabTetrisChatGameBoyUiE51Test {
         }
         composeRule.waitForIdle()
 
-        // RF-193: Mini-tabuleiro visível por padrão no topo (~96dp); sheet fechado até toque
+        // RF-193: Mini-tabuleiro visível por padrão no topo (~96dp); sheet fechado até toque.
+        // O toggle do Tetris vive no sheet "Ferramentas da sessão" (aberto pelo "+" do composer).
         val toggleBtn = composeRule.onNodeWithTag("chat_tetris_toggle_btn")
-        toggleBtn.assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        toggleBtn.performScrollTo().assertIsDisplayed()
+        // A linha do sheet expõe o estado liga/desliga (toggleableState) para TalkBack.
+        toggleBtn.assertIsOn()
         assertTrue(toggleBtn.getUnclippedBoundsInRoot().height >= 47.9.dp)
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("chat_tetris_toggle_btn").fetchSemanticsNodes().isEmpty())
         val miniStrip = composeRule.onNodeWithTag("tetris_mini_board_trigger")
         miniStrip.assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("tetris_expanded_sheet").fetchSemanticsNodes().isEmpty())
@@ -152,14 +165,63 @@ class VocabTetrisChatGameBoyUiE51Test {
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithTag("tetris_expanded_sheet").fetchSemanticsNodes().isEmpty())
 
-        toggleBtn.performClick() // alterna para TRANSLUCENT_CHAT no mock acima
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        toggleBtn.performScrollTo().performClick() // alterna para TRANSLUCENT_CHAT no mock acima
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tetris_translucent_backdrop").assertIsDisplayed()
         composeRule.onNodeWithTag("tetris_vertical_fade_overlay").assertIsDisplayed()
 
-        toggleBtn.performClick() // desliga o Tetris completamente
+        toggleBtn.performScrollTo().assertIsOn()
+        toggleBtn.performClick() // desliga o Tetris completamente (sheet segue aberto)
         composeRule.waitForIdle()
+        toggleBtn.performScrollTo().assertIsOff()
         assertTrue(composeRule.onAllNodesWithTag("tetris_mini_board_trigger").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun tetrisLigadoSemIdiomaDeEstudo_continuaDesligavelPeloSheet() {
+        var enabled by mutableStateOf(true)
+        var toggleCalls = 0
+        composeRule.setContent {
+            MyApplicationTheme(themeConfig = ThemeConfig.Default) {
+                ConversaScreen(
+                    dailySlots = emptyList(),
+                    messages = emptyList(),
+                    isListening = false,
+                    isHandsFree = false,
+                    speechRate = 1.0f,
+                    theme = ThemeConfig.Default,
+                    currentLanguage = AppLanguage.PT,
+                    targetLanguage = null,
+                    activeSessionTargetLanguage = null,
+                    onSpeechRateChange = {},
+                    onToggleHandsFree = {},
+                    onToggleListening = {},
+                    onSendMessage = {},
+                    onSpeakText = {},
+                    onAskHint = {},
+                    isTetrisEnabled = enabled,
+                    onToggleTetris = {
+                        toggleCalls++
+                        enabled = !enabled
+                    },
+                    onTapTetrisWord = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        // Sem idioma de estudo o Tetris ligado ainda precisa poder ser DESLIGADO (único controle).
+        val toggleBtn = composeRule.onNodeWithTag("chat_tetris_toggle_btn")
+        toggleBtn.performScrollTo().assertIsEnabled().assertIsOn()
+        toggleBtn.performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, toggleCalls)
+        // Já desligado e sem idioma: ligar fica indisponível até escolher um idioma.
+        toggleBtn.performScrollTo().assertIsOff().assertIsNotEnabled()
     }
 
     @Test

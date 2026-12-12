@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
@@ -51,6 +53,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -84,10 +87,13 @@ import com.example.data.analytics.lexiClarityMask
 import com.example.data.language.LanguagePresetRegistry
 import com.example.data.local.Conversa
 import com.example.model.ThemeConfig
+import com.example.ui.AppDestination
 import com.example.ui.screens.iconForPlugin
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 val PERMANENT_DRAWER_MIN_WIDTH_DP = 840.dp
 val DRAWER_PANEL_WIDTH_DP = 280.dp
@@ -138,9 +144,75 @@ fun filterConversasForDrawer(
     }
 }
 
+/** Faixas de recência do histórico do drawer (P13): Hoje / Ontem / 7 dias / Mais antigas. */
+@Immutable
+enum class DrawerRecencyBucket(val i18nKey: String, val fallbackLabel: String, val testTag: String) {
+    TODAY("drawer_bucket_today", "Hoje", "drawer_bucket_today"),
+    YESTERDAY("drawer_bucket_yesterday", "Ontem", "drawer_bucket_yesterday"),
+    LAST_7_DAYS("drawer_bucket_last7", "Últimos 7 dias", "drawer_bucket_last7"),
+    OLDER("drawer_bucket_older", "Mais antigas", "drawer_bucket_older")
+}
+
+/** Início (00:00 local) do dia de [nowMs] deslocado em [daysAgo] dias. */
+private fun startOfLocalDayMs(nowMs: Long, daysAgo: Int, timeZone: java.util.TimeZone): Long {
+    val cal = java.util.Calendar.getInstance(timeZone)
+    cal.timeInMillis = nowMs
+    cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+    cal.set(java.util.Calendar.MINUTE, 0)
+    cal.set(java.util.Calendar.SECOND, 0)
+    cal.set(java.util.Calendar.MILLISECOND, 0)
+    if (daysAgo != 0) cal.add(java.util.Calendar.DAY_OF_YEAR, -daysAgo)
+    return cal.timeInMillis
+}
+
+/** Faixa de recência de um instante [timestampMs] em relação a [nowMs] (dias do calendário local). */
+fun drawerRecencyBucketOf(
+    timestampMs: Long,
+    nowMs: Long = System.currentTimeMillis(),
+    timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+): DrawerRecencyBucket {
+    val today = startOfLocalDayMs(nowMs, 0, timeZone)
+    val yesterday = startOfLocalDayMs(nowMs, 1, timeZone)
+    val weekAgo = startOfLocalDayMs(nowMs, 6, timeZone)
+    return when {
+        timestampMs >= today -> DrawerRecencyBucket.TODAY
+        timestampMs >= yesterday -> DrawerRecencyBucket.YESTERDAY
+        timestampMs >= weekAgo -> DrawerRecencyBucket.LAST_7_DAYS
+        else -> DrawerRecencyBucket.OLDER
+    }
+}
+
+/**
+ * Agrupa conversas por recência (`atualizadaEm`), na ordem Hoje → Mais antigas, preservando a
+ * ordem original dentro de cada faixa e omitindo faixas vazias.
+ */
+fun groupConversasByRecency(
+    conversas: List<Conversa>,
+    nowMs: Long = System.currentTimeMillis(),
+    timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+): List<Pair<DrawerRecencyBucket, List<Conversa>>> {
+    if (conversas.isEmpty()) return emptyList()
+    val grouped = conversas.groupBy { drawerRecencyBucketOf(it.atualizadaEm, nowMs, timeZone) }
+    return DrawerRecencyBucket.values().mapNotNull { bucket ->
+        grouped[bucket]?.takeIf { it.isNotEmpty() }?.let { bucket to it }
+    }
+}
+
 /**
  * Conteúdo principal do Navigation Drawer estilo Gemini adaptado ao Design System Atelier Editorial Ancorado.
- * Fase 2 (E45): Header + Nova conversa + Léxico + Escrita + Plugins + Conversas (Fixadas/Recentes + Funil) + Ajustes.
+ *
+ * P13 (navegação conversa-first): o drawer é o histórico — Nova conversa, busca, fixadas e
+ * recentes agrupadas por data (Hoje / Ontem / 7 dias / Mais antigas), com o avatar no rodapé
+ * levando a Você. Os atalhos Léxico/Escrita e o item Ajustes foram removidos (o dock cobre
+ * os destinos). Quando o drawer é a navegação principal (sem dock, [showDestinationShortcuts]),
+ * mantém só a entrada "Biblioteca". A faixa de plugins instalados continua (acesso rápido).
+ *
+ * Tags preservadas: `tab_button_conversa`/`drawer_tab_conversa` (cabeçalho "Conversas"),
+ * `tab_button_lexico`/`drawer_tab_lexico` (Biblioteca), `tab_button_ajustes`/`drawer_tab_ajustes`
+ * (avatar Você), `tab_button_plugins`/`drawer_tab_plugins` ("Todos" da faixa de plugins).
+ * `tab_button_escrita` agora vive no seletor de sub-aba da Biblioteca. No modo com dock
+ * (tags não canônicas) o drawer também compõe `drawer_tab_lexico` (Biblioteca) e
+ * `drawer_tab_escrita` (linha secundária que abre Biblioteca > Escrita).
  */
 @Composable
 fun LexiNavigationDrawerContent(
@@ -166,13 +238,24 @@ fun LexiNavigationDrawerContent(
     activePluginId: String? = null,
     pluginsLayout: DrawerPluginsLayout = DrawerPluginsLayout.EXPANDABLE_DRAWER,
     onOpenPlugin: (String) -> Unit = {},
-    onOpenPluginStore: () -> Unit = { onSelectTab(4) },
+    onOpenPluginStore: () -> Unit = { onSelectTab(AppDestination.TAB_PLUGINS) },
     favoriteConversationIds: Set<String> = emptySet(),
     activeTargetLanguage: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showDestinationShortcuts: Boolean = useCanonicalTabTags,
+    onSelectDestination: ((AppDestination) -> Unit)? = null,
+    nowMsProvider: () -> Long = { System.currentTimeMillis() }
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
+    val selectDestination: (AppDestination) -> Unit = { destination ->
+        if (onSelectDestination != null) {
+            onSelectDestination(destination)
+        } else {
+            onSelectTab(destination.tabIndex)
+        }
+    }
+    val activeDestination = AppDestination.fromTabIndex(activeTab)
 
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var pluginsDrawerExpanded by rememberSaveable { mutableStateOf(false) }
@@ -222,9 +305,14 @@ fun LexiNavigationDrawerContent(
     val recentConversas = remember(filteredConversas) {
         filteredConversas.filterNot { it.isPinned }
     }
+    val recentGroups = remember(recentConversas) {
+        groupConversasByRecency(recentConversas, nowMs = nowMsProvider())
+    }
 
     val lexicoTag = if (useCanonicalTabTags) "tab_button_lexico" else "drawer_tab_lexico"
-    val escritaTag = if (useCanonicalTabTags) "tab_button_escrita" else "drawer_tab_escrita"
+    // Só composto no modo não canônico (dock); no canônico `tab_button_escrita` fica no seletor
+    // de sub-aba da Biblioteca (evita tag duplicada).
+    val escritaTag = "drawer_tab_escrita"
     val pluginsTag = if (useCanonicalTabTags) "tab_button_plugins" else "drawer_tab_plugins"
     val conversaTag = if (useCanonicalTabTags) "tab_button_conversa" else "drawer_tab_conversa"
     val ajustesTag = if (useCanonicalTabTags) "tab_button_ajustes" else "drawer_tab_ajustes"
@@ -253,7 +341,7 @@ fun LexiNavigationDrawerContent(
                         Text(
                             text = I18n.t("drawer_search_placeholder", currentLanguage),
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -305,7 +393,7 @@ fun LexiNavigationDrawerContent(
                 Text(
                     text = "LexiCage AI",
                     fontFamily = LexiFonts.Reading,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary,
                     maxLines = 1,
@@ -327,22 +415,6 @@ fun LexiNavigationDrawerContent(
                         imageVector = Icons.Filled.Search,
                         contentDescription = I18n.t("drawer_search_action", currentLanguage),
                         tint = colors.textSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .sizeIn(minWidth = tokens.touchTargetMin, minHeight = tokens.touchTargetMin)
-                        .clip(RoundedCornerShape(tokens.radiusPill))
-                        .bouncingClickable(onClick = onNewFreeConversa)
-                        .testTag("chat_new_free_session_btn"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Edit,
-                        contentDescription = I18n.t("drawer_new_chat", currentLanguage),
-                        tint = colors.accent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -369,29 +441,77 @@ fun LexiNavigationDrawerContent(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // 2. Léxico e Escrita lado a lado (compacto sem perda de toque >= 48dp)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // 2. Nova conversa (ação principal do histórico; alvo >= 48dp)
+        Surface(
+            color = colors.accentSoft,
+            shape = RoundedCornerShape(tokens.radiusPill),
+            border = BorderStroke(tokens.borderHairline, colors.accent.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = tokens.touchTargetMin)
+                .clip(RoundedCornerShape(tokens.radiusPill))
+                .bouncingClickable(onClick = onNewFreeConversa)
+                .testTag("chat_new_free_session_btn")
         ) {
-            DrawerCompactShortcutButton(
-                label = I18n.t("tab_lexico", currentLanguage),
-                icon = Icons.AutoMirrored.Outlined.LibraryBooks,
-                selected = activeTab == 0,
-                onClick = { onSelectTab(0) },
-                theme = theme,
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .testTag(lexicoTag)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = I18n.t("drawer_new_chat", currentLanguage),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // 3. Sem dock (drawer como navegação principal): só a entrada da Biblioteca.
+        //    Conversa = cabeçalho "Conversas" do histórico; Você = avatar no rodapé.
+        //    Com dock (tags não canônicas): Biblioteca (`drawer_tab_lexico`) + linha secundária
+        //    "Escrita" (`drawer_tab_escrita`) que leva a Biblioteca > Escrita. No modo canônico a
+        //    Escrita não é duplicada aqui: `tab_button_escrita` vive no seletor de sub-aba.
+        if (showDestinationShortcuts) {
+            Spacer(modifier = Modifier.height(6.dp))
+            LexiDrawerItem(
+                label = lexiString("tab_biblioteca", "Biblioteca", currentLanguage),
+                selected = activeDestination == AppDestination.BIBLIOTECA,
+                onClick = { selectDestination(AppDestination.BIBLIOTECA) },
+                theme = theme,
+                leadingIcon = Icons.AutoMirrored.Outlined.LibraryBooks,
+                modifier = Modifier.testTag(lexicoTag)
             )
-            DrawerCompactShortcutButton(
-                label = I18n.t("tab_escrita", currentLanguage),
-                icon = Icons.Outlined.Create,
-                selected = activeTab == 2,
-                onClick = { onSelectTab(2) },
+        } else if (!useCanonicalTabTags) {
+            Spacer(modifier = Modifier.height(6.dp))
+            LexiDrawerItem(
+                label = lexiString("tab_biblioteca", "Biblioteca", currentLanguage),
+                selected = activeTab == AppDestination.TAB_LEXICO,
+                onClick = { onSelectTab(AppDestination.TAB_LEXICO) },
                 theme = theme,
+                leadingIcon = Icons.AutoMirrored.Outlined.LibraryBooks,
+                modifier = Modifier.testTag(lexicoTag)
+            )
+        }
+        if (!useCanonicalTabTags) {
+            LexiDrawerItem(
+                label = I18n.t("tab_escrita", currentLanguage),
+                selected = activeTab == AppDestination.TAB_ESCRITA,
+                onClick = { onSelectTab(AppDestination.TAB_ESCRITA) },
+                theme = theme,
+                leadingIcon = Icons.Outlined.Create,
                 modifier = Modifier
-                    .weight(1f)
+                    .padding(start = 16.dp)
                     .testTag(escritaTag)
             )
         }
@@ -440,7 +560,7 @@ fun LexiNavigationDrawerContent(
                             Text(
                                 text = "Plugins",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (pluginsDrawerExpanded || activePlugin != null) colors.accent else colors.textPrimary,
                                 maxLines = 1
@@ -449,7 +569,7 @@ fun LexiNavigationDrawerContent(
                                 text = activePlugin?.title(currentLanguage)
                                     ?: if (drawerPlugins.isNotEmpty()) (if (drawerPlugins.size == 1) "1 ativo" else "${drawerPlugins.size} ativos") else "Explorar",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -511,7 +631,7 @@ fun LexiNavigationDrawerContent(
                                             Text(
                                                 text = plugin.title(currentLanguage),
                                                 fontFamily = LexiFonts.Ui,
-                                                fontSize = 13.sp,
+                                                style = MaterialTheme.typography.chipLabel,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isSelected) colors.accent else colors.textPrimary,
                                                 maxLines = 1,
@@ -522,7 +642,7 @@ fun LexiNavigationDrawerContent(
                                     }
                                 }
 
-                                val isAllSelected = activeTab == 4
+                                val isAllSelected = activeTab == AppDestination.TAB_PLUGINS
                                 Surface(
                                     color = if (isAllSelected) colors.accentSoft else colors.surface,
                                     shape = RoundedCornerShape(tokens.radiusSmall),
@@ -552,7 +672,7 @@ fun LexiNavigationDrawerContent(
                                         Text(
                                             text = "Todos",
                                             fontFamily = LexiFonts.Ui,
-                                            fontSize = 13.sp,
+                                            style = MaterialTheme.typography.chipLabel,
                                             fontWeight = FontWeight.SemiBold,
                                             color = colors.accent
                                         )
@@ -597,7 +717,7 @@ fun LexiNavigationDrawerContent(
                                 Text(
                                     text = plugin.title(currentLanguage),
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) colors.accent else colors.textPrimary,
                                     maxLines = 1
@@ -607,7 +727,7 @@ fun LexiNavigationDrawerContent(
                     }
 
                     item(key = "drawer_plugins_see_all_chip") {
-                        val isSelected = activeTab == 4
+                        val isSelected = activeTab == AppDestination.TAB_PLUGINS
                         Surface(
                             color = if (isSelected) colors.accentSoft else colors.surface,
                             shape = RoundedCornerShape(tokens.radiusPill),
@@ -631,7 +751,7 @@ fun LexiNavigationDrawerContent(
                                 Text(
                                     text = "Todos",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.accent
                                 )
@@ -677,7 +797,7 @@ fun LexiNavigationDrawerContent(
                                 Text(
                                     text = plugin.title(currentLanguage),
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) colors.accent else colors.textPrimary,
                                     maxLines = 1,
@@ -689,7 +809,7 @@ fun LexiNavigationDrawerContent(
                     }
 
                     item(key = "drawer_plugins_see_all_vertical") {
-                        val isSelected = activeTab == 4
+                        val isSelected = activeTab == AppDestination.TAB_PLUGINS
                         Surface(
                             color = if (isSelected) colors.accentSoft else colors.surface,
                             shape = RoundedCornerShape(tokens.radiusPill),
@@ -716,7 +836,7 @@ fun LexiNavigationDrawerContent(
                                 Text(
                                     text = "Todos",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.accent
                                 )
@@ -755,7 +875,7 @@ fun LexiNavigationDrawerContent(
                             .weight(1f)
                             .heightIn(min = tokens.touchTargetMin)
                             .clip(RoundedCornerShape(tokens.radiusPill))
-                            .bouncingClickable { onSelectTab(1) }
+                            .bouncingClickable { selectDestination(AppDestination.CONVERSA) }
                             .padding(horizontal = 10.dp)
                             .testTag(conversaTag),
                         contentAlignment = Alignment.CenterStart
@@ -763,9 +883,9 @@ fun LexiNavigationDrawerContent(
                         Text(
                             text = I18n.t("drawer_conversations", currentLanguage),
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (activeTab == 1) colors.accent else colors.textSecondary,
+                            color = if (activeDestination == AppDestination.CONVERSA) colors.accent else colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -798,7 +918,7 @@ fun LexiNavigationDrawerContent(
                                     Text(
                                         text = I18n.t("drawer_filter_pinned", currentLanguage),
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.chipLabel,
                                         color = colors.textPrimary
                                     )
                                 },
@@ -824,7 +944,7 @@ fun LexiNavigationDrawerContent(
                                     Text(
                                         text = I18n.t("drawer_filter_with_doc", currentLanguage),
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.chipLabel,
                                         color = colors.textPrimary
                                     )
                                 },
@@ -850,7 +970,7 @@ fun LexiNavigationDrawerContent(
                                     Text(
                                         text = androidx.compose.ui.res.stringResource(com.example.R.string.drawer_filter_favorites_label),
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.chipLabel,
                                         color = colors.textPrimary
                                     )
                                 },
@@ -885,7 +1005,7 @@ fun LexiNavigationDrawerContent(
                                             Text(
                                                 text = "${preset.flagEmoji} ${preset.displayNamePt}",
                                                 fontFamily = LexiFonts.Ui,
-                                                fontSize = 13.sp,
+                                                style = MaterialTheme.typography.chipLabel,
                                                 color = colors.textPrimary
                                             )
                                         },
@@ -917,7 +1037,7 @@ fun LexiNavigationDrawerContent(
                                         Text(
                                             text = I18n.t("drawer_filter_clear", currentLanguage),
                                             fontFamily = LexiFonts.Ui,
-                                            fontSize = 13.sp,
+                                            style = MaterialTheme.typography.chipLabel,
                                             color = colors.warning
                                         )
                                     },
@@ -965,7 +1085,7 @@ fun LexiNavigationDrawerContent(
                         Text(
                             text = androidx.compose.ui.res.stringResource(com.example.R.string.drawer_filter_favorites_label),
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             fontWeight = if (favSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (favSelected) colors.accent else colors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -974,7 +1094,7 @@ fun LexiNavigationDrawerContent(
                             Text(
                                 text = favoriteConversationIds.size.toString(),
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = if (favSelected) colors.accent else colors.textSecondary
                             )
                         }
@@ -1074,7 +1194,7 @@ fun LexiNavigationDrawerContent(
                             Text(
                                 text = I18n.t("drawer_search_empty", currentLanguage),
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 color = colors.textSecondary
                             )
                         }
@@ -1086,7 +1206,7 @@ fun LexiNavigationDrawerContent(
                         Text(
                             text = I18n.t("drawer_pinned", currentLanguage),
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textSecondary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1111,23 +1231,25 @@ fun LexiNavigationDrawerContent(
                     }
                 }
 
-                if (recentConversas.isNotEmpty()) {
-                    item(key = "header_recent") {
+                recentGroups.forEachIndexed { groupIndex, (bucket, bucketConversas) ->
+                    item(key = "header_recent_${bucket.name}") {
                         Text(
-                            text = I18n.t("drawer_recent", currentLanguage),
+                            text = lexiString(bucket.i18nKey, bucket.fallbackLabel, currentLanguage),
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textSecondary,
-                            modifier = Modifier.padding(
-                                start = 10.dp,
-                                end = 10.dp,
-                                top = if (pinnedConversas.isNotEmpty()) 10.dp else 4.dp,
-                                bottom = 4.dp
-                            )
+                            modifier = Modifier
+                                .padding(
+                                    start = 10.dp,
+                                    end = 10.dp,
+                                    top = if (pinnedConversas.isNotEmpty() || groupIndex > 0) 10.dp else 4.dp,
+                                    bottom = 4.dp
+                                )
+                                .testTag(bucket.testTag)
                         )
                     }
-                    items(recentConversas, key = { it.id }) { conv ->
+                    items(bucketConversas, key = { it.id }) { conv ->
                         DrawerConversaHistoryRow(
                             conversa = conv,
                             isActive = conv.id == activeConversaId,
@@ -1154,13 +1276,13 @@ fun LexiNavigationDrawerContent(
             modifier = Modifier.padding(vertical = 6.dp)
         )
 
-        // 6. Rodapé fixo: Ajustes
-        LexiDrawerItem(
-            label = I18n.t("tab_ajustes", currentLanguage),
-            selected = activeTab == 3,
-            onClick = { onSelectTab(3) },
+        // 6. Rodapé fixo: avatar → Você (progresso, idiomas, IA, aparência, ferramentas)
+        DrawerProfileFooter(
+            title = lexiString("tab_voce", "Você", currentLanguage),
+            subtitle = lexiString("drawer_profile_subtitle", "Progresso, idiomas e ajustes", currentLanguage),
+            selected = activeDestination == AppDestination.VOCE,
+            onClick = { selectDestination(AppDestination.VOCE) },
             theme = theme,
-            leadingIcon = Icons.Outlined.Settings,
             modifier = Modifier.testTag(ajustesTag)
         )
     }
@@ -1196,7 +1318,7 @@ fun LexiNavigationDrawerContent(
                         Text(
                             text = I18n.t("drawer_rename_title", currentLanguage),
                             fontFamily = LexiFonts.Reading,
-                            fontSize = 17.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
@@ -1296,14 +1418,14 @@ fun LexiNavigationDrawerContent(
                         Text(
                             text = I18n.t("drawer_delete_confirm_title", currentLanguage),
                             fontFamily = LexiFonts.Reading,
-                            fontSize = 17.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "${target.titulo}\n${I18n.t("drawer_delete_confirm_desc", currentLanguage)}",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             color = colors.textSecondary
                         )
                         Row(
@@ -1405,14 +1527,14 @@ private fun DrawerConversaHistoryRow(
         if (showLanguageFlag) {
             Text(
                 text = preset.flagEmoji,
-                fontSize = 15.sp
+                style = MaterialTheme.typography.chatBody
             )
             Spacer(modifier = Modifier.width(8.dp))
         }
         Text(
             text = conversa.titulo,
             fontFamily = LexiFonts.Ui,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.chatBody,
             fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
             color = titleColor,
             maxLines = 1,
@@ -1456,7 +1578,7 @@ private fun DrawerConversaHistoryRow(
                         Text(
                             text = I18n.t("drawer_rename", currentLanguage),
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             color = colors.textPrimary
                         )
                     },
@@ -1483,7 +1605,7 @@ private fun DrawerConversaHistoryRow(
                                 currentLanguage
                             ),
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             color = colors.textPrimary
                         )
                     },
@@ -1508,7 +1630,7 @@ private fun DrawerConversaHistoryRow(
                             Text(
                                 text = I18n.t("drawer_delete", currentLanguage),
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 color = colors.warning
                             )
                         },
@@ -1532,10 +1654,11 @@ private fun DrawerConversaHistoryRow(
     }
 }
 
+/** Rodapé do drawer (P13): avatar + "Você", leva ao destino Você. Alvo >= 48dp. */
 @Composable
-private fun DrawerCompactShortcutButton(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun DrawerProfileFooter(
+    title: String,
+    subtitle: String,
     selected: Boolean,
     onClick: () -> Unit,
     theme: ThemeConfig,
@@ -1543,36 +1666,54 @@ private fun DrawerCompactShortcutButton(
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
-    Surface(
-        color = if (selected) colors.accentSoft else colors.card,
-        shape = RoundedCornerShape(tokens.radiusMedium),
-        border = BorderStroke(1.dp, if (selected) colors.accent else colors.border),
+    val shape = RoundedCornerShape(tokens.radiusPill)
+    Row(
         modifier = modifier
+            .fillMaxWidth()
             .heightIn(min = tokens.touchTargetMin)
+            .clip(shape)
+            .background(if (selected) colors.accentSoft else Color.Transparent)
             .bouncingClickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+        Surface(
+            color = if (selected) colors.accent else colors.accentSoft,
+            shape = CircleShape,
+            modifier = Modifier.size(36.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) colors.accent else colors.textPrimary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.Person,
+                    contentDescription = null,
+                    tint = if (selected) colors.background else colors.accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = label,
-                fontFamily = LexiFonts.Ui,
-                fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
                 color = if (selected) colors.accent else colors.textPrimary,
-                maxLines = 2
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
+        Icon(
+            imageVector = Icons.Outlined.Settings,
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
+

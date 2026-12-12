@@ -76,6 +76,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import com.example.ui.theme.chipLabel
 
 @Composable
 fun AnkiNotionConnectorWorkspace(
@@ -163,7 +164,7 @@ fun AnkiNotionConnectorWorkspace(
             ).forEach { (idx, label, tag) ->
                 val selected = selectedTab == idx
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = if (selected) colors.accent else colors.surface,
                     border = BorderStroke(1.dp, if (selected) colors.accent else colors.border.copy(alpha = 0.8f)),
                     modifier = Modifier
@@ -176,7 +177,7 @@ fun AnkiNotionConnectorWorkspace(
                         Text(
                             text = label,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             fontWeight = FontWeight.Bold,
                             color = if (selected) (if (currentTheme.isDark) colors.background else Color.White) else colors.textPrimary,
                             softWrap = false
@@ -195,7 +196,7 @@ fun AnkiNotionConnectorWorkspace(
                 AnkiSrsFilter.values().forEach { filter ->
                     val isFilterSelected = srsFilter == filter
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = if (isFilterSelected) colors.accent.copy(alpha = 0.18f) else colors.background,
                         border = BorderStroke(1.dp, if (isFilterSelected) colors.accent else colors.border.copy(alpha = 0.5f)),
                         modifier = Modifier
@@ -208,7 +209,7 @@ fun AnkiNotionConnectorWorkspace(
                             Text(
                                 text = filter.labelPt,
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isFilterSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isFilterSelected) colors.accent else colors.textSecondary
                             )
@@ -336,7 +337,7 @@ fun AnkiNotionConnectorWorkspace(
                 SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(h.timestampMillis))
             }
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 color = colors.background,
                 border = BorderStroke(1.dp, colors.border.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
@@ -363,7 +364,7 @@ fun AnkiNotionConnectorWorkspace(
 
         syncStatusMessage?.let { msg ->
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 color = colors.accentSoft,
                 border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
             ) {

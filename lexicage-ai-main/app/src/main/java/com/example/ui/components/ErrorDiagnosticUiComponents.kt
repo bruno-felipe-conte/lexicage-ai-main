@@ -60,6 +60,10 @@ import com.example.model.ThemeConfig
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 @Composable
 fun ErrorDetailModal(
@@ -112,7 +116,7 @@ fun ErrorDetailModal(
                             text = event.code,
                             fontFamily = LexiFonts.Mono,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             color = colors.accent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -129,14 +133,14 @@ fun ErrorDetailModal(
                     text = "Operação: ${event.operation}",
                     fontFamily = LexiFonts.Ui,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     color = colors.textPrimary
                 )
 
                 Text(
                     text = "Horário: ${event.timestampIso}",
                     fontFamily = LexiFonts.Mono,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary
                 )
 
@@ -149,7 +153,7 @@ fun ErrorDetailModal(
                         Text(
                             text = event.userMessage,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             lineHeight = 18.sp,
                             color = colors.textPrimary,
                             modifier = Modifier.padding(10.dp)
@@ -171,13 +175,13 @@ fun ErrorDetailModal(
                             text = "Exceção: ${event.exceptionClass}",
                             fontFamily = LexiFonts.Mono,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = colors.warning
                         )
                         Text(
                             text = event.technicalMessage,
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             lineHeight = 16.sp,
                             color = colors.textPrimary
                         )
@@ -185,7 +189,7 @@ fun ErrorDetailModal(
                             Text(
                                 text = "Causa-Raiz: ${event.rootCauseMessage}",
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 11.5.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 lineHeight = 16.sp,
                                 color = colors.accent
                             )
@@ -194,7 +198,7 @@ fun ErrorDetailModal(
                             Text(
                                 text = "Contexto: ${event.metadata.entries.joinToString(", ") { "${it.key}=${it.value}" }}",
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary
                             )
                         }
@@ -203,7 +207,7 @@ fun ErrorDetailModal(
                             Text(
                                 text = event.stackTraceSnippet,
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 10.5.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 lineHeight = 15.sp,
                                 color = colors.textSecondary
                             )
@@ -297,13 +301,13 @@ fun DiagnosticsCenterSection(
                             text = "Central de Diagnóstico & Erros",
                             fontFamily = LexiFonts.Reading,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "${events.size} evento(s) registrados localmente (100% offline • segredos ocultos)",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
                     }
@@ -328,13 +332,13 @@ fun DiagnosticsCenterSection(
                             text = "⚠️ Crash detectado na sessão anterior (${crash.code})",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "${crash.exceptionClass}: ${crash.technicalMessage}",
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -353,7 +357,7 @@ fun DiagnosticsCenterSection(
                                     text = "Ver Causa do Crash",
                                     fontFamily = LexiFonts.Ui,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = colors.accent
                                 )
                             }
@@ -366,7 +370,7 @@ fun DiagnosticsCenterSection(
                                 Text(
                                     text = "Dispensar",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = colors.textSecondary
                                 )
                             }
@@ -419,7 +423,7 @@ fun DiagnosticsCenterSection(
                         text = "📊 Métricas de Desempenho (${metricsSummary.totalSamples} amostras • ${metricsSummary.successRatePercent}% OK)",
                         fontFamily = LexiFonts.Ui,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textPrimary
                     )
                     Text(
@@ -432,7 +436,7 @@ fun DiagnosticsCenterSection(
                             "Aguardando turnos de IA ou OCR para registrar latência, TTFT e tok/s."
                         },
                         fontFamily = LexiFonts.Mono,
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                 }
@@ -487,7 +491,7 @@ fun DiagnosticsCenterSection(
                     Text(
                         text = "Nenhum erro registrado neste filtro. Quando ocorrer qualquer falha de IA, áudio, OCR, PDF ou banco, a causa técnica aparecerá aqui.",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         lineHeight = 17.sp,
                         color = colors.textSecondary
                     )
@@ -532,13 +536,13 @@ fun DiagnosticsCenterSection(
                                         text = ev.code,
                                         fontFamily = LexiFonts.Mono,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 11.5.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = colors.accent
                                     )
                                     Text(
                                         text = "• ${ev.operation}",
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = colors.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -547,7 +551,7 @@ fun DiagnosticsCenterSection(
                                 Text(
                                     text = ev.userMessage.ifBlank { ev.technicalMessage },
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = colors.textPrimary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -558,7 +562,7 @@ fun DiagnosticsCenterSection(
                                 text = "Ver Causa",
                                 fontFamily = LexiFonts.Ui,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = colors.accent
                             )
                         }
@@ -590,12 +594,12 @@ private fun DiagnosticDomainFilterChip(
     Row(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(999.dp))
+            .clip(CircleShape)
             .background(if (selected) colors.accent else colors.surface)
             .border(
                 width = 1.dp,
                 color = if (selected) colors.accent else colors.border,
-                shape = RoundedCornerShape(999.dp)
+                shape = CircleShape
             )
             .bouncingClickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -606,7 +610,7 @@ private fun DiagnosticDomainFilterChip(
             text = label,
             fontFamily = LexiFonts.Ui,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 11.5.sp,
+            style = MaterialTheme.typography.labelSmall,
             color = if (selected) onAccent else colors.textSecondary
         )
     }

@@ -121,6 +121,10 @@ import com.example.model.ThemeConfig
 import com.example.model.WritingAnalysisResult
 import com.example.ui.components.LexiSectionHeader
 import com.example.ui.theme.LexiFonts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constantes e helpers
@@ -364,14 +368,14 @@ fun WritingLabScreen(
                     Text(
                         text = activeModeTitle,
                         fontFamily = serifFont,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
                         text = "Você pode alternar entre teclado e escrita à mão a qualquer momento em Ajustes > Prática.",
                         fontFamily = uiFont,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         color = colors.textSecondary
                     )
                     Row(
@@ -391,7 +395,7 @@ fun WritingLabScreen(
                             Text(
                                 text = "Não ver mais",
                                 fontFamily = uiFont,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textSecondary
                             )
                         }
@@ -408,7 +412,7 @@ fun WritingLabScreen(
                                 Text(
                                     text = tr("writing_change_mode_action", currentLanguage, "Alterar"),
                                     fontFamily = uiFont,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = colors.accent
                                 )
                             }
@@ -422,7 +426,7 @@ fun WritingLabScreen(
                             Text(
                                 text = "Entendi",
                                 fontFamily = uiFont,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.accent
                             )
@@ -541,14 +545,14 @@ fun WritingLabScreen(
                     .testTag("writing_ocr_preview_card")
                     .lexiClarityMask(),
                 colors = CardDefaults.cardColors(containerColor = colors.card),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 border = BorderStroke(1.dp, colors.border)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
                         text = tr("writing_ocr_preview_title", currentLanguage, "Texto reconhecido da escrita à mão"),
                         fontFamily = uiFont,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.textPrimary
                     )
@@ -562,7 +566,7 @@ fun WritingLabScreen(
                             )
                         },
                         fontFamily = serifFont,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = if (recognizedText.isNotBlank()) colors.textPrimary else colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -603,7 +607,7 @@ fun WritingLabScreen(
                                 langDisplay
                             ),
                             fontFamily = serifFont,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary
                         )
                     },
@@ -618,7 +622,7 @@ fun WritingLabScreen(
                         color = colors.textPrimary,
                         lineHeight = 22.sp
                     ),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = colors.background,
                         unfocusedContainerColor = colors.background,
@@ -646,7 +650,7 @@ fun WritingLabScreen(
                         Text(
                             text = "${draftText.length}/1200",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = if (draftText.length >= 1080) colors.warning else colors.textSecondary,
                             modifier = Modifier.testTag("writing_late_char_counter")
@@ -659,7 +663,7 @@ fun WritingLabScreen(
                     Surface(
                         onClick = { onUpdateDraftText(targetPreset.sampleWritingText) },
                         color = colors.accentSoft,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .padding(vertical = 2.dp)
@@ -679,7 +683,7 @@ fun WritingLabScreen(
                             Text(
                                 text = I18n.t("load_sample_writing", currentLanguage),
                                 fontFamily = uiFont,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = colors.accent
                             )
@@ -773,7 +777,7 @@ private fun AnalyzeWritingActionButton(
             containerColor = colors.accent,
             contentColor = Color.White
         ),
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -789,7 +793,7 @@ private fun AnalyzeWritingActionButton(
             Text(
                 text = I18n.t("analysis_progress", currentLanguage),
                 fontFamily = uiFont,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 fontWeight = FontWeight.Bold
             )
         } else {
@@ -803,7 +807,7 @@ private fun AnalyzeWritingActionButton(
             Text(
                 text = I18n.t("analyze_text", currentLanguage),
                 fontFamily = uiFont,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -838,7 +842,7 @@ private fun CollapsibleSectionCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = colors.card),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, colors.border)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -868,7 +872,7 @@ private fun CollapsibleSectionCard(
                     Text(
                         text = title,
                         fontFamily = uiFont,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
@@ -877,7 +881,7 @@ private fun CollapsibleSectionCard(
                         Text(
                             text = badge,
                             fontFamily = uiFont,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary
                         )
                     }
@@ -918,7 +922,7 @@ private fun NoticeBanner(
     val colors = theme.colors
     Surface(
         color = colors.surface,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         border = BorderStroke(1.dp, colors.border),
         modifier = modifier
             .fillMaxWidth()
@@ -938,7 +942,7 @@ private fun NoticeBanner(
             Text(
                 text = message,
                 fontFamily = LexiFonts.Ui,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textPrimary,
                 modifier = Modifier.weight(1f)
             )
@@ -973,7 +977,7 @@ private fun VoiceCageBar(
 
     Surface(
         color = colors.surface,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         border = BorderStroke(1.dp, if (isListening) colors.accent else colors.border),
         modifier = Modifier
             .fillMaxWidth()
@@ -993,7 +997,7 @@ private fun VoiceCageBar(
                             tr("voice_title", currentLanguage, "Recite o texto")
                         },
                         fontFamily = uiFont,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isListening) colors.accent else colors.textPrimary
                     )
@@ -1005,7 +1009,7 @@ private fun VoiceCageBar(
                     Text(
                         text = feedbackMessage ?: defaultHint,
                         fontFamily = uiFont,
-                        fontSize = 11.5.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                 }
@@ -1016,7 +1020,7 @@ private fun VoiceCageBar(
                 Surface(
                     onClick = onToggle,
                     color = if (isListening) colors.warningSoft else colors.accentSoft,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                     border = BorderStroke(1.dp, tint),
                     modifier = Modifier
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -1052,7 +1056,7 @@ private fun VoiceCageBar(
                         Text(
                             text = tr("cage_active", currentLanguage, "Gaiola Ativada:"),
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.success
                         )
@@ -1065,7 +1069,7 @@ private fun VoiceCageBar(
                             Text(
                                 text = "✓ $lemma (+1 $retentionWord)",
                                 fontFamily = uiFont,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.success,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
@@ -1127,7 +1131,7 @@ private fun AnalysisResultCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = colors.card),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, colors.border)
     ) {
         Column(
@@ -1145,7 +1149,7 @@ private fun AnalysisResultCard(
                     Text(
                         text = I18n.t("writing_analysis_title", currentLanguage),
                         fontFamily = uiFont,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.chatBody,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
@@ -1153,12 +1157,12 @@ private fun AnalysisResultCard(
                         text = "${result.corrections.size} " +
                             tr("corrections_count", currentLanguage, "correções identificadas"),
                         fontFamily = uiFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary
                     )
                 }
 
-                Surface(color = badgeBg, shape = RoundedCornerShape(9999.dp)) {
+                Surface(color = badgeBg, shape = CircleShape) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -1177,7 +1181,7 @@ private fun AnalysisResultCard(
                                 "${result.overallScore} / 100"
                             },
                             fontFamily = uiFont,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = badgeTint
                         )
@@ -1195,7 +1199,7 @@ private fun AnalysisResultCard(
                             "Você editou o texto depois desta análise — analise de novo para atualizar."
                         ),
                         fontFamily = uiFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.warning,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
@@ -1207,7 +1211,7 @@ private fun AnalysisResultCard(
             Text(
                 text = I18n.t("original_vs_corrected", currentLanguage),
                 fontFamily = uiFont,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = colors.textSecondary
             )
@@ -1219,14 +1223,14 @@ private fun AnalysisResultCard(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.surface, RoundedCornerShape(8.dp))
-                            .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                            .background(colors.surface, MaterialTheme.shapes.extraSmall)
+                            .border(1.dp, colors.border, MaterialTheme.shapes.extraSmall)
                             .padding(10.dp)
                     ) {
                         Text(
                             text = I18n.t("original_text_label", currentLanguage).uppercase(),
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.textSecondary,
                             letterSpacing = 1.sp
@@ -1235,7 +1239,7 @@ private fun AnalysisResultCard(
                         Text(
                             text = highlightedOriginal,
                             fontFamily = serifFont,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary,
                             lineHeight = 20.sp
                         )
@@ -1246,14 +1250,14 @@ private fun AnalysisResultCard(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.accentSoft.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
-                            .border(1.dp, colors.accent.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                            .background(colors.accentSoft.copy(alpha = 0.35f), MaterialTheme.shapes.extraSmall)
+                            .border(1.dp, colors.accent.copy(alpha = 0.3f), MaterialTheme.shapes.extraSmall)
                             .padding(10.dp)
                     ) {
                         Text(
                             text = I18n.t("corrected_text_label", currentLanguage).uppercase(),
                             fontFamily = uiFont,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.accent,
                             letterSpacing = 1.sp
@@ -1262,7 +1266,7 @@ private fun AnalysisResultCard(
                         Text(
                             text = highlightedCorrected,
                             fontFamily = serifFont,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.labelLarge,
                             color = colors.textPrimary,
                             fontWeight = FontWeight.Medium,
                             lineHeight = 20.sp
@@ -1281,7 +1285,7 @@ private fun AnalysisResultCard(
                         containerColor = colors.accent,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -1290,13 +1294,13 @@ private fun AnalysisResultCard(
                     Text(
                         text = tr("apply_correction", currentLanguage, "Usar texto corrigido"),
                         fontFamily = uiFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 OutlinedButton(
                     onClick = onClear,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -1305,7 +1309,7 @@ private fun AnalysisResultCard(
                     Text(
                         text = tr("clear_analysis", currentLanguage, "Limpar"),
                         fontFamily = uiFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary
                     )
                 }
@@ -1316,7 +1320,7 @@ private fun AnalysisResultCard(
             Text(
                 text = I18n.t("grammar_corrections", currentLanguage),
                 fontFamily = uiFont,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 fontWeight = FontWeight.Bold,
                 color = colors.textPrimary
             )
@@ -1326,13 +1330,13 @@ private fun AnalysisResultCard(
             if (result.corrections.isEmpty()) {
                 Surface(
                     color = colors.successSoft,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = I18n.t("no_errors_found", currentLanguage),
                         fontFamily = uiFont,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.success,
                         modifier = Modifier.padding(10.dp)
                     )
@@ -1349,7 +1353,7 @@ private fun AnalysisResultCard(
                 Text(
                     text = I18n.t("style_advice", currentLanguage),
                     fontFamily = uiFont,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
                 )
@@ -1397,7 +1401,7 @@ private fun CorrectionItem(
 
     Surface(
         color = colors.surface,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         border = BorderStroke(1.dp, colors.border),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1405,14 +1409,14 @@ private fun CorrectionItem(
             Text(
                 text = line,
                 fontFamily = uiFont,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 color = colors.textSecondary
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = correction.explanation,
                 fontFamily = uiFont,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textPrimary,
                 lineHeight = 16.sp
             )
@@ -1431,7 +1435,7 @@ private fun StyleAdviceItem(
 
     Surface(
         color = colors.card,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         border = BorderStroke(1.dp, colors.border),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1439,7 +1443,7 @@ private fun StyleAdviceItem(
             Text(
                 text = advice.title,
                 fontFamily = uiFont,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 fontWeight = FontWeight.Bold,
                 color = colors.textPrimary
             )
@@ -1447,7 +1451,7 @@ private fun StyleAdviceItem(
             Text(
                 text = advice.description,
                 fontFamily = uiFont,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary,
                 lineHeight = 16.sp
             )
@@ -1460,7 +1464,7 @@ private fun StyleAdviceItem(
                     Text(
                         text = "$suggestionPrefix: ${advice.suggestion}",
                         fontFamily = uiFont,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
                         color = colors.accent,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)

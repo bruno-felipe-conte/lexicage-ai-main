@@ -131,12 +131,14 @@ class DrawerUiPhoneE44Test {
         burger.performClick()
         composeRule.waitForIdle()
 
-        // Alvos principais >= 48dp (incluindo tab_button_* no drawer)
+        // Alvos principais >= 48dp (incluindo tab_button_* no drawer).
+        // P13: drawer = histórico; Biblioteca (tab_button_lexico), cabeçalho Conversas
+        // (tab_button_conversa) e avatar Você (tab_button_ajustes). Escrita virou sub-aba da
+        // Biblioteca; a loja de plugins fica no "Todos" da faixa de plugins (recolhida por padrão).
         listOf(
             "chat_new_free_session_btn",
             "tab_button_lexico",
-            "tab_button_escrita",
-            "tab_button_plugins",
+            "drawer_plugins_expand_toggle",
             "tab_button_conversa",
             "tab_button_ajustes",
             "drawer_filter_button",
@@ -146,6 +148,14 @@ class DrawerUiPhoneE44Test {
             node.assertIsDisplayed()
             assertTrue("$tag < 48dp", node.getUnclippedBoundsInRoot().height >= 47.9.dp)
         }
+        // A loja de plugins (tab_button_plugins) aparece ao expandir a faixa de plugins.
+        composeRule.onNodeWithTag("drawer_plugins_expand_toggle").performClick()
+        composeRule.waitForIdle()
+        val pluginsStoreNode = composeRule.onNodeWithTag("tab_button_plugins")
+        pluginsStoreNode.assertIsDisplayed()
+        assertTrue("tab_button_plugins < 48dp", pluginsStoreNode.getUnclippedBoundsInRoot().height >= 47.9.dp)
+        composeRule.onNodeWithTag("drawer_plugins_expand_toggle").performClick()
+        composeRule.waitForIdle()
 
         // Busca com resultado vazio e limpeza
         composeRule.onNodeWithTag("drawer_search_toggle").performClick()

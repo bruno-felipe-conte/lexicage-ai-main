@@ -56,6 +56,7 @@ import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bounceClick
 import com.example.ui.theme.bouncingClickable
+import androidx.compose.material3.MaterialTheme
 
 /**
  * Diálogo de Importação / Colagem de Texto
@@ -174,14 +175,14 @@ fun ImportTextDialog(
                                 Text(
                                     text = "Colar Texto para Aprender",
                                     fontFamily = serifFont,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary
                                 )
                                 Text(
                                     text = "Detecção automática de idioma, índice e sessão no Chat",
                                     fontFamily = uiFont,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
                             }
@@ -208,8 +209,8 @@ fun ImportTextDialog(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = { Text("Título do texto ou capítulo (opcional)", fontSize = 12.sp) },
-                        placeholder = { Text("Ex: Artigo, capítulo de livro ou anotação", fontSize = 12.sp) },
+                        label = { Text("Título do texto ou capítulo (opcional)", style = MaterialTheme.typography.labelMedium) },
+                        placeholder = { Text("Ex: Artigo, capítulo de livro ou anotação", style = MaterialTheme.typography.labelMedium) },
                         singleLine = true,
                         shape = RoundedCornerShape(tokens.radiusMedium),
                         colors = textFieldColors,
@@ -227,7 +228,7 @@ fun ImportTextDialog(
                         Text(
                             text = "Texto para estudar (qualquer idioma):",
                             fontFamily = uiFont,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -259,7 +260,7 @@ fun ImportTextDialog(
                         placeholder = {
                             Text(
                                 "Cole aqui qualquer artigo, notícia, trecho de livro ou anotação para estudar...",
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textSecondary
                             )
                         },
@@ -282,7 +283,7 @@ fun ImportTextDialog(
                             Text(
                                 text = stringResource(R.string.import_choose_language_desc),
                                 fontFamily = uiFont,
-                                fontSize = 11.5.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = colors.textPrimary
                             )
@@ -290,7 +291,7 @@ fun ImportTextDialog(
                                 Text(
                                     text = stringResource(R.string.import_confirm_detected_lang, detectedEntry.namePtBr),
                                     fontFamily = monoFont,
-                                    fontSize = 10.5.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.accent
                                 )
                             }
@@ -325,7 +326,7 @@ fun ImportTextDialog(
                         Text(
                             text = "$wordCount palavras detectadas",
                             fontFamily = monoFont,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = if (wordCount > 0) colors.accent else colors.textSecondary
                         )
                     }

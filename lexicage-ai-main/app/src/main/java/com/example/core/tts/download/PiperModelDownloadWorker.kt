@@ -589,10 +589,12 @@ class PiperModelDownloadWorker(
             ) {
                 val req = OneTimeWorkRequestBuilder<PiperModelDownloadWorker>()
                     .setInputData(Data.Builder().putString(KEY_MODEL_ID, spec.id).build())
-                    .setConstraints(
-                        Constraints.Builder()
-                            .setRequiredNetworkType(NetworkType.CONNECTED)
-                            .build()
+                    // D3: Wi-Fi por padrão (UNMETERED) + armazenamento não crítico + backoff exponencial.
+                    .setConstraints(com.example.data.DownloadNetworkPolicy.constraints(context))
+                    .setBackoffCriteria(
+                        androidx.work.BackoffPolicy.EXPONENTIAL,
+                        com.example.data.DownloadNetworkPolicy.BACKOFF_INITIAL_SECONDS,
+                        java.util.concurrent.TimeUnit.SECONDS
                     )
                     .build()
                 WorkManager.getInstance(context.applicationContext)

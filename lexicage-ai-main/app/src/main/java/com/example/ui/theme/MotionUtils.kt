@@ -1,7 +1,10 @@
 package com.example.ui.theme
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -35,8 +38,45 @@ import com.example.ui.ux.LocalReducedMotion
 import kotlinx.coroutines.delay
 
 /**
- * Microinteração tátil de feedback de clique com amortecimento de mola (Spring).
- * Fornece escala fluida (96%), leve redução de opacidade e semântica Role.Button para TalkBack.
+ * Tokens de movimento do design system: durações, easing e molas calmas (sem quique),
+ * no espírito do M3/Gemini. Sempre combine com [LocalReducedMotion].
+ */
+object LexiMotion {
+    /** Durações canônicas (ms). */
+    const val Short = 150
+    const val Medium = 300
+    const val Long = 500
+
+    /** Easing "emphasized" do M3. */
+    val Emphasized: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+    /** Escala ao pressionar (sutil, 97%). */
+    const val PressScale = 0.97f
+
+    /** Opacidade ao pressionar. */
+    const val PressAlpha = 0.88f
+
+    /** Ciclo do brilho em gradiente do estado "pensando". */
+    const val ThinkingGlowMs = 1600
+
+    /** Ciclo do shimmer de carregamento. */
+    const val ShimmerMs = 1400
+
+    /** Intervalo de revelação do streaming (~1 frame a 60 fps). */
+    const val StreamTickMs = 16
+
+    /** Mola padrão para entradas/transições: amortecida (0.9), sem quique perceptível. */
+    fun <T> springDefault(): SpringSpec<T> =
+        spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
+
+    /** Mola de pressionar: sem quique, resposta rápida. */
+    fun <T> springPress(): SpringSpec<T> =
+        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+}
+
+/**
+ * Microinteração tátil de feedback de clique com mola calma ([LexiMotion.springPress]).
+ * Fornece escala sutil (97%), leve redução de opacidade e semântica Role.Button para TalkBack.
  * Respeita [LocalReducedMotion] (RF-94 / E43).
  */
 fun Modifier.bouncingClickable(
@@ -55,15 +95,12 @@ fun Modifier.bouncingClickable(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed && enabled) LexiMotion.PressScale else 1f,
+        animationSpec = LexiMotion.springPress(),
         label = "bounceScale"
     )
     val alpha by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.88f else 1f,
+        targetValue = if (isPressed && enabled) LexiMotion.PressAlpha else 1f,
         animationSpec = tween(durationMillis = 90),
         label = "bounceAlpha"
     )
@@ -84,7 +121,7 @@ fun Modifier.bouncingClickable(
 }
 
 /**
- * Modifier puro para animação de mola elástica (Spring Scale)
+ * Modifier puro para animação de escala ao pressionar (mola calma, 97%)
  * em botões e superfícies que já possuem gerenciamento próprio de onClick.
  */
 fun Modifier.bounceClick(): Modifier = composed {
@@ -92,11 +129,8 @@ fun Modifier.bounceClick(): Modifier = composed {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed) LexiMotion.PressScale else 1f,
+        animationSpec = LexiMotion.springPress(),
         label = "bounceScaleModifier"
     )
 
@@ -173,7 +207,7 @@ fun Modifier.lexiShimmer(
         initialValue = -350f,
         targetValue = 950f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100, easing = LinearEasing),
+            animation = tween(durationMillis = LexiMotion.ShimmerMs, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmerTranslate"

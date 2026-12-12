@@ -16,21 +16,25 @@ enum class ContextBudgetProfile(
     val maxRollingSummaryChars: Int,
     val maxDocumentContextChars: Int,
     val maxNicheVocabItems: Int,
-    val maxLearnedSamples: Int
+    val maxLearnedSamples: Int,
+    /** Limite do `<documento_resumo>` (P5 / ADR 0058): menor on-device para reduzir o prefill. */
+    val maxDocumentSummaryChars: Int
 ) {
     CLOUD(
         maxRecentMessages = 10,
         maxRollingSummaryChars = 600,
         maxDocumentContextChars = 5_500,
         maxNicheVocabItems = 20,
-        maxLearnedSamples = 35
+        maxLearnedSamples = 35,
+        maxDocumentSummaryChars = 700
     ),
     ON_DEVICE(
         maxRecentMessages = 4,
         maxRollingSummaryChars = 200,
-        maxDocumentContextChars = 2_000,
+        maxDocumentContextChars = 1_100,
         maxNicheVocabItems = 10,
-        maxLearnedSamples = 18
+        maxLearnedSamples = 18,
+        maxDocumentSummaryChars = 250
     )
 }
 
@@ -193,7 +197,8 @@ object ContextPackBuilder {
             block = documentContextBlock,
             documentSummary = documentSummary,
             nicheVocabulary = effectiveNicheVocab,
-            maxBlockChars = budgetProfile.maxDocumentContextChars
+            maxBlockChars = budgetProfile.maxDocumentContextChars,
+            maxSummaryChars = budgetProfile.maxDocumentSummaryChars
         )
 
         return ContextPack(
@@ -225,22 +230,13 @@ object ContextPackBuilder {
         block: String,
         documentSummary: String = "",
         nicheVocabulary: List<String> = emptyList(),
-        maxBlockChars: Int = ContextBudgetProfile.CLOUD.maxDocumentContextChars
+        maxBlockChars: Int = ContextBudgetProfile.CLOUD.maxDocumentContextChars,
+        maxSummaryChars: Int = ContextBudgetProfile.CLOUD.maxDocumentSummaryChars
     ): String {
         if (block.isBlank() && documentSummary.isBlank() && nicheVocabulary.isEmpty()) return ""
         val safeTitle = title.replace("\"", "").replace("<", "").replace(">", "").take(80)
-        val stripDocTags: (String) -> String = { raw ->
-            raw.replace("<documento_contexto", "")
-                .replace("</documento_contexto>", "")
-                .replace("<documento_resumo>", "")
-                .replace("</documento_resumo>", "")
-                .replace("<trechos_relevantes>", "")
-                .replace("</trechos_relevantes>", "")
-                .replace("<vocabulario_nicho>", "")
-                .replace("</vocabulario_nicho>", "")
-                .trim()
-        }
-        val safeSummary = stripDocTags(documentSummary).take(700)
+        val stripDocTags: (String) -> String = { raw -> stripPromptDelimiters(raw) }
+        val safeSummary = stripDocTags(documentSummary).take(maxSummaryChars.coerceAtLeast(0))
         val safeBlock = stripDocTags(block).let {
             if (it.length > maxBlockChars) it.take(maxBlockChars).trimEnd() else it
         }
@@ -516,6 +512,19 @@ REGRAS:
     }
 
     /**
+     * Sufixo do retry de completude da Fase 2 (ADR 0058): pede SOMENTE os campos ausentes na
+     * 1ª tentativa, reduzindo tokens gerados. Os campos já obtidos são preservados pelo merge.
+     */
+    fun buildMissingFieldsRetryInstruction(missingFields: List<String>): String {
+        val fields = missingFields.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (fields.isEmpty()) return ""
+        val keys = fields.joinToString(", ") { "`$it`" }
+        return "\n\nNOVA TENTATIVA FOCADA: a análise anterior veio incompleta. " +
+            "Retorne um JSON válido contendo SOMENTE as chaves $keys, preenchidas conforme as regras acima " +
+            "(as demais chaves já foram obtidas e não devem ser repetidas)."
+    }
+
+    /**
      * Prompt da Fase 2 (ADR 0013): analisa a mensagem do aluno e a resposta do tutor,
      * retornando exclusivamente o JSON pedagógico estruturado.
      */
@@ -579,15 +588,32 @@ Exemplo de JSON válido esperado:
 """.trimIndent()
 
         val user = """
-Resumo anterior: <resumo>${contextPack.rollingSummary.ifBlank { "Início da conversa." }}</resumo>
+Resumo anterior: <resumo>${stripPromptDelimiters(contextPack.rollingSummary).ifBlank { "Início da conversa." }}</resumo>
 <messaggio_allievo>
-$userMessage
+${stripPromptDelimiters(userMessage)}
 </messaggio_allievo>
 <risposta_tutor>
-$tutorReply
+${stripPromptDelimiters(tutorReply)}
 </risposta_tutor>
 """.trimIndent()
         return system to user
+    }
+
+    /**
+     * C8 (relatório 2026-12-12): remove, sem distinguir maiúsculas nem atributos, qualquer tag
+     * delimitadora do prompt vinda de dados do aluno/documento (`</messaggio_allievo>`,
+     * `<DOCUMENTO_CONTEXTO titulo="x">`, …), para que um PDF ou mensagem não "feche" o bloco de
+     * dados e injete instruções. O texto restante é mantido na íntegra.
+     */
+    private val promptDelimiterRegex = Regex(
+        "</?\\s*(documento_contexto|documento_resumo|trechos_relevantes|vocabulario_nicho|" +
+            "messaggio_allievo|risposta_tutor|resumo)\\b[^>]*>",
+        RegexOption.IGNORE_CASE
+    )
+
+    internal fun stripPromptDelimiters(raw: String): String {
+        if (raw.isEmpty() || raw.indexOf('<') < 0) return raw.trim()
+        return promptDelimiterRegex.replace(raw, "").trim()
     }
 
     private fun buildSystemPrompt(

@@ -559,16 +559,19 @@ class ProgressiveChatAndPalaceE2ETest {
         composeRule.waitForIdle()
 
         // 1. Alvos de toque >= 48dp no cabeçalho da conversa e controles recolhíveis de áudio (RF-41)
+        // (chat_audio_controls_toggle agora envolve o "+" do composer, que abre "Ferramentas da sessão")
         listOf("chat_doc_language_chip", "chat_word_count_pill", "chat_audio_controls_toggle").forEach { tag ->
             val h = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot().height
             assertTrue("Session control $tag height was $h (< 48.dp)", h >= 47.9.dp)
         }
-        composeRule.onNodeWithTag("chat_audio_controls_toggle").performClick()
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
         listOf("audio_hint_button", "auditory_focus_toggle").forEach { tag ->
             val h = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot().height
-            assertTrue("Top control $tag height was $h (< 48.dp)", h >= 47.9.dp)
+            assertTrue("Session tool $tag height was $h (< 48.dp)", h >= 47.9.dp)
         }
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
 
         // 2. StreamingTutorBubble visível quando auditoryFocusEnabled == false (RF-37)
         composeRule.onNodeWithTag("streaming_tutor_bubble").assertIsDisplayed()
@@ -582,7 +585,11 @@ class ProgressiveChatAndPalaceE2ETest {
 
         // 4. Ao ativar Foco Auditivo, o streaming em claro é ocultado (Conflito #1 / RF-37 / RNF-16)
         // e o balão da IA fica mascarado com semântica oculta (RF-38)
-        composeRule.onNodeWithTag("auditory_focus_toggle").performClick()
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("auditory_focus_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithTag("streaming_tutor_bubble").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("blurred_message_container_a1", useUnmergedTree = true).assertExists()

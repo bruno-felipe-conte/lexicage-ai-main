@@ -71,6 +71,7 @@ import com.example.ui.ux.HapticStyle
 import com.example.ui.ux.LexiHaptics
 import com.example.ui.ux.LocalLexiHapticsEnabled
 import kotlinx.coroutines.delay
+import com.example.ui.theme.chatBody
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -279,13 +280,13 @@ fun LyricWordSyncWorkspace(
                     Text(
                         text = "${selectedTrack.title} • ${selectedTrack.artistOrSource}",
                         fontFamily = LexiFonts.Mono,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.accent
                     )
                     if (selectedTrack.audioUri != null) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             color = colors.accent.copy(alpha = 0.15f)
                         ) {
                             Text(
@@ -308,7 +309,7 @@ fun LyricWordSyncWorkspace(
                         val isActive = elapsedSec >= token.t && elapsedSec < token.t + 1.1f
                         val displayWord = if (clozeMode && token.blank) "______" else token.w
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             border = if (isActive) BorderStroke(1.dp, colors.accent) else null,
                             color = when {
                                 isActive -> colors.accent
@@ -321,6 +322,8 @@ fun LyricWordSyncWorkspace(
                                 mediaPlayer?.seekTo((token.t * 1000).toInt())
                                 val cleanWord = token.w.trim(',', '.', '!', '?', ';', ':')
                                 if (cleanWord.isNotBlank()) {
+                                    // PL3: antes só publicava o evento; agora grava de fato o lema no SRS.
+                                    bridge.onExtractLemmas(selectedTrack.title, listOf(cleanWord))
                                     bridge.publishEvent(
                                         LexiPluginEvent.OnVaultSyncRequested("SRS_CAPTURED_WORD", 1)
                                     )
@@ -331,7 +334,7 @@ fun LyricWordSyncWorkspace(
                             Text(
                                 text = displayWord,
                                 fontFamily = LexiFonts.Reading,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.chatBody,
                                 fontWeight = if (isActive || token.blank) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isActive) (if (currentTheme.isDark) colors.background else Color.White) else colors.textPrimary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -454,14 +457,14 @@ fun LyricWordSyncWorkspace(
 
         feedback?.let { msg ->
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 color = colors.accentSoft,
                 border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
             ) {
                 Text(
                     text = msg,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textPrimary,
                     modifier = Modifier.padding(10.dp)
                 )

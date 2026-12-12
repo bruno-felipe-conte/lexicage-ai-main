@@ -64,6 +64,8 @@ import com.example.ui.components.LexiSurfaceCard
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 @Composable
 fun StudyLanguagesManagerCard(
@@ -108,7 +110,7 @@ fun StudyLanguagesManagerCard(
                 text = "Idioma de estudo",
                 fontFamily = LexiFonts.Reading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.chatBody,
                 color = colors.textPrimary
             )
             Surface(
@@ -122,7 +124,7 @@ fun StudyLanguagesManagerCard(
                 Text(
                     text = "Idioma nativo do aplicativo: ${NativeLanguage.DISPLAY_NAME_PT} (${NativeLanguage.BCP47_CODE} · fixo)",
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.accent,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
@@ -131,7 +133,7 @@ fun StudyLanguagesManagerCard(
             Text(
                 text = "Escolha o idioma ativo das conversas, flashcards, léxico e escrita, ou adicione novos idiomas (11 predefinidos + qualquer código BCP-47).",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary
             )
 
@@ -147,7 +149,7 @@ fun StudyLanguagesManagerCard(
                     Text(
                         text = "Nenhum idioma-alvo configurado ainda. Toque em um idioma abaixo para começar a estudar.",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                     )
@@ -183,12 +185,12 @@ fun StudyLanguagesManagerCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (hasActiveSelection) {
-                                Text(text = activePreset.flagEmoji, fontSize = 18.sp)
+                                Text(text = activePreset.flagEmoji, style = MaterialTheme.typography.titleLarge)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "${activePreset.displayNamePt} (${activePreset.bcp47Locale})",
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.chipLabel,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.accent,
                                         maxLines = 1,
@@ -197,7 +199,7 @@ fun StudyLanguagesManagerCard(
                                     Text(
                                         text = "${userLanguagesState.addedLanguageCodes.size} idioma(s) na gaveta",
                                         fontFamily = LexiFonts.Ui,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = colors.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -222,7 +224,7 @@ fun StudyLanguagesManagerCard(
                                         Text(
                                             text = "Ativo",
                                             fontFamily = LexiFonts.Ui,
-                                            fontSize = 10.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.accent
                                         )
@@ -238,7 +240,7 @@ fun StudyLanguagesManagerCard(
                                 Text(
                                     text = "Selecionar idioma ativo (${userLanguagesState.addedLanguageCodes.size})",
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.textPrimary,
                                     maxLines = 1,
@@ -322,13 +324,13 @@ fun StudyLanguagesManagerCard(
                                                 ) {
                                                     Text(
                                                         text = preset.flagEmoji,
-                                                        fontSize = 18.sp
+                                                        style = MaterialTheme.typography.titleLarge
                                                     )
                                                     Column(modifier = Modifier.weight(1f, fill = false)) {
                                                         Text(
                                                             text = "${preset.displayNamePt} (${preset.bcp47Locale})",
                                                             fontFamily = LexiFonts.Ui,
-                                                            fontSize = 13.sp,
+                                                            style = MaterialTheme.typography.chipLabel,
                                                             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                                                             color = if (isActive) colors.accent else colors.textPrimary,
                                                             maxLines = 1,
@@ -337,7 +339,7 @@ fun StudyLanguagesManagerCard(
                                                         Text(
                                                             text = preset.nativeName,
                                                             fontFamily = LexiFonts.Ui,
-                                                            fontSize = 11.sp,
+                                                            style = MaterialTheme.typography.labelSmall,
                                                             color = colors.textSecondary,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
@@ -387,7 +389,7 @@ fun StudyLanguagesManagerCard(
                         "Adicionar idioma disponível:"
                     },
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.textSecondary
                 )
@@ -482,14 +484,14 @@ private fun RemoveLanguageConfirmationDialog(
                 text = "Remover ${preset.displayNamePt}?",
                 fontFamily = LexiFonts.Reading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleLarge,
                 color = colors.textPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Você pode apenas ocultar este idioma da lista (preservando palavras e revisões SRS salvas) ou apagar também todo o vocabulário desse idioma.",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 lineHeight = 19.sp,
                 color = colors.textSecondary
             )
@@ -579,13 +581,13 @@ private fun CustomLanguageModal(
                     text = "Adicionar Idioma Customizado",
                     fontFamily = LexiFonts.Reading,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     color = colors.textPrimary
                 )
                 Text(
                     text = "Qualquer idioma com código BCP-47 (ex.: ko-KR, pl-PL, sv-SE, nl-NL) ativa escrita manuscrita, leitura em voz e tutor adaptado.",
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary
                 )
 
@@ -688,7 +690,7 @@ private fun CustomLanguageModal(
                     Text(
                         text = errorMessage.orEmpty(),
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag("custom_lang_error_text")
                     )

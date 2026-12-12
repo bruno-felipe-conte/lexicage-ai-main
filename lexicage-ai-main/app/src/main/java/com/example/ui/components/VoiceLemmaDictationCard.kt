@@ -74,6 +74,9 @@ import com.example.ui.theme.LocalLexiThemeConfig
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import kotlinx.coroutines.launch
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -181,7 +184,7 @@ fun VoiceLemmaDictationCard(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = (if (isRecording) colors.warning else primaryColor).copy(alpha = 0.14f),
                             modifier = Modifier.size(38.dp)
                         ) {
@@ -199,13 +202,13 @@ fun VoiceLemmaDictationCard(
                                 text = "Voz & Lematização Gemini",
                                 fontFamily = LexiFonts.Reading,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.chatBody,
                                 color = colors.textPrimary
                             )
                             Text(
                                 text = "Dite frases por voz para extração morfológica instantânea",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = mutedColor
                             )
                         }
@@ -229,7 +232,7 @@ fun VoiceLemmaDictationCard(
                         modifier = Modifier.weight(1f)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = (if (isRecording) colors.warning else primaryColor).copy(alpha = 0.14f),
                             modifier = Modifier.size(38.dp)
                         ) {
@@ -247,13 +250,13 @@ fun VoiceLemmaDictationCard(
                                 text = "Gravação de Voz & Lematização Gemini",
                                 fontFamily = LexiFonts.Reading,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.chatBody,
                                 color = colors.textPrimary
                             )
                             Text(
                                 text = "Dite frases por voz para extração morfológica instantânea",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = mutedColor
                             )
                         }
@@ -283,7 +286,7 @@ fun VoiceLemmaDictationCard(
             Text(
                 text = "Status: $statusMessage",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = if (isProcessing) primaryColor else mutedColor
             )
             AnimatedVisibility(visible = isRecording) {
@@ -317,7 +320,7 @@ fun VoiceLemmaDictationCard(
             placeholder = {
                 Text(
                     text = "Pressione 'Gravar Voz' ou digite um texto longo para extrair lemas...",
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     lineHeight = 18.sp
                 )
             },
@@ -335,7 +338,7 @@ fun VoiceLemmaDictationCard(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Default
             ),
-            shape = RoundedCornerShape(10.dp),
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 88.dp, max = 168.dp)
@@ -502,7 +505,7 @@ private fun PagedTranscriptPreview(
             Text(
                 text = if (isRecording) "Ouvindo microfone..." else "Transcrição de Voz:",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isRecording) colors.warning else colors.textSecondary
             )
@@ -737,7 +740,7 @@ private fun ExtractedLemmaTile(
             Text(
                 text = "[${item.pos}]",
                 fontFamily = LexiFonts.Mono,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
                 color = colors.textSecondary
             )
@@ -746,7 +749,7 @@ private fun ExtractedLemmaTile(
         Text(
             text = item.translation,
             fontFamily = LexiFonts.Ui,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             color = colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

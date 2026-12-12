@@ -42,10 +42,12 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -80,11 +82,14 @@ import com.example.data.AppLanguage
 import com.example.data.I18n
 import com.example.data.analytics.lexiClarityMask
 import com.example.model.ThemeConfig
+import com.example.ui.AppDestination
 import com.example.ui.theme.LexiFonts
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import com.example.ui.theme.gentlePulse
 import com.example.ui.theme.lexiShimmer
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
 
 /**
  * No-op editorial (ADR-0007): mantido na API pública para compatibilidade com workspaces,
@@ -201,7 +206,7 @@ fun LexiPillBadge(
     Surface(
         modifier = modifier,
         color = containerColor,
-        shape = RoundedCornerShape(999.dp),
+        shape = CircleShape,
         border = borderColor?.let { BorderStroke(0.75.dp, it) }
     ) {
         Row(
@@ -220,7 +225,7 @@ fun LexiPillBadge(
             Text(
                 text = text,
                 fontFamily = if (mono) LexiFonts.Mono else LexiFonts.Ui,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
                 maxLines = 1,
@@ -293,7 +298,7 @@ fun LexiSegmentedControl(
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
-    val outerShape = RoundedCornerShape(12.dp)
+    val outerShape = MaterialTheme.shapes.small
     val itemShape = RoundedCornerShape(9.dp)
 
     Surface(
@@ -328,18 +333,23 @@ fun LexiSegmentedControl(
                 label = "segSlidingOffset"
             )
             if (usesSlidingPill && slidingSlotWidth > 0.dp) {
-                Surface(
-                    color = colors.card,
-                    shape = itemShape,
-                    shadowElevation = 1.dp,
-                    border = BorderStroke(1.dp, colors.border),
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .offset(x = slidingPillOffset)
-                        .width(slidingSlotWidth)
-                        .height(tokens.visualSecondaryControlHeight)
-                        .testTag("segmented_sliding_pill")
-                ) {}
+                // A9: a pílula acompanha a altura real dos itens (que crescem com fontScale/quebra de
+                // linha) em vez de ficar fixa em visualSecondaryControlHeight.
+                Box(modifier = Modifier.matchParentSize().padding(vertical = 1.dp)) {
+                    Surface(
+                        color = colors.card,
+                        shape = itemShape,
+                        shadowElevation = 1.dp,
+                        border = BorderStroke(1.dp, colors.border),
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .offset(x = slidingPillOffset)
+                            .width(slidingSlotWidth)
+                            .fillMaxHeight()
+                            .heightIn(min = tokens.visualSecondaryControlHeight)
+                            .testTag("segmented_sliding_pill")
+                    ) {}
+                }
             }
             val scrollState = rememberScrollState()
             Row(
@@ -405,7 +415,7 @@ fun LexiSegmentedControl(
                                 Text(
                                     text = label,
                                     fontFamily = LexiFonts.Ui,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = textColor,
                                     maxLines = 2
@@ -477,7 +487,7 @@ fun LexiActionButton(
             modifier = Modifier
                 .then(if (constraints.hasFixedWidth) Modifier.fillMaxWidth() else Modifier)
                 .heightIn(min = visualHeight),
-            shape = RoundedCornerShape(10.dp),
+            shape = MaterialTheme.shapes.small,
             color = bg,
             shadowElevation = if (!isPrimary || !enabled) 0.dp else 1.dp,
             border = if (effectiveEmphasis == ActionEmphasis.SECONDARY) {
@@ -584,7 +594,7 @@ fun LexiEmptyState(
             Text(
                 text = title,
                 fontFamily = LexiFonts.Reading,
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center
@@ -593,7 +603,7 @@ fun LexiEmptyState(
             Text(
                 text = description,
                 fontFamily = LexiFonts.Ui,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 color = colors.textSecondary,
                 lineHeight = 19.sp,
                 textAlign = TextAlign.Center
@@ -621,7 +631,7 @@ fun LexiPluginCardSkeleton(
         modifier = modifier
             .fillMaxWidth()
             .testTag("plugin_card_skeleton"),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         color = colors.card,
         border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f))
     ) {
@@ -634,7 +644,7 @@ fun LexiPluginCardSkeleton(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .lexiShimmer(shimmerBase, shimmerHighlight)
                 )
 
@@ -661,7 +671,7 @@ fun LexiPluginCardSkeleton(
                 Box(
                     modifier = Modifier
                         .size(width = 68.dp, height = 24.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(CircleShape)
                         .lexiShimmer(shimmerBase, shimmerHighlight)
                 )
             }
@@ -695,7 +705,7 @@ fun LexiPluginCardSkeleton(
                 Box(
                     modifier = Modifier
                         .size(width = 96.dp, height = 34.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .lexiShimmer(shimmerBase, shimmerHighlight)
                 )
             }
@@ -704,9 +714,39 @@ fun LexiPluginCardSkeleton(
 }
 
 /**
+ * Texto via [I18n] com fallback pt-BR quando a chave ainda não existe em `strings.xml`
+ * ([I18n.t] devolve a própria chave nesse caso). Permite introduzir rótulos novos sem
+ * quebrar a UI enquanto a chave não é cadastrada.
+ */
+fun lexiString(key: String, fallback: String, lang: AppLanguage = AppLanguage.PT): String {
+    val resolved = I18n.t(key, lang)
+    return if (resolved == key || resolved.isBlank()) fallback else resolved
+}
+
+/** Item do dock de destinos (P13): tag de teste, rótulo e par de ícones (selecionado/normal). */
+@Immutable
+private data class DockDestinationItem(
+    val destination: AppDestination,
+    val testTag: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+/**
  * Barra de navegação inferior ancorada silenciosa (E38 / RF-71):
  * sem bloco saturado accentSoft; diferencia a aba ativa por indicador hairline discreto (2.dp)
  * e contraste nítido em accent, preservando alvos mínimos >= 48.dp.
+ *
+ * P13 (navegação conversa-first): exibe 3 destinos — Conversa, Biblioteca e Você.
+ * Escrita virou sub-aba da Biblioteca e Plugins (Ferramentas) sub-aba de Você; as tags
+ * `tab_button_escrita`/`tab_button_plugins` passaram para os seletores de sub-aba.
+ * Os itens mantêm as tags legadas: Conversa = `tab_button_conversa`, Biblioteca =
+ * `tab_button_lexico`, Você = `tab_button_ajustes`.
+ *
+ * @param selectedTab aba legada ativa (índices de [AppDestination]); o destino é derivado dela.
+ * @param onSelectTab recebe o índice legado principal do destino tocado (compatibilidade).
+ * @param onSelectDestination se informado, é chamado no lugar de [onSelectTab].
  */
 @Composable
 fun LexiGlassBottomDock(
@@ -715,7 +755,8 @@ fun LexiGlassBottomDock(
     onSelectTab: (Int) -> Unit,
     theme: ThemeConfig,
     currentLanguage: AppLanguage,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSelectDestination: ((AppDestination) -> Unit)? = null
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
@@ -723,13 +764,31 @@ fun LexiGlassBottomDock(
 
     val tabs = remember(currentLanguage) {
         listOf(
-            Triple("tab_button_lexico", I18n.t("tab_lexico", currentLanguage), Icons.AutoMirrored.Filled.LibraryBooks to Icons.AutoMirrored.Outlined.LibraryBooks),
-            Triple("tab_button_conversa", I18n.t("tab_conversa", currentLanguage), Icons.Default.ChatBubble to Icons.Outlined.ChatBubbleOutline),
-            Triple("tab_button_escrita", I18n.t("tab_escrita", currentLanguage), Icons.Default.Create to Icons.Outlined.Create),
-            Triple("tab_button_ajustes", I18n.t("tab_ajustes", currentLanguage), Icons.Default.Settings to Icons.Outlined.Settings),
-            Triple("tab_button_plugins", I18n.t("tab_plugins", currentLanguage), Icons.Default.Extension to Icons.Outlined.Extension)
+            DockDestinationItem(
+                destination = AppDestination.CONVERSA,
+                testTag = "tab_button_conversa",
+                label = I18n.t("tab_conversa", currentLanguage),
+                selectedIcon = Icons.Default.ChatBubble,
+                unselectedIcon = Icons.Outlined.ChatBubbleOutline
+            ),
+            DockDestinationItem(
+                destination = AppDestination.BIBLIOTECA,
+                testTag = "tab_button_lexico",
+                label = lexiString("tab_biblioteca", "Biblioteca", currentLanguage),
+                selectedIcon = Icons.AutoMirrored.Filled.LibraryBooks,
+                unselectedIcon = Icons.AutoMirrored.Outlined.LibraryBooks
+            ),
+            DockDestinationItem(
+                destination = AppDestination.VOCE,
+                testTag = "tab_button_ajustes",
+                label = lexiString("tab_voce", "Você", currentLanguage),
+                selectedIcon = Icons.Filled.Person,
+                unselectedIcon = Icons.Outlined.Person
+            )
         )
     }
+    val selectedDestination = AppDestination.fromTabIndex(selectedTab)
+    val selectedSlot = tabs.indexOfFirst { it.destination == selectedDestination }.coerceAtLeast(0)
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -750,7 +809,7 @@ fun LexiGlassBottomDock(
             ) {
                 val tabCount = tabs.size.coerceAtLeast(1)
                 val slotWidth = ((maxWidth - (2.dp * (tabCount - 1))) / tabCount).coerceAtLeast(48.dp)
-                val activeIndex = if (activePluginWorkspaceId == null) selectedTab.coerceIn(0, tabCount - 1) else -1
+                val activeIndex = if (activePluginWorkspaceId == null) selectedSlot.coerceIn(0, tabCount - 1) else -1
                 val slidingOffsetX by animateDpAsState(
                     targetValue = if (activeIndex >= 0) {
                         (slotWidth + 2.dp) * activeIndex + ((slotWidth - 24.dp) / 2)
@@ -771,17 +830,25 @@ fun LexiGlassBottomDock(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    tabs.forEachIndexed { index, (testTagId, label, iconPair) ->
-                        val isSelected = selectedTab == index && activePluginWorkspaceId == null
-                        val (filledIcon, outlinedIcon) = iconPair
+                    tabs.forEachIndexed { index, item ->
+                        val isSelected = selectedSlot == index && activePluginWorkspaceId == null
+                        val filledIcon = item.selectedIcon
+                        val outlinedIcon = item.unselectedIcon
+                        val label = item.label
 
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = tokens.dockVisualHeight)
-                                .bouncingClickable { onSelectTab(index) }
+                                .heightIn(min = maxOf(tokens.dockVisualHeight, tokens.touchTargetMin))
+                                .bouncingClickable {
+                                    if (onSelectDestination != null) {
+                                        onSelectDestination(item.destination)
+                                    } else {
+                                        onSelectTab(item.destination.tabIndex)
+                                    }
+                                }
                                 .padding(vertical = 4.dp, horizontal = 2.dp)
-                                .testTag(testTagId),
+                                .testTag(item.testTag),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -796,7 +863,7 @@ fun LexiGlassBottomDock(
                             Text(
                                 text = label,
                                 fontFamily = uiFont,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) colors.accent else colors.textSecondary,
                                 maxLines = 1,
@@ -815,7 +882,7 @@ fun LexiGlassBottomDock(
                         .width(24.dp)
                         .height(2.dp)
                         .alpha(indicatorAlpha)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(CircleShape)
                         .background(colors.accent)
                         .testTag("dock_sliding_indicator")
                 )
@@ -917,7 +984,7 @@ fun LexiGlassInputBar(
                                     Text(
                                         text = I18n.t("type_message", currentLanguage),
                                         fontFamily = uiFont,
-                                        fontSize = 13.5.sp,
+                                        style = MaterialTheme.typography.chipLabel,
                                         color = colors.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis

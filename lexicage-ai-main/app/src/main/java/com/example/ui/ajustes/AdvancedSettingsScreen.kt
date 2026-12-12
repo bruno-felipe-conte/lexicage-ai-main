@@ -107,6 +107,8 @@ import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.bouncingClickable
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import com.example.ui.theme.chipLabel
+import com.example.ui.theme.chatBody
 
 @Immutable
 internal data class ProviderOption(
@@ -233,7 +235,7 @@ fun AdvancedSettingsScreen(
                         text = "Avançado",
                         fontFamily = LexiFonts.Reading,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                         modifier = Modifier.padding(start = 4.dp)
                     )
@@ -251,7 +253,8 @@ fun AdvancedSettingsScreen(
             listOf(
                 "☁️ IA & Provedores" to "ajustes_segment_0",
                 "📱 Modelos Offline" to "ajustes_segment_1",
-                "🗄️ Dados & Diagnóstico" to "ajustes_segment_2"
+                "🗄️ Dados & Diagnóstico" to "ajustes_segment_2",
+                com.example.data.I18n.tOr("advanced_segment_voice", "🔊 Voz") to "ajustes_segment_3"
             )
         }
 
@@ -294,10 +297,7 @@ fun AdvancedSettingsScreen(
                         onUpdateOllama = onUpdateOllama,
                         onToggleOllamaEnabled = onToggleOllamaEnabled,
                         onToggleAllowCloudFallbackInNative = onToggleAllowCloudFallbackInNative,
-                        onToggleTwoPhaseStreaming = onToggleTwoPhaseStreaming,
-                        onOpenOfflineCatalog = { onSelectSection(AdvancedSettingsSection.OFFLINE_MODELS) },
-                        hybridTtsRouter = hybridTtsRouter,
-                        activeStudyLocale = activeStudyLocale
+                        onOpenOfflineCatalog = { onSelectSection(AdvancedSettingsSection.OFFLINE_MODELS) }
                     )
                 }
 
@@ -328,7 +328,22 @@ fun AdvancedSettingsScreen(
                         cacheManager = cacheManager,
                         onExportAnki = onExportAnki,
                         onExportJson = onExportJson,
-                        onRequestResetDialog = onRequestResetDialog
+                        onRequestResetDialog = onRequestResetDialog,
+                        onToggleTwoPhaseStreaming = onToggleTwoPhaseStreaming
+                    )
+                }
+
+                // P14: "voz avançada" tem seção própria (antes abria IA & Provedores).
+                AdvancedSettingsSection.VOICE -> {
+                    VoiceCloudAdvancedCard(
+                        context = context,
+                        currentTheme = currentTheme,
+                        colors = colors,
+                        primaryColor = primaryColor,
+                        mutedColor = mutedColor,
+                        textFieldColors = textFieldColors,
+                        router = hybridTtsRouter,
+                        activeStudyLocale = activeStudyLocale
                     )
                 }
             }
@@ -355,10 +370,7 @@ private fun AiProvidersAdvancedSection(
     onUpdateOllama: (String, String) -> Unit,
     onToggleOllamaEnabled: (Boolean) -> Unit,
     onToggleAllowCloudFallbackInNative: (Boolean) -> Unit,
-    onToggleTwoPhaseStreaming: (Boolean) -> Unit,
-    onOpenOfflineCatalog: () -> Unit,
-    hybridTtsRouter: HybridTtsRouter? = null,
-    activeStudyLocale: String = com.example.core.language.NativeLanguage.BCP47_CODE
+    onOpenOfflineCatalog: () -> Unit
 ) {
     val tokens = LocalLexiTokens.current
     val healthScope = rememberCoroutineScope()
@@ -385,13 +397,13 @@ private fun AiProvidersAdvancedSection(
                 text = "Diagnóstico de Conexão (API vs. App)",
                 fontFamily = LexiFonts.Reading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.chatBody,
                 color = colors.textPrimary
             )
             Text(
                 text = "Verifica em 1 clique se o provedor ativo está saudável ou retornando erro de rede/chave/modelo.",
                 fontFamily = LexiFonts.Ui,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = mutedColor
             )
             LexiActionButton(
@@ -448,27 +460,27 @@ private fun AiProvidersAdvancedSection(
                             text = "${report.verdict.badge} • ${report.providerLabel} (${report.latencyMs}ms)",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = cardAccent
                         )
                         Text(
                             text = "Causa: ${report.verdict.responsibilityLabel}",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textPrimary
                         )
                         Text(
                             text = report.humanSummary,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             lineHeight = 15.sp,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "Modelo: ${report.modelLabel} • ${report.technicalDetail}",
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = mutedColor
                         )
                     }
@@ -490,7 +502,7 @@ private fun AiProvidersAdvancedSection(
                 text = "Provedor de Inteligência Artificial",
                 fontFamily = LexiFonts.Reading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.chatBody,
                 color = colors.textPrimary
             )
 
@@ -562,6 +574,19 @@ private fun AiProvidersAdvancedSection(
                     }
                 }
             }
+
+            // S2 (LGPD art. 9): aviso inline de transferência a terceiros quando o provedor é em nuvem.
+            if (com.example.data.privacy.PrivacyNotice.isCloudProvider(llmConfig)) {
+                Text(
+                    text = com.example.data.privacy.PrivacyNotice.CLOUD_INLINE_PT,
+                    fontFamily = LexiFonts.Ui,
+                    style = MaterialTheme.typography.chipLabel,
+                    color = colors.textSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_cloud_privacy_notice")
+                )
+            }
         }
     }
 
@@ -582,7 +607,7 @@ private fun AiProvidersAdvancedSection(
                         text = "Seleção Manual de Modelo Gemini",
                         fontFamily = LexiFonts.Reading,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.chatBody,
                         color = colors.textPrimary
                     )
 
@@ -604,7 +629,7 @@ private fun AiProvidersAdvancedSection(
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .bouncingClickable { modelsMenuExpanded = true },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = colors.background.copy(alpha = if (currentTheme.isDark) 0.72f else 0.85f),
                             border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f))
                         ) {
@@ -616,9 +641,9 @@ private fun AiProvidersAdvancedSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = llmConfig.geminiSelectedModel.ifBlank { "gemini-2.5-flash" },
+                                    text = llmConfig.geminiSelectedModel.ifBlank { com.example.data.llm.LlmModelDefaults.DEFAULT_GEMINI_MODEL },
                                     fontFamily = LexiFonts.Mono,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.chipLabel,
                                     fontWeight = FontWeight.Medium,
                                     color = colors.textPrimary
                                 )
@@ -646,7 +671,7 @@ private fun AiProvidersAdvancedSection(
                                         Text(
                                             text = modelName,
                                             fontFamily = LexiFonts.Mono,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = if (isSelectedModel) FontWeight.Bold else FontWeight.Normal,
                                             color = if (isSelectedModel) primaryColor else colors.textPrimary
                                         )
@@ -689,7 +714,7 @@ private fun AiProvidersAdvancedSection(
                             text = "OpenRouter / OpenCode / Groq (OpenAI v1)",
                             fontFamily = LexiFonts.Reading,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             color = colors.textPrimary
                         )
                     }
@@ -697,7 +722,7 @@ private fun AiProvidersAdvancedSection(
                     Text(
                         text = "Escolha um provedor em 1 toque (OpenCode, OpenRouter, Groq ou OpenAI), cole sua API Key e liste os modelos:",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = mutedColor
                     )
 
@@ -848,10 +873,10 @@ private fun AiProvidersAdvancedSection(
                         value = customBaseUrlInput,
                         onValueChange = { customBaseUrlInput = it },
                         label = { Text("Base URL") },
-                        placeholder = { Text("https://openrouter.ai/api/v1 ou https://opencode.ai/inference/openai/v1", fontSize = 12.sp) },
+                        placeholder = { Text("https://openrouter.ai/api/v1 ou https://opencode.ai/inference/openai/v1", style = MaterialTheme.typography.labelMedium) },
                         colors = textFieldColors,
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("custom_api_base_url_input")
@@ -861,7 +886,7 @@ private fun AiProvidersAdvancedSection(
                         value = customApiKeyInput,
                         onValueChange = { customApiKeyInput = it },
                         label = { Text("API Key") },
-                        placeholder = { Text("sk-or-..., oc_..., gsk_... ou sk-...", fontSize = 12.sp) },
+                        placeholder = { Text("sk-or-..., oc_..., gsk_... ou sk-...", style = MaterialTheme.typography.labelMedium) },
                         visualTransformation = if (showCustomApiKey) {
                             VisualTransformation.None
                         } else {
@@ -885,7 +910,7 @@ private fun AiProvidersAdvancedSection(
                         },
                         colors = textFieldColors,
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier
                             .fillMaxWidth()
                             .lexiClarityMask()
@@ -896,10 +921,10 @@ private fun AiProvidersAdvancedSection(
                         value = customModelInput,
                         onValueChange = { customModelInput = it },
                         label = { Text("Modelo Principal") },
-                        placeholder = { Text("openrouter/auto ou llama-3.3-70b-versatile", fontSize = 12.sp) },
+                        placeholder = { Text("openrouter/auto ou llama-3.3-70b-versatile", style = MaterialTheme.typography.labelMedium) },
                         colors = textFieldColors,
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("custom_api_model_input")
@@ -1011,7 +1036,7 @@ private fun AiProvidersAdvancedSection(
                                         Text(
                                             text = modelId,
                                             fontFamily = LexiFonts.Mono,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                             color = if (selected) primaryColor else colors.textPrimary
                                         )
@@ -1031,7 +1056,7 @@ private fun AiProvidersAdvancedSection(
                         Text(
                             text = notice,
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = mutedColor
                         )
                     }
@@ -1072,12 +1097,12 @@ private fun AiProvidersAdvancedSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(text = "🦙", fontSize = 20.sp)
+                        Text(text = "🦙", style = MaterialTheme.typography.titleLarge)
                         Text(
                             text = "Configuração Ollama Local",
                             fontFamily = LexiFonts.Reading,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.chatBody,
                             color = colors.textPrimary
                         )
                     }
@@ -1085,7 +1110,7 @@ private fun AiProvidersAdvancedSection(
                     Text(
                         text = "💡 Dica: No emulador Android, use http://10.0.2.2:11434 para acessar o Ollama rodando no PC.",
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         lineHeight = 15.sp,
                         color = primaryColor
                     )
@@ -1110,10 +1135,10 @@ private fun AiProvidersAdvancedSection(
                         value = ollamaBaseUrlInput,
                         onValueChange = { ollamaBaseUrlInput = it },
                         label = { Text("URL do Ollama") },
-                        placeholder = { Text("http://10.0.2.2:11434", fontSize = 12.sp) },
+                        placeholder = { Text("http://10.0.2.2:11434", style = MaterialTheme.typography.labelMedium) },
                         colors = textFieldColors,
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -1121,10 +1146,10 @@ private fun AiProvidersAdvancedSection(
                         value = ollamaModelInput,
                         onValueChange = { ollamaModelInput = it },
                         label = { Text("Modelo Ollama") },
-                        placeholder = { Text("llama3:latest", fontSize = 12.sp) },
+                        placeholder = { Text("llama3:latest", style = MaterialTheme.typography.labelMedium) },
                         colors = textFieldColors,
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -1165,13 +1190,13 @@ private fun AiProvidersAdvancedSection(
                                 text = "Habilitar Ollama no fallback",
                                 fontFamily = LexiFonts.Ui,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 color = colors.textPrimary
                             )
                             Text(
                                 text = "Evita latência de rede quando o servidor local não está ativo.",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 lineHeight = 14.sp,
                                 color = mutedColor
                             )
@@ -1228,13 +1253,13 @@ private fun AiProvidersAdvancedSection(
                                 text = "Permitir nuvem como fallback",
                                 fontFamily = LexiFonts.Ui,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.chipLabel,
                                 color = colors.textPrimary
                             )
                             Text(
                                 text = "Desativado por padrão para privacidade offline.",
                                 fontFamily = LexiFonts.Ui,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = mutedColor
                             )
                         }
@@ -1242,6 +1267,46 @@ private fun AiProvidersAdvancedSection(
                             checked = llmConfig.allowCloudFallbackInNative,
                             onCheckedChange = onToggleAllowCloudFallbackInNative,
                             modifier = Modifier.testTag("switch_allow_cloud_fallback_native")
+                        )
+                    }
+                    // D3: downloads de modelos/vozes só em Wi-Fi por padrão.
+                    val downloadsContext = LocalContext.current
+                    var allowMeteredDownloads by remember {
+                        mutableStateOf(com.example.data.DownloadNetworkPolicy.isMeteredAllowed(downloadsContext))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
+                            Text(
+                                text = "Baixar modelos em dados móveis",
+                                fontFamily = LexiFonts.Ui,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.chipLabel,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Desativado: downloads de até 1,5 GB esperam Wi-Fi.",
+                                fontFamily = LexiFonts.Ui,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = mutedColor
+                            )
+                        }
+                        Switch(
+                            checked = allowMeteredDownloads,
+                            onCheckedChange = { enabled ->
+                                allowMeteredDownloads = enabled
+                                com.example.data.DownloadNetworkPolicy.setMeteredAllowed(downloadsContext, enabled)
+                            },
+                            modifier = Modifier.testTag("switch_allow_metered_downloads")
                         )
                     }
                     LexiActionButton(
@@ -1258,58 +1323,8 @@ private fun AiProvidersAdvancedSection(
         }
     }
 
-    // Toggle geracao em 2 fases
-    LexiSurfaceCard(
-        theme = currentTheme,
-        translucent = true,
-        cornerRadius = tokens.radiusMedium,
-        contentPadding = 14.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp)
-            ) {
-                Text(
-                    text = "Resposta em 2 fases (Streaming + Análise)",
-                    fontFamily = LexiFonts.Ui,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = "Exibe a resposta em tempo real e processa tradução/dicas em segundo plano.",
-                    fontFamily = LexiFonts.Ui,
-                    fontSize = 11.sp,
-                    color = mutedColor
-                )
-            }
-            Switch(
-                checked = llmConfig.twoPhaseStreamingEnabled,
-                onCheckedChange = onToggleTwoPhaseStreaming,
-                modifier = Modifier.testTag("switch_two_phase_streaming")
-            )
-        }
-    }
-
-    // Voz na Nuvem (TTS Hibrido - E42)
-    VoiceCloudAdvancedCard(
-        context = context,
-        currentTheme = currentTheme,
-        colors = colors,
-        primaryColor = primaryColor,
-        mutedColor = mutedColor,
-        textFieldColors = textFieldColors,
-        router = hybridTtsRouter,
-        activeStudyLocale = activeStudyLocale
-    )
+    // P14: "Resposta em 2 fases" foi para Dados & Diagnóstico (com aviso) e
+    // "Voz na nuvem" (TTS híbrido E42) ganhou a seção própria AdvancedSettingsSection.VOICE.
 }
 
 @Composable
@@ -1336,18 +1351,18 @@ private fun OfflineModelsAdvancedSection(
                 text = "Token Hugging Face (para baixar Gemma 3 1B-IT):",
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 color = colors.textPrimary
             )
             OutlinedTextField(
                 value = quickHfTokenInput,
                 onValueChange = { quickHfTokenInput = it },
-                label = { Text("Token Hugging Face (opcional)", fontSize = 12.sp) },
-                placeholder = { Text("hf_...", fontSize = 12.sp) },
+                label = { Text("Token Hugging Face (opcional)", style = MaterialTheme.typography.labelMedium) },
+                placeholder = { Text("hf_...", style = MaterialTheme.typography.labelMedium) },
                 visualTransformation = PasswordVisualTransformation(),
                 colors = textFieldColors,
                 singleLine = true,
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
                     .lexiClarityMask()
@@ -1413,7 +1428,8 @@ private fun DataDiagnosticsAdvancedSection(
     cacheManager: LemmaCacheManager,
     onExportAnki: () -> String,
     onExportJson: () -> String,
-    onRequestResetDialog: () -> Unit
+    onRequestResetDialog: () -> Unit,
+    onToggleTwoPhaseStreaming: (Boolean) -> Unit = {}
 ) {
     val tokens = LocalLexiTokens.current
     val clipboard = LocalClipboardManager.current
@@ -1464,14 +1480,14 @@ private fun DataDiagnosticsAdvancedSection(
                         text = "Privacidade & Telemetria Anônima",
                         fontFamily = LexiFonts.Reading,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.chatBody,
                         color = colors.textPrimary
                     )
                 }
                 Text(
                     text = "Ajude a melhorar o LexiCage AI compartilhando dados anônimos de navegação e mapas de calor via Microsoft Clarity. Seus rascunhos de caligrafia, mensagens de chat e chaves de IA são estritamente mascarados.",
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     lineHeight = 16.sp,
                     color = mutedColor
                 )
@@ -1491,7 +1507,7 @@ private fun DataDiagnosticsAdvancedSection(
                             text = "Diagnóstico de usabilidade (Clarity)",
                             fontFamily = LexiFonts.Ui,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.chipLabel,
                             color = colors.textPrimary
                         )
                         Text(
@@ -1501,7 +1517,7 @@ private fun DataDiagnosticsAdvancedSection(
                                 "Desativado por padrão (nenhum dado coletado)"
                             },
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = if (clarityOptIn) colors.accent else mutedColor
                         )
                     }
@@ -1535,7 +1551,7 @@ private fun DataDiagnosticsAdvancedSection(
                     text = "Estatísticas de Retenção Léxica",
                     fontFamily = LexiFonts.Reading,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.chatBody,
                     color = colors.textPrimary
                 )
 
@@ -1555,14 +1571,14 @@ private fun DataDiagnosticsAdvancedSection(
                         Text(
                             text = consolidatedCount.toString(),
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 24.sp,
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary
                         )
                         Text(
                             text = "Consolidados",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = mutedColor
                         )
                     }
@@ -1578,14 +1594,14 @@ private fun DataDiagnosticsAdvancedSection(
                         Text(
                             text = masteredCount.toString(),
                             fontFamily = LexiFonts.Mono,
-                            fontSize = 24.sp,
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
                         Text(
                             text = "Dominados",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = mutedColor
                         )
                     }
@@ -1687,14 +1703,14 @@ private fun DataDiagnosticsAdvancedSection(
                                 text = "Gerenciador de Cache Room",
                                 fontFamily = LexiFonts.Ui,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = colors.textPrimary
                             )
                         }
                         Text(
                             text = "Otimiza a latência instantaneamente ao reprocessar textos repetidos, armazenando lemas extraídos no banco de dados local.",
                             fontFamily = LexiFonts.Ui,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             lineHeight = 16.sp,
                             color = mutedColor
                         )
@@ -1702,7 +1718,7 @@ private fun DataDiagnosticsAdvancedSection(
                             Text(
                                 text = "Último hit: \"${lastCacheHit.orEmpty()}...\"",
                                 fontFamily = LexiFonts.Mono,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 color = primaryColor
@@ -1722,13 +1738,13 @@ private fun DataDiagnosticsAdvancedSection(
                                                 text = totalCachedCount.toString(),
                                                 fontFamily = LexiFonts.Mono,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 16.sp,
+                                                style = MaterialTheme.typography.titleMedium,
                                                 color = primaryColor
                                             )
                                             Text(
                                                 text = "Textos em Cache",
                                                 fontFamily = LexiFonts.Ui,
-                                                fontSize = 11.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = mutedColor
                                             )
                                         }
@@ -1737,13 +1753,13 @@ private fun DataDiagnosticsAdvancedSection(
                                                 text = totalHits.toString(),
                                                 fontFamily = LexiFonts.Mono,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 16.sp,
+                                                style = MaterialTheme.typography.titleMedium,
                                                 color = colors.textPrimary
                                             )
                                             Text(
                                                 text = "Hits de Cache",
                                                 fontFamily = LexiFonts.Ui,
-                                                fontSize = 11.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = mutedColor
                                             )
                                         }
@@ -1779,13 +1795,13 @@ private fun DataDiagnosticsAdvancedSection(
                                                 text = totalCachedCount.toString(),
                                                 fontFamily = LexiFonts.Mono,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 16.sp,
+                                                style = MaterialTheme.typography.titleMedium,
                                                 color = primaryColor
                                             )
                                             Text(
                                                 text = "Textos em Cache",
                                                 fontFamily = LexiFonts.Ui,
-                                                fontSize = 11.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = mutedColor
                                             )
                                         }
@@ -1794,13 +1810,13 @@ private fun DataDiagnosticsAdvancedSection(
                                                 text = totalHits.toString(),
                                                 fontFamily = LexiFonts.Mono,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 16.sp,
+                                                style = MaterialTheme.typography.titleMedium,
                                                 color = colors.textPrimary
                                             )
                                             Text(
                                                 text = "Hits de Cache",
                                                 fontFamily = LexiFonts.Ui,
-                                                fontSize = 11.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = mutedColor
                                             )
                                         }
@@ -1825,6 +1841,13 @@ private fun DataDiagnosticsAdvancedSection(
                         }
                     }
                 }
+
+                // P14: toggle técnico movido de IA & Provedores para Diagnóstico, com aviso.
+                TwoPhaseStreamingDiagnosticToggle(
+                    theme = currentTheme,
+                    checked = llmConfig.twoPhaseStreamingEnabled,
+                    onCheckedChange = onToggleTwoPhaseStreaming
+                )
 
                 DiagnosticsCenterSection(
                     theme = currentTheme,
@@ -1878,7 +1901,7 @@ internal fun LexiPresetChip(
                 Text(
                     text = label,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     color = colors.textPrimary,
                     maxLines = 1,
@@ -1923,7 +1946,7 @@ internal fun ProviderSelectCard(
                 text = option.title,
                 fontFamily = LexiFonts.Ui,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.chipLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (isSelected) primaryColor else colors.textPrimary,
@@ -1943,7 +1966,7 @@ internal fun ProviderSelectCard(
         Text(
             text = option.subtitle,
             fontFamily = LexiFonts.Ui,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = mutedColor

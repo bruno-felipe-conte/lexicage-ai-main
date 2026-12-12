@@ -53,6 +53,13 @@ interface LemaOcorrenciaDao {
     @Query("SELECT * FROM lema_ocorrencias WHERE documentoId = :docId")
     suspend fun getOcorrenciasByDocumentoSync(docId: String): List<LemaOcorrencia>
 
+    /**
+     * IDs distintos dos lemas presentes em vários documentos numa única consulta (ADR 0058, #11),
+     * substituindo N chamadas a [getOcorrenciasByDocumentoSync] na montagem do contexto do chat.
+     */
+    @Query("SELECT DISTINCT lemaId FROM lema_ocorrencias WHERE documentoId IN (:docIds)")
+    suspend fun getLemaIdsForDocumentos(docIds: List<String>): List<String>
+
     @Query("DELETE FROM lema_ocorrencias")
     suspend fun deleteAllOcorrencias()
 }

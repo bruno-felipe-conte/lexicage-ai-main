@@ -19,9 +19,16 @@ val debugGeminiKey = run {
     } else ""
 }.replace("\\", "\\\\").replace("\"", "\\\"")
 
+// P16(b): backend OpenCL (Adreno) opt-in, sem product flavors: ./gradlew assembleDebug -Plexicage.opencl=true
+// Requer cabeçalhos OpenCL + libOpenCL.so (ICD loader) instalados no sysroot do NDK e Python3 no PATH
+// (ver app/src/main/cpp/llama.cpp/docs/backend/OPENCL.md). O build padrão permanece somente CPU.
+val lexicageOpenCl: Boolean = project.findProperty("lexicage.opencl")?.toString()?.trim()?.toBoolean() == true
+
 android {
     namespace = "com.example"
     compileSdk = 36
+    // D2: fixa o NDK (r28 alinha as .so a 16 KB por padrão, exigência da Play Store para targetSdk 35+).
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.aistudio.lexicage.cxhwfm"
@@ -32,13 +39,21 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
-        }
+        // abiFilters definidos por buildType (#18): release só arm64-v8a; debug também x86_64 (emulador).
+
+        buildConfigField("boolean", "LEXICAGE_OPENCL", lexicageOpenCl.toString())
 
         externalNativeBuild {
             cmake {
-                cppFlags += "-O3"
+                // -O3 é aplicado pelo CMakeLists.txt (builds não-Release) ou por CMAKE_BUILD_TYPE=Release.
+                // libc++ compartilhada: várias .so C++ (libllama, libggml*, variantes de CPU) no mesmo processo.
+                arguments += listOf(
+                    "-DANDROID_STL=c++_shared",
+                    "-DGGML_OPENCL=${if (lexicageOpenCl) "ON" else "OFF"}"
+                )
+                if (lexicageOpenCl) {
+                    arguments += "-DGGML_OPENCL_USE_ADRENO_KERNELS=ON"
+                }
             }
         }
     }
@@ -81,10 +96,21 @@ android {
             if (releaseConfig != null) {
                 signingConfig = releaseConfig
             }
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DCMAKE_BUILD_TYPE=Release"
+                }
+            }
         }
         debug {
             signingConfig = signingConfigs.getByName("debugConfig")
             buildConfigField("String", "GEMINI_API_KEY", "\"$debugGeminiKey\"")
+            ndk {
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
         }
     }
 
@@ -101,6 +127,15 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        jniLibs {
+            // P1: as variantes libggml-cpu-*.so são descobertas por listagem de diretório e dlopen
+            // por caminho (ggml_backend_load_all_from_path(nativeLibraryDir)); exige libs extraídas.
+            useLegacyPackaging = true
+            if (lexicageOpenCl) {
+                // libOpenCL.so vem do fornecedor (/vendor/lib64); nunca empacotar o ICD loader do sysroot.
+                excludes += "**/libOpenCL.so"
+            }
         }
     }
 
@@ -125,6 +160,8 @@ dependencies {
     // implementation(files("libs/lexicage-classes.jar"))
 
     implementation(libs.androidx.core.ktx)
+    // A2: splash com logo vetorial animada (API 21+ via compat; nativa em 31+).
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

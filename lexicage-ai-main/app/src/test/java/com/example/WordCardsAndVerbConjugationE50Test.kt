@@ -325,7 +325,8 @@ class WordCardsAndVerbConjugationE50Test {
 
     @Test
     fun rnf44_migration10To11_preservesExistingDataAndCreatesWordCardCacheTable() = runBlocking {
-        val dbName = "test_mig_v10_v11_${UUID.randomUUID()}.db"
+        // Nome curto: no Windows o caminho do .db não pode passar de 260 caracteres (MAX_PATH).
+        val dbName = "m1011_${UUID.randomUUID().toString().take(8)}.db"
         tempDbFiles.add(dbName)
 
         // Lê esquema canônico v10 e cria DB v10 real via SQLiteOpenHelper

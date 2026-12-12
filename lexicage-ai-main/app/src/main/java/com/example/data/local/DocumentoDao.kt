@@ -53,6 +53,13 @@ interface DocumentoDao {
     @Query("SELECT * FROM documentos WHERE id = :id LIMIT 1")
     suspend fun getDocumentoById(id: String): Documento?
 
+    /**
+     * Carrega vários documentos numa única consulta (ADR 0058, #11). A ordem do resultado NÃO segue
+     * [ids]; o chamador reordena se precisar.
+     */
+    @Query("SELECT * FROM documentos WHERE id IN (:ids)")
+    suspend fun getDocumentosByIds(ids: List<String>): List<Documento>
+
     @Query("SELECT * FROM documentos WHERE contentHash = :hash AND contentHash != '' LIMIT 1")
     suspend fun getDocumentoByHash(hash: String): Documento?
 

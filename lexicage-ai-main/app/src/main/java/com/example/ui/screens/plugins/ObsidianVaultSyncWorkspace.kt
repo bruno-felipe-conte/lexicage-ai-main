@@ -210,7 +210,7 @@ fun ObsidianVaultSyncWorkspace(
 
         statusMessage?.let { msg ->
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 color = colors.successSoft,
                 border = BorderStroke(1.dp, colors.success.copy(alpha = 0.35f))
             ) {

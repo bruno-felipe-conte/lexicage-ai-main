@@ -5,12 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.room.RoomDatabase
@@ -236,10 +239,18 @@ class E63ChatExhaustiveCoverageTest {
         )
         composeRule.onNodeWithTag("ai_translation_block_${aiMsg.id}_1", useUnmergedTree = true).assertExists()
 
-        // Toggle global oculta e reexibe ambos
+        // Toggle global oculta e reexibe ambos (no sheet "Ferramentas da sessão", aberto pelo "+")
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        // A linha expõe o estado liga/desliga (toggleableState) para assertIsOn/Off e TalkBack.
+        composeRule.onNodeWithTag("chat_global_translation_toggle").performScrollTo().assertIsOn()
         composeRule.onNodeWithTag("chat_global_translation_toggle").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_global_translation_toggle").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("chat_global_translation_toggle").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_global_translation_toggle").performScrollTo().assertIsOn()
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("ai_translation_block_${aiMsg.id}_0", useUnmergedTree = true).assertExists()
 
@@ -631,11 +642,11 @@ class E63ChatExhaustiveCoverageTest {
         composeRule.onNodeWithTag("chat_session_sheet_close_btn").performClick()
         composeRule.waitForIdle()
 
-        // ⚙ Popover -> 🎧 Foco Auditivo & Pedir Dica
-        composeRule.onNodeWithTag("chat_audio_controls_toggle").performClick()
+        // "+" -> sheet "Ferramentas da sessão" -> 🎧 Foco Auditivo & Pedir Dica
+        composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("auditory_focus_toggle").assertIsDisplayed()
-        composeRule.onNodeWithTag("audio_hint_button").performClick()
+        composeRule.onNodeWithTag("auditory_focus_toggle").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("audio_hint_button").performScrollTo().performClick()
         assertTrue(hintAsked)
     }
 

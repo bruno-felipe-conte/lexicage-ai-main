@@ -74,6 +74,7 @@ import com.example.ui.perf.intentPrefetch
 import com.example.ui.theme.bounceClick
 import com.example.ui.theme.bouncingClickable
 import kotlin.math.roundToInt
+import com.example.ui.theme.chatBody
 
 /**
  * Plugin: Explorador & Dicionário de Vocabulário (vocabolario)
@@ -281,7 +282,7 @@ fun VocabolarioExplorerWorkspace(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = userTier.badge, fontSize = 22.sp)
+                    Text(text = userTier.badge, style = MaterialTheme.typography.headlineSmall)
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
@@ -306,7 +307,7 @@ fun VocabolarioExplorerWorkspace(
                     // 🙈 Ocultar PT
                     Surface(
                         color = if (hidePt) colors.accentSoft else colors.surface,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         border = BorderStroke(1.dp, if (hidePt) colors.accent else colors.border),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -333,7 +334,7 @@ fun VocabolarioExplorerWorkspace(
                                 maxLines = 1,
                                 softWrap = false,
                                 fontFamily = uiFont,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (hidePt) colors.accent else colors.textPrimary
                             )
@@ -343,7 +344,7 @@ fun VocabolarioExplorerWorkspace(
                     // 🙈 Ocultar IT
                     Surface(
                         color = if (hideIt) colors.warningSoft else colors.surface,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MaterialTheme.shapes.small,
                         border = BorderStroke(1.dp, if (hideIt) colors.warning else colors.border),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -370,7 +371,7 @@ fun VocabolarioExplorerWorkspace(
                                 maxLines = 1,
                                 softWrap = false,
                                 fontFamily = uiFont,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (hideIt) colors.warning else colors.textPrimary
                             )
@@ -400,7 +401,7 @@ fun VocabolarioExplorerWorkspace(
                 Text(
                     text = "Princípio de Pareto Lexical:",
                     fontFamily = uiFont,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = colors.accent
                 )
@@ -408,7 +409,7 @@ fun VocabolarioExplorerWorkspace(
                 Text(
                     text = "As 20% das palavras mais frequentes cobrem até 80% da compreensão do texto. Priorize os lemas classificados como 'Essenciais' para atingir fluência rápida de leitura.",
                     fontFamily = uiFont,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary,
                     lineHeight = 15.sp
                 )
@@ -421,7 +422,7 @@ fun VocabolarioExplorerWorkspace(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Buscar termo ou tradução...", fontSize = 12.sp) },
+            placeholder = { Text("Buscar termo ou tradução...", style = MaterialTheme.typography.labelMedium) },
             leadingIcon = {
                 Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
             },
@@ -436,7 +437,7 @@ fun VocabolarioExplorerWorkspace(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(10.dp),
+            shape = MaterialTheme.shapes.small,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = colors.card,
                 unfocusedContainerColor = colors.card,
@@ -473,7 +474,7 @@ fun VocabolarioExplorerWorkspace(
             ) {
                 Surface(
                     color = if (showOnlyFavorites) colors.accentSoft else colors.surface,
-                    shape = RoundedCornerShape(9999.dp),
+                    shape = CircleShape,
                     border = BorderStroke(1.dp, if (showOnlyFavorites) colors.accent else colors.border),
                     modifier = Modifier.heightIn(min = tokens.visualChipHeight)
                 ) {
@@ -481,7 +482,7 @@ fun VocabolarioExplorerWorkspace(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "❤️", fontSize = 11.sp)
+                        Text(text = "❤️", style = MaterialTheme.typography.labelSmall)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Favoritos ($countFav)",
@@ -508,7 +509,7 @@ fun VocabolarioExplorerWorkspace(
             ) {
                 Surface(
                     color = if (showOnlyDifficult) colors.warningSoft else colors.surface,
-                    shape = RoundedCornerShape(9999.dp),
+                    shape = CircleShape,
                     border = BorderStroke(1.dp, if (showOnlyDifficult) colors.warning else colors.border),
                     modifier = Modifier.heightIn(min = tokens.visualChipHeight)
                 ) {
@@ -516,7 +517,7 @@ fun VocabolarioExplorerWorkspace(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "⚠️", fontSize = 11.sp)
+                        Text(text = "⚠️", style = MaterialTheme.typography.labelSmall)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Difíceis ($countDiff)",
@@ -548,7 +549,7 @@ fun VocabolarioExplorerWorkspace(
                 ) {
                     Surface(
                         color = if (isSelected) colors.accent else colors.surface,
-                        shape = RoundedCornerShape(9999.dp),
+                        shape = CircleShape,
                         border = BorderStroke(1.dp, if (isSelected) colors.accent else colors.border),
                         modifier = Modifier.heightIn(min = tokens.visualChipHeight)
                     ) {
@@ -648,7 +649,7 @@ fun VocabolarioExplorerWorkspace(
                                                 Text(
                                                     text = "🙈 [ IT Oculto • Toque ]",
                                                     fontFamily = monoFont,
-                                                    fontSize = 11.sp,
+                                                    style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = colors.warning
                                                 )
@@ -668,13 +669,13 @@ fun VocabolarioExplorerWorkspace(
                                             Text(
                                                 text = item.lemma,
                                                 fontFamily = serifFont,
-                                                fontSize = 15.sp,
+                                                style = MaterialTheme.typography.chatBody,
                                                 fontWeight = FontWeight.Bold,
                                                 color = colors.textPrimary
                                             )
                                             if (hideIt && isRevealed) {
                                                 Spacer(modifier = Modifier.width(4.dp))
-                                                Text(text = "👁️", fontSize = 11.sp)
+                                                Text(text = "👁️", style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                     }
@@ -685,7 +686,7 @@ fun VocabolarioExplorerWorkspace(
                                         Text(
                                             text = "${item.pos} • ${item.genderPlural}",
                                             fontFamily = monoFont,
-                                            fontSize = 10.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = colors.textSecondary
                                         )
                                         if (item.isDifficult) {
@@ -729,7 +730,7 @@ fun VocabolarioExplorerWorkspace(
                                                 Text(
                                                     text = "🙈 [ PT Oculto • Toque ]",
                                                     fontFamily = monoFont,
-                                                    fontSize = 11.sp,
+                                                    style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = colors.accent
                                                 )
@@ -749,13 +750,13 @@ fun VocabolarioExplorerWorkspace(
                                             Text(
                                                 text = item.translationPt,
                                                 fontFamily = uiFont,
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Medium,
                                                 color = colors.accent
                                             )
                                             if (hidePt && isRevealed) {
                                                 Spacer(modifier = Modifier.width(4.dp))
-                                                Text(text = "👁️", fontSize = 11.sp)
+                                                Text(text = "👁️", style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                     }
@@ -796,7 +797,7 @@ fun VocabolarioExplorerWorkspace(
                             ) {
                                 Surface(
                                     color = colors.surface,
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = MaterialTheme.shapes.extraSmall,
                                     border = BorderStroke(0.5.dp, colors.border),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -804,14 +805,14 @@ fun VocabolarioExplorerWorkspace(
                                         Text(
                                             text = "“${item.exampleSentenceIt}”",
                                             fontFamily = serifFont,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = colors.textPrimary
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = item.exampleSentencePt,
                                             fontFamily = uiFont,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = colors.textSecondary
                                         )
                                     }

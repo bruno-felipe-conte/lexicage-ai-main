@@ -218,7 +218,9 @@ class AdvancedSettingsFocusModeE37Test {
         composeRule.onNodeWithTag("ai_test_connection_btn").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("ai_more_options_toggle").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("switch_two_phase_streaming").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("switch_allow_cloud_fallback_native").performScrollTo().assertIsDisplayed()
+        // P14: "Resposta em 2 fases" saiu de IA e foi para Dados > Diagnóstico (com aviso).
+        assertTrue(composeRule.onAllNodesWithTag("switch_two_phase_streaming").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("open_native_catalog_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("native_llm_catalog_card").performScrollTo().assertIsDisplayed()
@@ -232,6 +234,12 @@ class AdvancedSettingsFocusModeE37Test {
         composeRule.onNodeWithTag("data_privacy_retention_row").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("switch_clarity_opt_in").performScrollTo().assertIsDisplayed()
+
+        // Diagnóstico: toggle técnico de 2 fases com aviso
+        composeRule.onNodeWithTag("data_diagnostics_log_row").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("switch_two_phase_streaming").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("two_phase_streaming_warning").performScrollTo().assertIsDisplayed()
     }
 }
 

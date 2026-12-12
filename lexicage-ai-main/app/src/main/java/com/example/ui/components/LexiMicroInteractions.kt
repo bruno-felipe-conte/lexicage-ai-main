@@ -75,6 +75,8 @@ import com.example.ui.theme.gentlePulse
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material3.MaterialTheme
+import com.example.ui.theme.chipLabel
 
 /**
  * Confirmação embutida sem modal (E40 / RF-77):
@@ -142,7 +144,7 @@ fun LexiInlineConfirmButton(
                 Text(
                     text = confirmLabel,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = colors.warning,
                     maxLines = 1,
@@ -283,7 +285,7 @@ fun LexiHoldToConfirmButton(
         Text(
             text = label,
             fontFamily = LexiFonts.Ui,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.chipLabel,
             fontWeight = FontWeight.SemiBold,
             color = colors.warning,
             maxLines = 1,
@@ -349,7 +351,7 @@ fun LexiUndoBanner(
                 Text(
                     text = message,
                     fontFamily = LexiFonts.Ui,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.chipLabel,
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -369,7 +371,7 @@ fun LexiUndoBanner(
                     Text(
                         text = undoLabel,
                         fontFamily = LexiFonts.Ui,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.chipLabel,
                         fontWeight = FontWeight.Bold,
                         color = colors.accent
                     )
@@ -410,7 +412,7 @@ fun LexiBreathingStatusRow(
         Text(
             text = label,
             fontFamily = LexiFonts.Ui,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             color = colors.textSecondary
         )

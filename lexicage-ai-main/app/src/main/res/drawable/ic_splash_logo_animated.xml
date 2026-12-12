@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A2: splash animada ≤ 700 ms — a marca surge com leve escala e fade (sem loop). -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash_logo">
+    <target
+        android:name="mark"
+        android:animation="@animator/splash_mark_pop" />
+</animated-vector>

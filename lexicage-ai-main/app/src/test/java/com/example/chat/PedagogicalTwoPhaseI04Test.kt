@@ -349,7 +349,14 @@ class PedagogicalTwoPhaseI04Test {
                             .put("reply_translation", "Tradução que deve ser omitida")
                             .put("needs_correction", false)
                             .put("corrected_text", "")
-                            .put("new_words", JSONArray())
+                            // Ao menos 1 item pedagógico: com a tradução omitida (mesmo idioma),
+                            // uma análise sem nada é tratada como falha (LLMManager.isPhase2TotallyEmpty).
+                            .put(
+                                "new_words",
+                                JSONArray().put(
+                                    JSONObject().put("word", "museus").put("translation_pt", "museus")
+                                )
+                            )
                             .put("verdicts", JSONArray())
                             .put("grammar_tip", JSONObject.NULL)
                             .put("suggested_vocabulary", JSONArray())

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: a splash screen do sistema usa o mesmo fundo da janela (claro/escuro via @color/app_bg).
+         O pai Base.Theme.MyApplication continua resolvido em values/values-night (DayNight). -->
+    <style name="Theme.MyApplication" parent="Base.Theme.MyApplication">
+        <item name="android:windowSplashScreenBackground">@color/app_bg</item>
+    </style>
+</resources>

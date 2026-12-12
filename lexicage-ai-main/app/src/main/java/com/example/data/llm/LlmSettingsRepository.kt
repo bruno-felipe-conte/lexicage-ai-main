@@ -25,19 +25,127 @@ object LlmSettingsRepository {
     private const val KEY_CUSTOM_MODEL = "custom_primary_model"
     private const val KEY_CUSTOM_FALLBACKS = "custom_fallback_models"
     private const val KEY_TWO_PHASE_STREAMING = "two_phase_streaming_enabled"
+    private const val KEY_ANALYSIS_MODEL = "analysis_model"
+    private const val KEY_ON_DEVICE_PHASE2 = "on_device_phase2_enabled"
 
-    private val DEPRECATED_GEMINI_MODELS = setOf(
-        "gemini-2.0-flash",
-        "gemini-2.0-flash-001",
-        "gemini-2.0-pro",
-        "gemini-1.5-flash",
-        "gemini-1.5-pro"
+    /**
+     * Preferências de runtime (último modelo que funcionou por provedor) ficam em arquivo separado
+     * para nunca serem confundidas com configuração do usuário (ADR 0012 / ADR 0058).
+     */
+    private const val RUNTIME_PREFS_NAME = "lexicage_llm_runtime_prefs"
+    private const val KEY_LAST_WORKING_PREFIX = "last_working_model::"
+
+    /**
+     * Famílias Gemini descontinuadas (1.0, 1.5 e 2.0): qualquer seleção persistida dessas famílias
+     * é migrada para [LlmModelDefaults.DEFAULT_GEMINI_MODEL] no carregamento.
+     */
+    private val DEPRECATED_GEMINI_MODEL_PREFIXES = listOf(
+        "gemini-1.0",
+        "gemini-1.5",
+        "gemini-2.0"
     )
+
+    /** Alias legado sem versão (não confundir com `gemini-pro-latest`). */
+    private const val DEPRECATED_GEMINI_BARE_ALIAS = "gemini-pro"
 
     private val DEPRECATED_GROQ_MODELS = setOf(
         "mixtral-8x7b-32768",
         "gemma2-9b-it"
     )
+
+    internal fun isDeprecatedGeminiModel(model: String): Boolean {
+        val lower = model.trim().lowercase(java.util.Locale.ROOT).removePrefix("models/")
+        if (lower.isBlank()) return false
+        if (lower == DEPRECATED_GEMINI_BARE_ALIAS) return true
+        return DEPRECATED_GEMINI_MODEL_PREFIXES.any { prefix -> lower == prefix || lower.startsWith("$prefix-") }
+    }
+
+    /** Memoriza o último modelo que respondeu com sucesso para uma chave de provedor (ex.: `gemini::gemini-2.5-flash`). */
+    fun saveLastWorkingModel(context: Context, providerKey: String, model: String) {
+        val key = providerKey.trim()
+        val value = model.trim()
+        if (key.isBlank() || value.isBlank()) return
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(RUNTIME_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LAST_WORKING_PREFIX + key, value)
+                .apply()
+        }
+    }
+
+    fun loadLastWorkingModel(context: Context, providerKey: String): String? {
+        val key = providerKey.trim()
+        if (key.isBlank()) return null
+        return runCatching {
+            context.applicationContext
+                .getSharedPreferences(RUNTIME_PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_LAST_WORKING_PREFIX + key, null)
+                ?.trim()
+                ?.takeIf { it.isNotBlank() && !isDeprecatedGeminiModel(it) }
+        }.getOrNull()
+    }
+
+    /**
+     * Versão pura (testável) de [setAnalysisModel]: `null`, em branco ou modelo Gemini descontinuado
+     * voltam ao padrão [LlmModelDefaults.DEFAULT_GEMINI_ANALYSIS_MODEL] (mesma regra de [load]).
+     */
+    internal fun withAnalysisModel(config: LLMConfig, model: String?): LLMConfig {
+        val cleaned = model?.trim().orEmpty()
+        val resolved = if (cleaned.isBlank() || isDeprecatedGeminiModel(cleaned)) {
+            LlmModelDefaults.DEFAULT_GEMINI_ANALYSIS_MODEL
+        } else {
+            cleaned
+        }
+        return if (config.analysisModel == resolved) config else config.copy(analysisModel = resolved)
+    }
+
+    /** Versão pura (testável) de [setOnDevicePhase2Enabled]. */
+    internal fun withOnDevicePhase2Enabled(config: LLMConfig, enabled: Boolean): LLMConfig =
+        if (config.onDevicePhase2Enabled == enabled) config else config.copy(onDevicePhase2Enabled = enabled)
+
+    /**
+     * Persiste somente o modelo da Fase 2 (análise), sem depender de ViewModel (presets).
+     * [base] é a configuração sobre a qual aplicar a mudança (padrão: a persistida, ou [LLMConfig] padrão).
+     * Prefira `LLMManager.setAnalysisModel(model)`, que também atualiza o cache em memória do LLMManager.
+     *
+     * @return a configuração resultante (já persistida).
+     */
+    fun setAnalysisModel(context: Context, model: String?, base: LLMConfig? = null): LLMConfig {
+        val current = base ?: load(context) ?: LLMConfig()
+        val updated = withAnalysisModel(current, model)
+        save(context, updated)
+        return updated
+    }
+
+    /**
+     * Persiste somente o opt-in da Fase 2 on-device, sem depender de ViewModel (presets).
+     * [base] é a configuração sobre a qual aplicar a mudança (padrão: a persistida, ou [LLMConfig] padrão).
+     * Prefira `LLMManager.setOnDevicePhase2Enabled(enabled)`, que também atualiza o cache em memória.
+     *
+     * @return a configuração resultante (já persistida).
+     */
+    fun setOnDevicePhase2Enabled(context: Context, enabled: Boolean, base: LLMConfig? = null): LLMConfig {
+        val current = base ?: load(context) ?: LLMConfig()
+        val updated = withOnDevicePhase2Enabled(current, enabled)
+        save(context, updated)
+        return updated
+    }
+
+    /**
+     * S7 (LGPD art. 18 VI): remove as chaves de API persistidas (Gemini e OpenAI-compat),
+     * mantendo as demais preferências. Usado por "Apagar todos os dados".
+     */
+    fun clearSecrets(context: Context) {
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .remove(KEY_GEMINI_KEY)
+                .remove(KEY_CUSTOM_KEY)
+                .apply()
+        }
+    }
 
     fun save(context: Context, config: LLMConfig) {
         runCatching {
@@ -57,6 +165,8 @@ object LlmSettingsRepository {
                 .putString(KEY_CUSTOM_MODEL, config.customPrimaryModel)
                 .putString(KEY_CUSTOM_FALLBACKS, config.customFallbackModels.joinToString("\n"))
                 .putBoolean(KEY_TWO_PHASE_STREAMING, config.twoPhaseStreamingEnabled)
+                .putString(KEY_ANALYSIS_MODEL, config.analysisModel)
+                .putBoolean(KEY_ON_DEVICE_PHASE2, config.onDevicePhase2Enabled)
                 .apply()
         }
     }
@@ -87,10 +197,22 @@ object LlmSettingsRepository {
             val rawModel = prefs.getString(KEY_GEMINI_MODEL, defaults.geminiSelectedModel)
                 ?.trim()
                 .orEmpty()
-            val migratedModel = if (rawModel.isBlank() || rawModel in DEPRECATED_GEMINI_MODELS) {
+            val migratedModel = if (rawModel.isBlank() || isDeprecatedGeminiModel(rawModel)) {
                 defaults.geminiSelectedModel
             } else {
                 rawModel
+            }
+            if (rawModel.isNotBlank() && migratedModel != rawModel) {
+                // Persiste a migração para não reavaliar a seleção obsoleta a cada carregamento.
+                runCatching { prefs.edit().putString(KEY_GEMINI_MODEL, migratedModel).apply() }
+            }
+            val rawAnalysisModel = prefs.getString(KEY_ANALYSIS_MODEL, defaults.analysisModel)
+                ?.trim()
+                .orEmpty()
+            val migratedAnalysisModel = if (rawAnalysisModel.isBlank() || isDeprecatedGeminiModel(rawAnalysisModel)) {
+                defaults.analysisModel
+            } else {
+                rawAnalysisModel
             }
 
             val rawFallbacks = prefs.getString(KEY_CUSTOM_FALLBACKS, null)
@@ -144,6 +266,11 @@ object LlmSettingsRepository {
                 twoPhaseStreamingEnabled = prefs.getBoolean(
                     KEY_TWO_PHASE_STREAMING,
                     defaults.twoPhaseStreamingEnabled
+                ),
+                analysisModel = migratedAnalysisModel,
+                onDevicePhase2Enabled = prefs.getBoolean(
+                    KEY_ON_DEVICE_PHASE2,
+                    defaults.onDevicePhase2Enabled
                 )
             )
         }.getOrNull()
