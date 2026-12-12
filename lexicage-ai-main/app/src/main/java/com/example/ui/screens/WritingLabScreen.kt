@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -56,12 +55,9 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -90,8 +86,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.UiPreferencesRepository
+import com.example.ui.components.LexiActionButton
 import com.example.ui.components.LexiGlassModalContainer
+import com.example.ui.components.LexiSurfaceCard
 import com.example.ui.theme.LocalLexiTokens
+import com.example.ui.theme.onColorFor
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -99,7 +98,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -270,10 +268,11 @@ fun WritingLabScreen(
         com.example.core.language.LanguageCatalog.entryOrNull(targetLanguageCode)
     }
     if (targetPreset == null) {
+        val tokens = LocalLexiTokens.current
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(tokens.spacingMd),
             contentAlignment = Alignment.Center
         ) {
             com.example.ui.components.TargetLanguageEmptyState(
@@ -360,8 +359,8 @@ fun WritingLabScreen(
                 theme = theme,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .widthIn(max = 420.dp)
+                    .padding(horizontal = tokens.spacingLg)
+                    .widthIn(max = 420.dp) // A8: literal intencional
                     .testTag("writing_mode_tip_popup")
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -453,7 +452,7 @@ fun WritingLabScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(scrollState, enabled = !isDrawingActive)
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp)
+            .padding(start = tokens.spacingMd, end = tokens.spacingMd, top = tokens.spacingSm, bottom = tokens.spacingLg)
     ) {
         Column(
             modifier = Modifier
@@ -539,45 +538,42 @@ fun WritingLabScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             val recognizedText = draftText.ifBlank { lastTranscribedText.orEmpty() }
-            Card(
+            LexiSurfaceCard(
+                theme = theme,
+                cornerRadius = tokens.radiusSmall,
+                contentPadding = tokens.spacingMd,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .testTag("writing_ocr_preview_card")
-                    .lexiClarityMask(),
-                colors = CardDefaults.cardColors(containerColor = colors.card),
-                shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.dp, colors.border)
+                    .lexiClarityMask()
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = tr("writing_ocr_preview_title", currentLanguage, "Texto reconhecido da escrita à mão"),
-                        fontFamily = uiFont,
-                        style = MaterialTheme.typography.chipLabel,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = recognizedText.ifBlank {
-                            tr(
-                                "writing_ocr_preview_empty",
-                                currentLanguage,
-                                "Escreva à mão no quadro acima e toque em Transcrever para analisar."
-                            )
-                        },
-                        fontFamily = serifFont,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (recognizedText.isNotBlank()) colors.textPrimary else colors.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    AnalyzeWritingActionButton(
-                        isAnalyzing = isAnalyzingWriting,
-                        enabled = !isAnalyzingWriting && !isPerformingOcr,
-                        theme = theme,
-                        currentLanguage = currentLanguage,
-                        onClick = triggerAnalyze
-                    )
-                }
+                Text(
+                    text = tr("writing_ocr_preview_title", currentLanguage, "Texto reconhecido da escrita à mão"),
+                    fontFamily = uiFont,
+                    style = MaterialTheme.typography.chipLabel,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(tokens.spacingXs))
+                Text(
+                    text = recognizedText.ifBlank {
+                        tr(
+                            "writing_ocr_preview_empty",
+                            currentLanguage,
+                            "Escreva à mão no quadro acima e toque em Transcrever para analisar."
+                        )
+                    },
+                    fontFamily = serifFont,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (recognizedText.isNotBlank()) colors.textPrimary else colors.textSecondary
+                )
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
+                AnalyzeWritingActionButton(
+                    isAnalyzing = isAnalyzingWriting,
+                    enabled = !isAnalyzingWriting && !isPerformingOcr,
+                    theme = theme,
+                    currentLanguage = currentLanguage,
+                    onClick = triggerAnalyze
+                )
             }
         } else {
             // ── Modo exclusivo: Escrita Digitada (padrão) ────────────────────
@@ -616,11 +612,9 @@ fun WritingLabScreen(
                         .heightIn(min = 120.dp, max = 220.dp)
                         .onFocusChanged { isEditorFocused = it.isFocused }
                         .testTag("input_draft_text"),
-                    textStyle = TextStyle(
+                    textStyle = MaterialTheme.typography.chatBody.copy(
                         fontFamily = serifFont,
-                        fontSize = 15.sp,
-                        color = colors.textPrimary,
-                        lineHeight = 22.sp
+                        color = colors.textPrimary
                     ),
                     shape = MaterialTheme.shapes.extraSmall,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -768,28 +762,30 @@ private fun AnalyzeWritingActionButton(
     currentLanguage: AppLanguage,
     onClick: () -> Unit
 ) {
+    val tokens = LocalLexiTokens.current
     val colors = theme.colors
     val uiFont = LexiFonts.Ui
+    val onAccent = onColorFor(colors.accent)
     Button(
         onClick = onClick,
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.accent,
-            contentColor = Color.White
+            contentColor = onAccent
         ),
         shape = MaterialTheme.shapes.extraSmall,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = tokens.touchTargetMin)
             .testTag("button_analyze_writing")
     ) {
         if (isAnalyzing) {
             CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                color = Color.White,
-                strokeWidth = 2.dp
+                modifier = Modifier.size(16.dp), // A8: literal intencional
+                color = onAccent,
+                strokeWidth = 2.dp // A8: literal intencional
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(tokens.spacingSm))
             Text(
                 text = I18n.t("analysis_progress", currentLanguage),
                 fontFamily = uiFont,
@@ -800,10 +796,10 @@ private fun AnalyzeWritingActionButton(
             Icon(
                 imageVector = Icons.Default.AutoAwesome,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
+                tint = onAccent,
+                modifier = Modifier.size(16.dp) // A8: literal intencional
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(tokens.spacingSm))
             Text(
                 text = I18n.t("analyze_text", currentLanguage),
                 fontFamily = uiFont,
@@ -832,6 +828,7 @@ private fun CollapsibleSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val tokens = LocalLexiTokens.current
     val colors = theme.colors
     val uiFont = LexiFonts.Ui
     val expandLabel = tr("expand", currentLanguage, "Expandir")
@@ -839,17 +836,17 @@ private fun CollapsibleSectionCard(
     val expandedState = tr("state_expanded", currentLanguage, "Expandido")
     val collapsedState = tr("state_collapsed", currentLanguage, "Recolhido")
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colors.card),
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, colors.border)
+    LexiSurfaceCard(
+        theme = theme,
+        cornerRadius = tokens.radiusSmall,
+        contentPadding = 0.dp, // A8: literal intencional (layout acordeão)
+        modifier = modifier
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = tokens.touchTargetMin)
                     .clickable(
                         enabled = !expanded || canCollapse,
                         role = Role.Button,
@@ -857,7 +854,7 @@ private fun CollapsibleSectionCard(
                         onClick = onToggle
                     )
                     .semantics { stateDescription = if (expanded) expandedState else collapsedState }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = tokens.spacingSm, vertical = tokens.spacingSm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -919,11 +916,12 @@ private fun NoticeBanner(
     theme: ThemeConfig,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalLexiTokens.current
     val colors = theme.colors
     Surface(
         color = colors.surface,
         shape = MaterialTheme.shapes.extraSmall,
-        border = BorderStroke(1.dp, colors.border),
+        border = BorderStroke(tokens.borderHairline, colors.border),
         modifier = modifier
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Polite }
@@ -948,7 +946,7 @@ private fun NoticeBanner(
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp).width(48.dp)
+                modifier = Modifier.heightIn(min = tokens.touchTargetMin).width(tokens.touchTargetMin)
             ) {
                 Icon(
                     imageVector = Icons.Default.Clear,
@@ -971,6 +969,7 @@ private fun VoiceCageBar(
     currentLanguage: AppLanguage,
     targetLanguageDisplayName: String = ""
 ) {
+    val tokens = LocalLexiTokens.current
     val colors = theme.colors
     val uiFont = LexiFonts.Ui
     val lemmas = remember(matchedLemmas) { matchedLemmas.distinct() }
@@ -978,7 +977,7 @@ private fun VoiceCageBar(
     Surface(
         color = colors.surface,
         shape = MaterialTheme.shapes.extraSmall,
-        border = BorderStroke(1.dp, if (isListening) colors.accent else colors.border),
+        border = BorderStroke(tokens.borderHairline, if (isListening) colors.accent else colors.border),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("voice_cage_bar")
@@ -1023,7 +1022,7 @@ private fun VoiceCageBar(
                     shape = MaterialTheme.shapes.small,
                     border = BorderStroke(1.dp, tint),
                     modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .sizeIn(minWidth = tokens.touchTargetMin, minHeight = tokens.touchTargetMin)
                         .testTag("button_voice_input")
                 ) {
                     Box(
@@ -1064,7 +1063,7 @@ private fun VoiceCageBar(
                     items(lemmas, key = { it }) { lemma ->
                         Surface(
                             color = colors.successSoft,
-                            shape = RoundedCornerShape(6.dp)
+                            shape = MaterialTheme.shapes.extraSmall
                         ) {
                             Text(
                                 text = "✓ $lemma (+1 $retentionWord)",
@@ -1092,6 +1091,7 @@ private fun AnalysisResultCard(
     onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalLexiTokens.current
     val colors = theme.colors
     val uiFont = LexiFonts.Ui
     val serifFont = LexiFonts.Reading
@@ -1128,16 +1128,14 @@ private fun AnalysisResultCard(
         else -> colors.warning
     }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colors.card),
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, colors.border)
+    LexiSurfaceCard(
+        theme = theme,
+        cornerRadius = tokens.radiusSmall,
+        contentPadding = tokens.spacingMd,
+        modifier = modifier
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
             // Título + nota
             Row(
@@ -1190,8 +1188,8 @@ private fun AnalysisResultCard(
             }
 
             if (isStale) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(color = colors.warningSoft, shape = RoundedCornerShape(6.dp)) {
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
+                Surface(color = colors.warningSoft, shape = MaterialTheme.shapes.extraSmall) {
                     Text(
                         text = tr(
                             "analysis_stale",
@@ -1277,42 +1275,23 @@ private fun AnalysisResultCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+            Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)) {
+                LexiActionButton(
+                    text = tr("apply_correction", currentLanguage, "Usar texto corrigido"),
                     onClick = onApplyCorrected,
+                    theme = theme,
                     enabled = !alreadyApplied,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent,
-                        contentColor = Color.White
-                    ),
-                    shape = MaterialTheme.shapes.extraSmall,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
                         .testTag("button_apply_correction")
-                ) {
-                    Text(
-                        text = tr("apply_correction", currentLanguage, "Usar texto corrigido"),
-                        fontFamily = uiFont,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                OutlinedButton(
+                )
+                LexiActionButton(
+                    text = tr("clear_analysis", currentLanguage, "Limpar"),
                     onClick = onClear,
-                    shape = MaterialTheme.shapes.extraSmall,
-                    border = BorderStroke(1.dp, colors.border),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("button_clear_analysis")
-                ) {
-                    Text(
-                        text = tr("clear_analysis", currentLanguage, "Limpar"),
-                        fontFamily = uiFont,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary
-                    )
-                }
+                    theme = theme,
+                    outlined = true,
+                    modifier = Modifier.testTag("button_clear_analysis")
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -1459,7 +1438,7 @@ private fun StyleAdviceItem(
                 Spacer(modifier = Modifier.height(4.dp))
                 Surface(
                     color = colors.accentSoft.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(4.dp)
+                    shape = MaterialTheme.shapes.extraSmall
                 ) {
                     Text(
                         text = "$suggestionPrefix: ${advice.suggestion}",
