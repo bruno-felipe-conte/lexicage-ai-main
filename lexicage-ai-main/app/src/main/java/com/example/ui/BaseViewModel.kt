@@ -106,12 +106,6 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         com.example.data.I18n.init(application)
-        viewModelScope.launch {
-            chatRepository.streamingResetSignal.collect {
-                _streamingReplyText.value = ""
-                _lastFallbackNotice.value = "Ajustando o idioma da resposta…"
-            }
-        }
     }
 
     val repository = VocabularyRepository(application)
@@ -1676,6 +1670,12 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
                 if (!notice.isNullOrBlank()) {
                     _lastFallbackNotice.value = notice
                 }
+            }
+        }
+        viewModelScope.launch {
+            chatRepository.streamingResetSignal.collect {
+                _streamingReplyText.value = ""
+                _lastFallbackNotice.value = "Ajustando o idioma da resposta…"
             }
         }
         // C9: resposta fora do idioma-alvo vira aviso (badge/snackbar) e some ao ser exibida.
