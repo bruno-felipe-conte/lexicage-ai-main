@@ -1060,6 +1060,8 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 
 | **RF-241** | F6 | D4: App Startup, StrictMode debug e Baseline Profile | `DiagnosticsInitializer`, `I18nInitializer` e `ClarityInitializer` via `androidx.startup`, `StrictMode` com `penaltyLog()` apenas em `BuildConfig.DEBUG`, `pluginRegistry` lazy no `BaseViewModel`, `testTagsAsResourceId = true` na raiz e módulo `:baselineprofile`. |
 
+| **RF-242** | F6 | A8: Migração Escrita/Dashboard/Canvas para Design System e lint estendido | Tokens `LocalLexiTokens.current` e `theme.colors.*` aplicados em `WritingLabScreen`, `VocabularyProgressDashboard` e `DrawingCanvas` (0 `testTag`s removidos), exportação OCR preto-no-branco isolada em `core/ocr/InkExport.kt` e `scripts/check_design.sh` estendido para `RoundedCornerShape(N.dp)` e `Color.White/Black`. |
+
 ### Matriz de Rastreabilidade — Fase 6
 
 | Requisito | Etapa | Teste Alvo | Status |
@@ -1069,3 +1071,4 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 | **RF-239** | F6 | `Fase6C9RegenIdiomaTest` + `Fase5QualidadeTest` + `Fase1ChatConfiavelTest` | Verificado (`21/21` OK) |
 | **RF-240** | F6 | `Fase6PL4bChatIntentTest` + `Fase3PluginsIntegradosTest` | Verificado (`7/7` OK) |
 | **RF-241** | F6 | `Fase6D4StartupTest` + `:baselineprofile:compileBenchmarkKotlin` | Verificado (`3/3` OK) |
+| **RF-242** | F6 | `Fase6A8DesignSystemTest` + `scripts/check_design.sh` | Verificado (`4/4` OK) |
