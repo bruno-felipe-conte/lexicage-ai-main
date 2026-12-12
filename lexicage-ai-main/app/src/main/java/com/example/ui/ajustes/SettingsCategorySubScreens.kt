@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -860,6 +861,7 @@ fun DataSettingsSummaryCard(
                     theme = currentTheme,
                     extraReportContext = diagnosticReportContext
                 )
+                ReportedRepliesDiagnosticSection(theme = currentTheme)
             }
             HorizontalDivider(color = colors.border.copy(alpha = 0.45f), thickness = 0.5.dp)
         }
@@ -955,6 +957,104 @@ fun TwoPhaseStreamingDiagnosticToggle(
                 color = colors.textPrimary,
                 modifier = Modifier.padding(10.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun ReportedRepliesDiagnosticSection(theme: ThemeConfig) {
+    val context = LocalContext.current
+    val colors = theme.colors
+    val tokens = LocalLexiTokens.current
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+    var reported by remember { mutableStateOf<List<com.example.data.local.MensagemEntity>>(emptyList()) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        reported = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                com.example.data.local.LexiCageDatabase.getInstance(context).mensagemDao().getReported()
+            }.getOrDefault(emptyList())
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = tokens.touchTargetMin)
+                .bouncingClickable { expanded = !expanded }
+                .testTag("data_reported_replies_row"),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Respostas reportadas (${reported.size})",
+                fontFamily = LexiFonts.Ui,
+                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            androidx.compose.material3.Icon(
+                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = colors.textSecondary
+            )
+        }
+        if (expanded) {
+            if (reported.isEmpty()) {
+                Text(
+                    text = "Nenhuma resposta reportada até o momento.",
+                    fontFamily = LexiFonts.Ui,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textSecondary
+                )
+            } else {
+                val dateFmt = remember { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()) }
+                reported.forEach { m ->
+                    Surface(
+                        color = colors.surface,
+                        shape = RoundedCornerShape(tokens.radiusSmall),
+                        border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(tokens.spacingSm),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "${dateFmt.format(java.util.Date(m.reportedAt))} · ${m.reportReason}",
+                                fontFamily = LexiFonts.Mono,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.warning
+                            )
+                            Text(
+                                text = m.texto.take(80),
+                                fontFamily = LexiFonts.Ui,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
+                LexiActionButton(
+                    text = "Copiar tudo",
+                    onClick = {
+                        val payload = reported.joinToString("\n---\n") { m ->
+                            "[${m.reportedAt}] (${m.reportReason}) id=${m.id}\n${m.texto}"
+                        }
+                        clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(payload))
+                    },
+                    theme = theme,
+                    outlined = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = tokens.touchTargetMin)
+                        .testTag("data_reported_replies_copy_all")
+                )
+            }
         }
     }
 }

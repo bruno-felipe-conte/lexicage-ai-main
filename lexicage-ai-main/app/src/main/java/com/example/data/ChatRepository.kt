@@ -1384,6 +1384,27 @@ class ChatRepository(
         scope.cancel()
     }
 
+    suspend fun reportAiMessage(
+        aiMsgId: String,
+        reason: String,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        val cleanReason = reason.trim().take(200).ifBlank { "Sem motivo especificado" }
+        mensagemDao.setReport(aiMsgId, cleanReason, nowMs)
+        com.example.data.diagnostics.AppErrorReporter.report(
+            domain = com.example.data.diagnostics.ErrorDomain.LLM_CLOUD,
+            code = "USER-REPORTED-REPLY",
+            operation = "ChatRepository.reportAiMessage",
+            throwable = null,
+            userMessage = cleanReason,
+            severity = com.example.data.diagnostics.ErrorSeverity.WARN,
+            metadata = mapOf("messageId" to aiMsgId),
+            nowMs = nowMs
+        )
+    }
+
+    suspend fun getReportedMessages(): List<MensagemEntity> = mensagemDao.getReported()
+
     private fun MensagemEntity.toChatMessage(): ChatMessage {
         val bonusList = mutableListOf<BonusWord>()
         runCatching {
@@ -1417,7 +1438,9 @@ class ChatRepository(
             mainTip = mainTipText.takeIf { it.isNotBlank() },
             suggestedVocabulary = suggestedList,
             analysisStatus = analysisStatus,
-            isFavorite = isFavorite
+            isFavorite = isFavorite,
+            reportReason = reportReason,
+            reportedAt = reportedAt
         )
     }
 }

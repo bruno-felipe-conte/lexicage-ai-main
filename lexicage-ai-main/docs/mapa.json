@@ -39,7 +39,7 @@
     { "id": "ApiHealthDiagnostic", "layer": "security", "file": "app/src/main/java/com/example/data/diagnostics/ApiHealthDiagnostic.kt", "role": "Diagnóstico ativo de conectividade, cotas e endpoints LLM" },
     { "id": "SensitiveDataRedactor", "layer": "security", "file": "app/src/main/java/com/example/data/diagnostics/SensitiveDataRedactor.kt", "role": "Redator central de chaves de API e tokens em logs/diagnósticos" },
     { "id": "SecretCipher", "layer": "security", "file": "app/src/main/java/com/example/data/security/SecretCipher.kt", "role": "Criptografia AES-256-GCM fail-closed com AndroidKeyStore" },
-    { "id": "LexiCageDatabase", "layer": "data", "file": "app/src/main/java/com/example/data/local/LexiCageDatabase.kt", "role": "Banco Room v17 e migrations aditivas v1..v17" },
+    { "id": "LexiCageDatabase", "layer": "data", "file": "app/src/main/java/com/example/data/local/LexiCageDatabase.kt", "role": "Banco Room v18 e migrations aditivas v1..v18" },
     { "id": "ChatDao", "layer": "data", "file": "app/src/main/java/com/example/data/local/ChatDao.kt", "role": "DAOs Room para Conversa, Mensagem FTS4, Lema, Documento e Logs" },
     { "id": "ChatRepository", "layer": "data", "file": "app/src/main/java/com/example/data/ChatRepository.kt", "role": "Fluxo conversacional, anexos N:N multi-documento, FTS4 e triggers SRS" },
     { "id": "DocumentContextRetriever", "layer": "data", "file": "app/src/main/java/com/example/data/document/DocumentContextRetriever.kt", "role": "Recuperação FTS4 e orçamento de contexto para um ou múltiplos documentos por chat" },

@@ -81,7 +81,15 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TipsAndUpdates
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -313,6 +321,7 @@ internal fun ChatMessageList(
     onAnalyzeMessageOnDemand: (String) -> Unit,
     onRegenerateLastResponse: () -> Unit,
     onToggleMessageFavorite: (String) -> Unit,
+    onReportAiMessage: (String, String) -> Unit = { _, _ -> },
     onCreateCorrectionCard: (wrongText: String, correctedText: String) -> Unit,
     onOpenAiSettings: () -> Unit,
     onRetryLastTurn: () -> Unit,
@@ -422,6 +431,7 @@ internal fun ChatMessageList(
                         isGenerating = isGenerating,
                         onRegenerate = onRegenerateLastResponse,
                         onToggleFavorite = { onToggleMessageFavorite(msg.id) },
+                        onReport = { reason -> onReportAiMessage(msg.id, reason) },
                         onStartShadowing = { shadowingTargetText = msg.text },
                         animateActionsIn = replySlotTracker.shouldAnimateActions(msg.id)
                     )
@@ -746,6 +756,7 @@ private fun AiMessageBubble(
     isGenerating: Boolean = false,
     onRegenerate: () -> Unit = {},
     onToggleFavorite: () -> Unit = {},
+    onReport: (String) -> Unit = {},
     onStartShadowing: () -> Unit = {},
     animateActionsIn: Boolean = false
 ) {
@@ -1021,6 +1032,7 @@ private fun AiMessageBubble(
                 onPrefetchAudio = onPrefetchAudio,
                 onRegenerate = onRegenerate,
                 onToggleFavorite = onToggleFavorite,
+                onReport = onReport,
                 onToggleTranslation = onToggleTranslation,
                 onStartShadowing = onStartShadowing
             )
@@ -1040,12 +1052,25 @@ private fun AiMessageFooterActions(
     onPrefetchAudio: (String) -> Unit,
     onRegenerate: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onReport: (String) -> Unit,
     onToggleTranslation: () -> Unit,
     onStartShadowing: () -> Unit
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
     var showAiOverflow by remember { mutableStateOf(false) }
+    var showReportDialog by remember { mutableStateOf(false) }
+    if (showReportDialog) {
+        AiReportMessageDialog(
+            msg = msg,
+            theme = theme,
+            onDismiss = { showReportDialog = false },
+            onConfirm = { reason ->
+                showReportDialog = false
+                onReport(reason)
+            }
+        )
+    }
     // FlowRow: em telas estreitas as ações quebram linha em vez de encolher abaixo de 48dp.
     FlowRow(
         modifier = Modifier
@@ -1072,6 +1097,12 @@ private fun AiMessageFooterActions(
             textToCopy = msg.text,
             theme = theme,
             modifier = Modifier.testTag("ai_copy_button_${msg.id}")
+        )
+        AiReportActionButton(
+            isReported = msg.reportedAt > 0L,
+            theme = theme,
+            onClick = { showReportDialog = true },
+            modifier = Modifier.testTag("ai_report_button_${msg.id}")
         )
         if (canRegenerate) {
             IconButton(
@@ -1141,6 +1172,187 @@ private fun AiMessageFooterActions(
                         modifier = Modifier
                             .heightIn(min = tokens.touchTargetMin)
                             .testTag("ai_toggle_translation_${msg.id}")
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Botão "Reportar" na bolha do tutor (exigência Play Store IA generativa). */
+@Composable
+private fun AiReportActionButton(
+    isReported: Boolean,
+    theme: ThemeConfig,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = theme.colors
+    val tokens = LocalLexiTokens.current
+    val tint = if (isReported) colors.warning else colors.textSecondary
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = tokens.touchTargetMin),
+        contentPadding = PaddingValues(horizontal = tokens.spacingSm)
+    ) {
+        Icon(
+            imageVector = if (isReported) Icons.Filled.Flag else Icons.Outlined.Flag,
+            contentDescription = if (isReported) chatText("ai_reported_desc", "Resposta reportada") else null,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = chatText("ai_report_action", "Reportar"),
+            style = MaterialTheme.typography.labelLarge,
+            color = tint,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun AiReportMessageDialog(
+    msg: ChatMessage,
+    theme: ThemeConfig,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val colors = theme.colors
+    val tokens = LocalLexiTokens.current
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+    val reasons = listOf(
+        "Idioma errado",
+        "Informação incorreta",
+        "Conteúdo inadequado",
+        "Fora do assunto",
+        "Outro"
+    )
+    var selectedReason by remember { mutableStateOf(reasons.first()) }
+    var otherText by remember { mutableStateOf("") }
+    var copyToClipboard by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        com.example.ui.components.LexiGlassModalContainer(
+            theme = theme,
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 480.dp)
+                .testTag("ai_report_dialog")
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)) {
+                Text(
+                    text = "Reportar resposta",
+                    fontFamily = LexiFonts.Reading,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "O motivo e o texto ficam registrados apenas no seu aparelho para análise.",
+                    fontFamily = LexiFonts.Ui,
+                    style = MaterialTheme.typography.chipLabel,
+                    color = colors.textSecondary
+                )
+                reasons.forEach { reason ->
+                    val isSelected = selectedReason == reason
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = tokens.touchTargetMin)
+                            .clip(RoundedCornerShape(tokens.radiusSmall))
+                            .bouncingClickable { selectedReason = reason }
+                            .padding(horizontal = tokens.spacingXs)
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null
+                        )
+                        Text(
+                            text = reason,
+                            fontFamily = LexiFonts.Ui,
+                            style = MaterialTheme.typography.chatBody,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
+                if (selectedReason == "Outro") {
+                    OutlinedTextField(
+                        value = otherText,
+                        onValueChange = { if (it.length <= 200) otherText = it },
+                        label = { Text("Descreva o motivo (opcional, até 200 chars)") },
+                        maxLines = 3,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.accent,
+                            unfocusedBorderColor = colors.border,
+                            focusedTextColor = colors.textPrimary,
+                            unfocusedTextColor = colors.textPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_report_other_input")
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = tokens.touchTargetMin)
+                        .bouncingClickable { copyToClipboard = !copyToClipboard }
+                ) {
+                    Checkbox(
+                        checked = copyToClipboard,
+                        onCheckedChange = { copyToClipboard = it },
+                        modifier = Modifier.testTag("ai_report_copy_checkbox")
+                    )
+                    Text(
+                        text = "Copiar relatório para a área de transferência",
+                        fontFamily = LexiFonts.Ui,
+                        style = MaterialTheme.typography.chipLabel,
+                        color = colors.textPrimary
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    com.example.ui.components.LexiActionButton(
+                        text = "Cancelar",
+                        onClick = onDismiss,
+                        theme = theme,
+                        outlined = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = tokens.touchTargetMin)
+                            .testTag("ai_report_cancel")
+                    )
+                    com.example.ui.components.LexiActionButton(
+                        text = "Enviar",
+                        onClick = {
+                            val finalReason = if (selectedReason == "Outro" && otherText.isNotBlank()) {
+                                "Outro: ${otherText.trim()}"
+                            } else {
+                                selectedReason
+                            }
+                            if (copyToClipboard) {
+                                val report = com.example.data.diagnostics.AppErrorReporter.buildDiagnosticReport(
+                                    mapOf(
+                                        "reportedMessage" to msg.text,
+                                        "reason" to finalReason,
+                                        "messageId" to msg.id
+                                    )
+                                )
+                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(report))
+                            }
+                            onConfirm(finalReason)
+                        },
+                        theme = theme,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = tokens.touchTargetMin)
+                            .testTag("ai_report_confirm")
                     )
                 }
             }

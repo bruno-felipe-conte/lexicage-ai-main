@@ -292,6 +292,12 @@ interface MensagemDao {
     @Query("UPDATE mensagens SET texto = :texto, wordCount = :wordCount WHERE id = :id")
     suspend fun updateMensagemTextoAndWordCount(id: String, texto: String, wordCount: Int)
 
+    @Query("UPDATE mensagens SET reportReason = :reason, reportedAt = :at WHERE id = :id")
+    suspend fun setReport(id: String, reason: String, at: Long)
+
+    @Query("SELECT * FROM mensagens WHERE reportedAt > 0 ORDER BY reportedAt DESC LIMIT 50")
+    suspend fun getReported(): List<MensagemEntity>
+
     @Query("SELECT * FROM mensagens WHERE wordCount = -1 LIMIT :limit")
     suspend fun getMensagensPendingWordCountBackfill(limit: Int = 200): List<MensagemEntity>
 

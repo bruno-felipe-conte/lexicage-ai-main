@@ -32,7 +32,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         VocabTetrisBoardEntity::class,
         FlashcardReviewLog::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true
 )
 abstract class LexiCageDatabase : RoomDatabase() {
@@ -640,6 +640,28 @@ $caseSql
             }
         }
 
+        /**
+         * Migration aditiva v17 -> v18 (Fase 6 / Reportar resposta):
+         * Adiciona `reportReason` e `reportedAt` em `mensagens`.
+         */
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val existingCols = mutableSetOf<String>()
+                db.query("PRAGMA table_info(`mensagens`)").use { cursor ->
+                    val nameIdx = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) {
+                        if (nameIdx >= 0) existingCols.add(cursor.getString(nameIdx))
+                    }
+                }
+                if ("reportReason" !in existingCols) {
+                    db.execSQL("ALTER TABLE `mensagens` ADD COLUMN `reportReason` TEXT NOT NULL DEFAULT ''")
+                }
+                if ("reportedAt" !in existingCols) {
+                    db.execSQL("ALTER TABLE `mensagens` ADD COLUMN `reportedAt` INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+        }
+
         fun getInstance(context: Context): LexiCageDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -659,7 +681,8 @@ $caseSql
                         MIGRATION_13_14,
                         MIGRATION_14_15,
                         MIGRATION_15_16,
-                        MIGRATION_16_17
+                        MIGRATION_16_17,
+                        MIGRATION_17_18
                     )
                     .fallbackToDestructiveMigrationFrom(1, 2, 3, 4)
                     .build()

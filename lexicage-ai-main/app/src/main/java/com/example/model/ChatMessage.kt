@@ -23,7 +23,9 @@ data class ChatMessage(
     val mainTip: String? = null,
     val suggestedVocabulary: List<String> = emptyList(),
     val analysisStatus: String = "DONE",
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    val reportReason: String = "",
+    val reportedAt: Long = 0L
 )
 
 @Immutable

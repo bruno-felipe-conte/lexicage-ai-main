@@ -102,7 +102,9 @@ data class MensagemEntity(
     val suggestedVocabJson: String = "[]",
     val wordCount: Int = 0,
     val analysisStatus: String = "DONE",
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    val reportReason: String = "",
+    val reportedAt: Long = 0L
 )
 
 /**

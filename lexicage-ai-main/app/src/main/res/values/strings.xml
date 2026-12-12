@@ -347,6 +347,8 @@
     <string name="ai_copy_action">Copiar</string>
     <string name="ai_copied_action">Copiado</string>
     <string name="ai_regenerate_action">Regenerar resposta</string>
+    <string name="ai_report_action">Reportar</string>
+    <string name="ai_reported_desc">Resposta reportada</string>
     <string name="user_correction_state_expanded">Correção aberta</string>
     <string name="user_correction_state_collapsed">Correção recolhida</string>
 

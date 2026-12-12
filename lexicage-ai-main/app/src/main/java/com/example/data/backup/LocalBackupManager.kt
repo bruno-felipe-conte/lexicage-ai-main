@@ -249,6 +249,8 @@ class LocalBackupManager(
                             put("wordCount", m.wordCount)
                             put("analysisStatus", m.analysisStatus)
                             put("isFavorite", m.isFavorite)
+                            put("reportReason", m.reportReason)
+                            put("reportedAt", m.reportedAt)
                         })
                     }
                 })
@@ -558,15 +560,28 @@ class LocalBackupManager(
                                 suggestedVocabJson = obj.optString("suggestedVocabJson", "[]"),
                                 wordCount = obj.optInt("wordCount", 0),
                                 analysisStatus = obj.optString("analysisStatus", "DONE"),
-                                isFavorite = obj.optBoolean("isFavorite", false)
+                                isFavorite = obj.optBoolean("isFavorite", false),
+                                reportReason = obj.optString("reportReason", ""),
+                                reportedAt = obj.optLong("reportedAt", 0L)
                             )
                         )
                         inserted++
-                    } else if (!existingMsg.isFavorite && obj.optBoolean("isFavorite", false)) {
-                        mensagemDao.setFavorite(existingMsg.id, true)
-                        updated++
                     } else {
-                        skipped++
+                        var didUpdate = false
+                        if (!existingMsg.isFavorite && obj.optBoolean("isFavorite", false)) {
+                            mensagemDao.setFavorite(existingMsg.id, true)
+                            didUpdate = true
+                        }
+                        val importedReportedAt = obj.optLong("reportedAt", 0L)
+                        if (existingMsg.reportedAt == 0L && importedReportedAt > 0L) {
+                            mensagemDao.setReport(
+                                existingMsg.id,
+                                obj.optString("reportReason", ""),
+                                importedReportedAt
+                            )
+                            didUpdate = true
+                        }
+                        if (didUpdate) updated++ else skipped++
                     }
                 }
 

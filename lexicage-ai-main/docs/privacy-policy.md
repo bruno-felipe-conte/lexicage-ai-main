@@ -24,6 +24,7 @@ listado abaixo, e sempre usando as **suas próprias credenciais** (modelo BYOK �
 | Áudio do microfone (ditado) | Não gravado pelo app | Processado pelo serviço de reconhecimento de fala do Android do seu aparelho |
 | Chaves de API, token Hugging Face, webhook Notion, token Google | Cifrados com AES-256-GCM no Android Keystore | Enviados apenas ao respectivo provedor, em HTTPS |
 | Diagnóstico local (erros, métricas) | Arquivo local, com chaves/tokens redigidos | Não. Você pode copiar o relatório manualmente |
+| Reportar respostas | Banco local (motivo e data na mensagem) | Não. Fica apenas no aparelho; só é copiado para a área de transferência se você marcar a opção |
 | Diagnóstico de usabilidade (Microsoft Clarity) | — | **Somente se você ativar** em Ajustes › Dados; desligado por padrão; conteúdo de chat e chaves mascarados |
 
 ## 3. Terceiros que podem receber dados (apenas quando você usa o recurso)

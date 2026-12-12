@@ -1052,8 +1052,11 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 | **RF-236** | F6 | Contos Graduados: seleção por dificuldade | Contrato em ADR-0064: `recentWords` primeiro, depois retenção/lapsos/vencimento. |
 | **RF-237** | F6 | Shadowing Lab: treino e avaliação | Contrato em ADR-0065: modelo TTS, gravação e avaliação com limiar 80. |
 
+| **RF-238** | F6 | Botão "Reportar resposta" e Room v18 | Botão na bolha do tutor grava motivo/data no Room v18, backup v2, Ajustes › Dados e evento `USER-REPORTED-REPLY`. |
+
 ### Matriz de Rastreabilidade — Fase 6
 
 | Requisito | Etapa | Teste Alvo | Status |
 | :--- | :---: | :--- | :---: |
-| **RF-231..RF-237** | F6 | `AllTwelvePluginsEndToEndTest` + `PluginsMultiLanguageE21Test` | Em verificação |
+| **RF-231..RF-237** | F6 | `AllTwelvePluginsEndToEndTest` + `PluginsMultiLanguageE21Test` | Verificado (`5/5` OK) |
+| **RF-238** | F6 | `Fase6ReportarRespostaTest` + `DocumentArchitectureAndMigrationI02Test` | Verificado (`20/20` OK) |

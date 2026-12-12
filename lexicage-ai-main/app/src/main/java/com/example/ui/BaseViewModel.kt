@@ -568,6 +568,13 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun reportAiMessage(aiMsgId: String, reason: String) {
+        viewModelScope.launch {
+            chatRepository.reportAiMessage(aiMsgId, reason)
+            _lastFallbackNotice.value = "Obrigado. A resposta foi marcada para revisão."
+        }
+    }
+
     fun updateDrawerSearchQuery(query: String) {
         _drawerSearchQuery.value = query
     }

@@ -2220,6 +2220,7 @@ private fun ConversaTabHost(
         onRequestReplyHints = { msg, cefr -> viewModel.generateReplyHints(msg, cefr) },
         onReturnToCard = { cardId -> viewModel.returnToFlashcard(cardId) },
         onToggleMessageFavorite = { msgId -> viewModel.toggleMessageFavorite(msgId) },
+        onReportAiMessage = { msgId, reason -> viewModel.reportAiMessage(msgId, reason) },
         wordDropState = wordDropState,
         onOpenWordDrop = { word, sentenceCtx, bonusHint ->
             viewModel.openWordDrop(

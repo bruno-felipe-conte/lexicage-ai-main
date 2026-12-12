@@ -209,7 +209,8 @@ class DocumentArchitectureAndMigrationI02Test {
                 LexiCageDatabase.MIGRATION_13_14,
                 LexiCageDatabase.MIGRATION_14_15,
                 LexiCageDatabase.MIGRATION_15_16,
-                LexiCageDatabase.MIGRATION_16_17
+                LexiCageDatabase.MIGRATION_16_17,
+                LexiCageDatabase.MIGRATION_17_18
             )
             .allowMainThreadQueries()
             .build()
@@ -522,7 +523,7 @@ class DocumentArchitectureAndMigrationI02Test {
         helper.close()
 
         val upgraded = Room.databaseBuilder(context, LexiCageDatabase::class.java, dbName)
-            .addMigrations(LexiCageDatabase.MIGRATION_16_17)
+            .addMigrations(LexiCageDatabase.MIGRATION_16_17, LexiCageDatabase.MIGRATION_17_18)
             .allowMainThreadQueries()
             .build()
         try {

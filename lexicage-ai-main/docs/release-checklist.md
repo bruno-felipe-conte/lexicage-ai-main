@@ -68,7 +68,7 @@ Itens que **dependem do usuário** (não automatizáveis pelo código):
   opcionalmente, **não compartilhados pelo desenvolvedor** mas enviados a terceiros escolhidos pelo usuário
   (provedores de IA BYOK, TTS, conectores); *Dados de uso/Diagnóstico* — opcional (Clarity opt-in); sem anúncios;
   dados cifrados em trânsito; usuário pode solicitar exclusão (botão "Apagar todos os dados").
-- [ ] **Declaração de IA generativa** (formulário da Console) e botão "Reportar resposta" (pendência Fase 5).
+- [x] **Botão "Reportar resposta" (Fase 6):** implementado na bolha do tutor (`ai_report_button_<msgId>`) e em Ajustes › Dados › Registro de problemas (`data_reported_replies_row`). Falta apenas marcar a declaração correspondente na Play Console.
 - [ ] **Assets de loja**: ícone 512×512, feature graphic 1024×500, ≥ 2 screenshots por formato (telefone e tablet 7"/10").
 - [ ] **Classificação IARC** e **público-alvo** (13+ por IA generativa).
 - [ ] **Teste em ≥ 2 aparelhos reais** (1 ARMv8.0 4 GB + 1 ARMv9 8 GB): splash/tema (A2/A3), onboarding (N1),
