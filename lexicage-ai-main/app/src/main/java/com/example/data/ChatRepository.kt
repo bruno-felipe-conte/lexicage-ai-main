@@ -12,7 +12,10 @@ import com.example.core.study.StudyPreferencesRepository
 import com.example.data.document.DocumentContextRetriever
 import com.example.data.document.DocumentTextProcessor
 import com.example.data.llm.ContextBudgetProfile
+import com.example.data.llm.ContextPack
 import com.example.data.llm.ContextPackBuilder
+import com.example.data.llm.withLanguageReinforcement
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.example.data.llm.LLMConfig
 import com.example.data.llm.LLMManager
 import com.example.data.llm.LLMProvider
@@ -43,9 +46,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -110,6 +116,10 @@ class ChatRepository(
     /** C9: aviso quando a resposta da Fase 1 veio num idioma diferente do idioma-alvo da conversa. */
     private val _languageMismatchNotice = MutableStateFlow<String?>(null)
     val languageMismatchNotice: StateFlow<String?> = _languageMismatchNotice.asStateFlow()
+
+    /** C9 parte 2: avisa o ViewModel para limpar o streaming parcial quando ocorre regeneração automática de idioma. */
+    private val _streamingResetSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val streamingResetSignal: SharedFlow<Unit> = _streamingResetSignal.asSharedFlow()
 
     fun clearLanguageMismatchNotice() {
         _languageMismatchNotice.value = null
@@ -794,12 +804,61 @@ class ChatRepository(
 
         // 4. Fluxo desacoplado em 2 fases (I-04): Fase 1 imediata + Fase 2 assíncrona no Cloud / SKIPPED no NATIVE
         if (config.twoPhaseStreamingEnabled && onStreamingChunk != null) {
-            val (replyText, modelUsed) = llmManager.generateConversationReplyPhase1(
-                userMessage = texto,
-                contextPack = contextPack,
-                config = config,
-                onStreamingChunk = onStreamingChunk
-            )
+            suspend fun runPhase1(pack: ContextPack): Pair<String, String> =
+                llmManager.generateConversationReplyPhase1(
+                    userMessage = texto,
+                    contextPack = pack,
+                    config = config,
+                    onStreamingChunk = onStreamingChunk
+                )
+
+            var (replyText, modelUsed) = runPhase1(contextPack)
+            var mismatchNotice = if (!isEcho) {
+                detectReplyLanguageMismatch(replyText, sessionTargetLanguage)
+            } else {
+                null
+            }
+
+            if (mismatchNotice != null && config.nativeLanguageRegenEnabled && isLocalOnDeviceProvider(config)) {
+                _streamingResetSignal.tryEmit(Unit)
+                val secondAttempt = try {
+                    runPhase1(contextPack.withLanguageReinforcement())
+                } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    null
+                }
+                if (secondAttempt != null) {
+                    val (reply2, model2) = secondAttempt
+                    val secondMismatch = detectReplyLanguageMismatch(reply2, sessionTargetLanguage)
+                    val succeeded = secondMismatch == null
+                    com.example.data.diagnostics.AppErrorReporter.report(
+                        domain = com.example.data.diagnostics.ErrorDomain.LLM_CLOUD,
+                        code = "INFO-REPLY-LANGUAGE-REGEN",
+                        operation = "ChatRepository.enviarMensagemEstudante",
+                        throwable = null,
+                        userMessage = if (succeeded) {
+                            "Idioma da resposta corrigido automaticamente."
+                        } else {
+                            "Regeneração automática manteve idioma divergente."
+                        },
+                        severity = com.example.data.diagnostics.ErrorSeverity.WARN,
+                        metadata = mapOf(
+                            "success" to succeeded.toString(),
+                            "model" to model2
+                        )
+                    )
+                    if (succeeded) {
+                        replyText = reply2
+                        modelUsed = model2
+                        mismatchNotice = null
+                    } else {
+                        onStreamingChunk(replyText)
+                    }
+                } else {
+                    onStreamingChunk(replyText)
+                }
+            }
 
             val aiMsgId = UUID.randomUUID().toString()
             // ADR 0058: Fase 2 on-device é opt-in (LLMConfig.onDevicePhase2Enabled, padrão false).
@@ -831,19 +890,17 @@ class ChatRepository(
             maybeTriggerPostTurnSrsCard(allLemmasGlobal)
             onAiReplyReady(replyText)
             // C9: verificação do idioma da resposta (modelos pequenos on-device respondem em pt/en).
-            if (!isEcho) {
-                detectReplyLanguageMismatch(replyText, sessionTargetLanguage)?.let { notice ->
-                    _languageMismatchNotice.value = notice
-                    com.example.data.diagnostics.AppErrorReporter.report(
-                        domain = com.example.data.diagnostics.ErrorDomain.LLM_CLOUD,
-                        code = "WARN-REPLY-LANGUAGE-MISMATCH",
-                        operation = "ChatRepository.enviarMensagemEstudante",
-                        throwable = null,
-                        userMessage = notice,
-                        severity = com.example.data.diagnostics.ErrorSeverity.WARN,
-                        metadata = mapOf("backend" to modelUsed.orEmpty(), "expected" to sessionTargetLanguage.orEmpty())
-                    )
-                }
+            mismatchNotice?.let { notice ->
+                _languageMismatchNotice.value = notice
+                com.example.data.diagnostics.AppErrorReporter.report(
+                    domain = com.example.data.diagnostics.ErrorDomain.LLM_CLOUD,
+                    code = "WARN-REPLY-LANGUAGE-MISMATCH",
+                    operation = "ChatRepository.enviarMensagemEstudante",
+                    throwable = null,
+                    userMessage = notice,
+                    severity = com.example.data.diagnostics.ErrorSeverity.WARN,
+                    metadata = mapOf("backend" to modelUsed.orEmpty(), "expected" to sessionTargetLanguage.orEmpty())
+                )
             }
 
             if (isNativeOffline) {
@@ -1327,6 +1384,18 @@ class ChatRepository(
         }
 
         /** C9: tamanho mínimo para a heurística do [com.example.data.language.LanguageDetector] ser confiável. */
+        /**
+         * C9 parte 2: considera on-device o provedor `NATIVE` e `OLLAMA` apontando para loopback.
+         */
+        internal fun isLocalOnDeviceProvider(config: LLMConfig): Boolean {
+            if (config.provider == LLMProvider.NATIVE) return true
+            if (config.provider == LLMProvider.OLLAMA) {
+                val host = config.ollamaBaseUrl.trim().toHttpUrlOrNull()?.host?.lowercase().orEmpty()
+                return host in setOf("127.0.0.1", "localhost", "::1", "10.0.2.2")
+            }
+            return false
+        }
+
         private const val LANGUAGE_CHECK_MIN_CHARS = 60
         private const val LANGUAGE_CHECK_MIN_WORDS = 12
 

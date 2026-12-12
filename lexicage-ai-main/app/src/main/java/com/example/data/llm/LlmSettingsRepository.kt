@@ -27,6 +27,7 @@ object LlmSettingsRepository {
     private const val KEY_TWO_PHASE_STREAMING = "two_phase_streaming_enabled"
     private const val KEY_ANALYSIS_MODEL = "analysis_model"
     private const val KEY_ON_DEVICE_PHASE2 = "on_device_phase2_enabled"
+    private const val KEY_NATIVE_LANGUAGE_REGEN = "native_language_regen_enabled"
 
     /**
      * Preferências de runtime (último modelo que funcionou por provedor) ficam em arquivo separado
@@ -104,6 +105,9 @@ object LlmSettingsRepository {
     internal fun withOnDevicePhase2Enabled(config: LLMConfig, enabled: Boolean): LLMConfig =
         if (config.onDevicePhase2Enabled == enabled) config else config.copy(onDevicePhase2Enabled = enabled)
 
+    internal fun withNativeLanguageRegenEnabled(config: LLMConfig, enabled: Boolean): LLMConfig =
+        if (config.nativeLanguageRegenEnabled == enabled) config else config.copy(nativeLanguageRegenEnabled = enabled)
+
     /**
      * Persiste somente o modelo da Fase 2 (análise), sem depender de ViewModel (presets).
      * [base] é a configuração sobre a qual aplicar a mudança (padrão: a persistida, ou [LLMConfig] padrão).
@@ -128,6 +132,13 @@ object LlmSettingsRepository {
     fun setOnDevicePhase2Enabled(context: Context, enabled: Boolean, base: LLMConfig? = null): LLMConfig {
         val current = base ?: load(context) ?: LLMConfig()
         val updated = withOnDevicePhase2Enabled(current, enabled)
+        save(context, updated)
+        return updated
+    }
+
+    fun setNativeLanguageRegenEnabled(context: Context, enabled: Boolean, base: LLMConfig? = null): LLMConfig {
+        val current = base ?: load(context) ?: LLMConfig()
+        val updated = withNativeLanguageRegenEnabled(current, enabled)
         save(context, updated)
         return updated
     }
@@ -167,6 +178,7 @@ object LlmSettingsRepository {
                 .putBoolean(KEY_TWO_PHASE_STREAMING, config.twoPhaseStreamingEnabled)
                 .putString(KEY_ANALYSIS_MODEL, config.analysisModel)
                 .putBoolean(KEY_ON_DEVICE_PHASE2, config.onDevicePhase2Enabled)
+                .putBoolean(KEY_NATIVE_LANGUAGE_REGEN, config.nativeLanguageRegenEnabled)
                 .apply()
         }
     }
@@ -271,6 +283,10 @@ object LlmSettingsRepository {
                 onDevicePhase2Enabled = prefs.getBoolean(
                     KEY_ON_DEVICE_PHASE2,
                     defaults.onDevicePhase2Enabled
+                ),
+                nativeLanguageRegenEnabled = prefs.getBoolean(
+                    KEY_NATIVE_LANGUAGE_REGEN,
+                    defaults.nativeLanguageRegenEnabled
                 )
             )
         }.getOrNull()

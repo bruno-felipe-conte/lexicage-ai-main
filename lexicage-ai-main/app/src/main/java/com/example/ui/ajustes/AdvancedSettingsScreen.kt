@@ -143,6 +143,7 @@ fun AdvancedSettingsScreen(
     onToggleOllamaEnabled: (Boolean) -> Unit,
     onToggleAllowCloudFallbackInNative: (Boolean) -> Unit,
     onToggleTwoPhaseStreaming: (Boolean) -> Unit,
+    onToggleNativeLanguageRegen: (Boolean) -> Unit = {},
     onExportJson: () -> String,
     onExportAnki: () -> String,
     onRequestResetDialog: () -> Unit,
@@ -297,6 +298,7 @@ fun AdvancedSettingsScreen(
                         onUpdateOllama = onUpdateOllama,
                         onToggleOllamaEnabled = onToggleOllamaEnabled,
                         onToggleAllowCloudFallbackInNative = onToggleAllowCloudFallbackInNative,
+                        onToggleNativeLanguageRegen = onToggleNativeLanguageRegen,
                         onOpenOfflineCatalog = { onSelectSection(AdvancedSettingsSection.OFFLINE_MODELS) }
                     )
                 }
@@ -370,6 +372,7 @@ private fun AiProvidersAdvancedSection(
     onUpdateOllama: (String, String) -> Unit,
     onToggleOllamaEnabled: (Boolean) -> Unit,
     onToggleAllowCloudFallbackInNative: (Boolean) -> Unit,
+    onToggleNativeLanguageRegen: (Boolean) -> Unit = {},
     onOpenOfflineCatalog: () -> Unit
 ) {
     val tokens = LocalLexiTokens.current
@@ -1307,6 +1310,38 @@ private fun AiProvidersAdvancedSection(
                                 com.example.data.DownloadNetworkPolicy.setMeteredAllowed(downloadsContext, enabled)
                             },
                             modifier = Modifier.testTag("switch_allow_metered_downloads")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
+                            Text(
+                                text = "Corrigir idioma automaticamente (1 tentativa)",
+                                fontFamily = LexiFonts.Ui,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.chipLabel,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Regenera uma vez com instrução reforçada se o modelo local sair do idioma-alvo.",
+                                fontFamily = LexiFonts.Ui,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = mutedColor
+                            )
+                        }
+                        Switch(
+                            checked = llmConfig.nativeLanguageRegenEnabled,
+                            onCheckedChange = onToggleNativeLanguageRegen,
+                            modifier = Modifier.testTag("switch_native_language_regen")
                         )
                     }
                     LexiActionButton(

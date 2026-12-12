@@ -1282,7 +1282,8 @@ class LLMManager(private val context: Context? = null) {
         },
         json = false,
         thinkingBudget = PHASE1_THINKING_BUDGET,
-        cloudMaxTokens = LlmModelDefaults.CLOUD_MIN_MAX_TOKENS
+        cloudMaxTokens = LlmModelDefaults.CLOUD_MIN_MAX_TOKENS,
+        languageReinforcementTarget = if (contextPack.languageReinforcement) contextPack.targetLanguage else null
     )
 
     /**

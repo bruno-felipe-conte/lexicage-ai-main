@@ -47,7 +47,9 @@ data class LLMConfig(
      */
     val analysisModel: String = LlmModelDefaults.DEFAULT_GEMINI_ANALYSIS_MODEL,
     /** Fase 2 on-device é opt-in: desligada por padrão para liberar o motor local (ADR 0058). */
-    val onDevicePhase2Enabled: Boolean = false
+    val onDevicePhase2Enabled: Boolean = false,
+    /** C9 parte 2: regeneração automática silenciosa (1 tentativa) on-device se sair fora do idioma-alvo. */
+    val nativeLanguageRegenEnabled: Boolean = true
 ) {
     /**
      * Modelo Gemini a usar na Fase 2, ou `null` quando a Fase 2 deve manter o modelo principal

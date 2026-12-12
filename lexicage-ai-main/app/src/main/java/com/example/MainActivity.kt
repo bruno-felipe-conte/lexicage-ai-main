@@ -1276,6 +1276,9 @@ fun LexiCageApp(
                             onToggleAllowCloudFallbackInNative = { allow ->
                                 viewModel.updateAllowCloudFallbackInNative(allow)
                             },
+                            onToggleNativeLanguageRegen = { enabled ->
+                                viewModel.setNativeLanguageRegenEnabled(enabled)
+                            },
                             studyRhythm = studyRhythm,
                             onUpdateDailyWordGoal = { goal -> viewModel.updateDailyWordGoal(goal) },
                             onToggleDailyReminder = { enabled -> viewModel.updateDailyReminderEnabled(enabled) },
@@ -1621,6 +1624,9 @@ fun LexiCageApp(
                                                 },
                                                 onToggleAllowCloudFallbackInNative = { allow ->
                                                     viewModel.updateAllowCloudFallbackInNative(allow)
+                                                },
+                                                onToggleNativeLanguageRegen = { enabled ->
+                                                    viewModel.setNativeLanguageRegenEnabled(enabled)
                                                 },
                                                 studyRhythm = studyRhythm,
                                                 uxSensoryPrefs = uxSensoryPrefs,

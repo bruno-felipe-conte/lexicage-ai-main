@@ -106,6 +106,12 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         com.example.data.I18n.init(application)
+        viewModelScope.launch {
+            chatRepository.streamingResetSignal.collect {
+                _streamingReplyText.value = ""
+                _lastFallbackNotice.value = "Ajustando o idioma da resposta…"
+            }
+        }
     }
 
     val repository = VocabularyRepository(application)
@@ -2257,6 +2263,12 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateAllowCloudFallbackInNative(allow: Boolean) {
         _llmConfig.value = _llmConfig.value.copy(allowCloudFallbackInNative = allow)
+        persistLlmConfig(_llmConfig.value)
+    }
+
+    fun setNativeLanguageRegenEnabled(enabled: Boolean) {
+        if (_llmConfig.value.nativeLanguageRegenEnabled == enabled) return
+        _llmConfig.value = _llmConfig.value.copy(nativeLanguageRegenEnabled = enabled)
         persistLlmConfig(_llmConfig.value)
     }
 

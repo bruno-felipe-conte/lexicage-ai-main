@@ -54,7 +54,8 @@ data class ContextPack(
     val responseLength: ResponseLength = ResponseLength.MEDIUM,
     val conversationMode: ChatConversationMode = ChatConversationMode.FREE,
     val roleplayScenarioTitle: String = "",
-    val roleplayScenarioContext: String = ""
+    val roleplayScenarioContext: String = "",
+    val languageReinforcement: Boolean = false
 )
 
 /**
@@ -64,6 +65,29 @@ data class ContextPack(
  * e contrato JSON estrito em `snake_case` (ADR 0009).
  */
 object ContextPackBuilder {
+
+    private val NATIVE_ONLY_PHRASES = mapOf(
+        "it" to "Rispondi solo in italiano.",
+        "en" to "Reply only in English.",
+        "es" to "Responde solo en español.",
+        "fr" to "Réponds uniquement en français.",
+        "de" to "Antworte nur auf Deutsch.",
+        "ja" to "日本語だけで答えてください。",
+        "pt" to "Responda apenas em português."
+    )
+
+    internal fun nativeOnlyPhraseFor(targetLanguage: String?): String {
+        val iso = LanguageCatalog.normalizeIsoCode(targetLanguage)?.lowercase().orEmpty()
+        return NATIVE_ONLY_PHRASES[iso]
+            ?: "Reply only in ${LanguageCatalog.entryOrNull(targetLanguage)?.displayNamePt ?: "target language"}."
+    }
+
+    internal fun buildLanguageReinforcementDirective(targetLanguage: String?): String {
+        val display = LanguageCatalog.entryOrNull(targetLanguage)?.displayNamePt
+            ?: targetLanguage?.ifBlank { null }
+            ?: "idioma-alvo"
+        return "RESPONDA EXCLUSIVAMENTE EM ${display.uppercase()}. ${nativeOnlyPhraseFor(targetLanguage)}"
+    }
 
     const val MAX_GLOBAL_LEARNED_SAMPLES = 35
     const val MAX_CHAT_DOC_LEMMAS = 20
@@ -116,7 +140,8 @@ object ContextPackBuilder {
         responseLength: ResponseLength = ResponseLength.MEDIUM,
         conversationMode: ChatConversationMode = ChatConversationMode.FREE,
         roleplayScenarioTitle: String = "",
-        roleplayScenarioContext: String = ""
+        roleplayScenarioContext: String = "",
+        languageReinforcement: Boolean = false
     ): ContextPack {
         val safeSummary = sanitizeSummary(rollingSummary, budgetProfile.maxRollingSummaryChars)
         val cefrLevel = cefrLevelOverride?.takeIf { it.isNotBlank() }
@@ -192,6 +217,17 @@ object ContextPackBuilder {
             roleplayScenarioContext = roleplayScenarioContext
         )
 
+        val finalSystemPrompt = if (languageReinforcement && normalizedLang.isNotBlank()) {
+            buildLanguageReinforcementDirective(normalizedLang) + "\n" + systemPrompt
+        } else {
+            systemPrompt
+        }
+        val finalConversationPrompt = if (languageReinforcement && normalizedLang.isNotBlank()) {
+            buildLanguageReinforcementDirective(normalizedLang) + "\n" + conversationPrompt
+        } else {
+            conversationPrompt
+        }
+
         val docSection = buildDocumentSection(
             title = documentTitle,
             block = documentContextBlock,
@@ -202,11 +238,11 @@ object ContextPackBuilder {
         )
 
         return ContextPack(
-            systemInstruction = systemPrompt + docSection,
+            systemInstruction = finalSystemPrompt + docSection,
             rollingSummary = safeSummary,
             candidateLemmasToJudge = candidateLemmasDetected,
             recentHistory = recentHistory.takeLast(budgetProfile.maxRecentMessages),
-            conversationSystemInstruction = conversationPrompt + docSection,
+            conversationSystemInstruction = finalConversationPrompt + docSection,
             cefrLevel = cefrLevel,
             documentContextBlock = documentContextBlock,
             documentTitle = documentTitle,
@@ -217,7 +253,8 @@ object ContextPackBuilder {
             responseLength = responseLength,
             conversationMode = conversationMode,
             roleplayScenarioTitle = roleplayScenarioTitle,
-            roleplayScenarioContext = roleplayScenarioContext
+            roleplayScenarioContext = roleplayScenarioContext,
+            languageReinforcement = languageReinforcement
         )
     }
 
@@ -711,4 +748,14 @@ REGRAS ESSENCIAIS (5 PILARES E GROUNDING EM 3 NÍVEIS):
    }
 """.trimIndent()
     }
+}
+
+internal fun ContextPack.withLanguageReinforcement(): ContextPack {
+    if (languageReinforcement) return this
+    val directive = ContextPackBuilder.buildLanguageReinforcementDirective(targetLanguage)
+    return copy(
+        languageReinforcement = true,
+        systemInstruction = "$directive\n$systemInstruction",
+        conversationSystemInstruction = "$directive\n$conversationSystemInstruction"
+    )
 }

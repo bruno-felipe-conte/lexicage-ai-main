@@ -92,7 +92,8 @@ data class LlmRequest(
      * Piso de `maxTokens` aplicado quando a requisição cai num backend de nuvem/remoto (não-NATIVE).
      * Permite usar orçamento curto on-device sem violar `maxTokens >= 2048` em nuvem (AGENTS.md).
      */
-    val cloudMaxTokens: Int? = null
+    val cloudMaxTokens: Int? = null,
+    val languageReinforcementTarget: String? = null
 )
 
 /** Ajusta a requisição ao backend que vai executá-la (piso de tokens em nuvem). */
@@ -1628,7 +1629,7 @@ class NativeOnDeviceLlmBackend(
         }
 
         val normalizedTurns = TurnNormalizer.normalize(req.turns).takeLast(NATIVE_MAX_CONTEXT_TURNS)
-        val prompt = buildCompactNativeUserPrompt(normalizedTurns)
+        val prompt = buildCompactNativeUserPrompt(normalizedTurns, req.languageReinforcementTarget)
 
         val res = mgr.generateNativeResponse(
             systemInstruction = req.system,
@@ -1661,7 +1662,7 @@ class NativeOnDeviceLlmBackend(
         }
 
         val normalizedTurns = TurnNormalizer.normalize(req.turns).takeLast(NATIVE_MAX_CONTEXT_TURNS)
-        val prompt = buildCompactNativeUserPrompt(normalizedTurns)
+        val prompt = buildCompactNativeUserPrompt(normalizedTurns, req.languageReinforcementTarget)
 
         val res = mgr.streamNativeResponse(
             systemInstruction = req.system,
@@ -1685,22 +1686,30 @@ class NativeOnDeviceLlmBackend(
     companion object {
         internal const val NATIVE_MAX_CONTEXT_TURNS = 7
 
-        internal fun buildCompactNativeUserPrompt(turns: List<Pair<String, String>>): String {
+        internal fun buildCompactNativeUserPrompt(
+            turns: List<Pair<String, String>>,
+            languageReinforcementTarget: String? = null
+        ): String {
             val recent = TurnNormalizer.normalize(turns).takeLast(NATIVE_MAX_CONTEXT_TURNS)
             if (recent.isEmpty()) return ""
+            val suffix = if (!languageReinforcementTarget.isNullOrBlank()) {
+                " (${ContextPackBuilder.nativeOnlyPhraseFor(languageReinforcementTarget)})"
+            } else {
+                ""
+            }
             if (recent.size == 1 && recent.first().first == "user") {
-                return recent.first().second
+                return recent.first().second + suffix
             }
             val latestUserIdx = recent.indexOfLast { it.first == "user" }
             if (latestUserIdx <= 0) {
                 return recent.joinToString("\n") { (role, text) ->
                     if (role == "user") "Aluno: $text" else "Tutor: $text"
-                }
+                } + suffix
             }
             val prior = recent.subList(0, latestUserIdx).joinToString("\n") { (role, text) ->
                 if (role == "user") "Aluno: $text" else "Tutor: $text"
             }
-            val currentMsg = recent[latestUserIdx].second
+            val currentMsg = recent[latestUserIdx].second + suffix
             return "$prior\n\n$currentMsg"
         }
     }
