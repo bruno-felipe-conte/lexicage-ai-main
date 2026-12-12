@@ -21,6 +21,7 @@
 | `AjustesScreen` | `ui` | [`app/src/main/java/com/example/ui/AjustesScreen.kt`](../app/src/main/java/com/example/ui/AjustesScreen.kt) | Ajustes categorizados (IA, Idiomas, Voz, Backup, Diagnóstico) |
 | `WritingLabScreen` | `ui` | [`app/src/main/java/com/example/ui/screens/WritingLabScreen.kt`](../app/src/main/java/com/example/ui/screens/WritingLabScreen.kt) | Laboratório de escrita manuscrita e ditado por idioma |
 | `WritingLabViewModel` | `ui` | [`app/src/main/java/com/example/ui/screens/WritingLabViewModel.kt`](../app/src/main/java/com/example/ui/screens/WritingLabViewModel.kt) | Estado de canvas, OCR Digital Ink/Gemini e análise gramatical |
+| `InkExport` | `core` | [`app/src/main/java/com/example/core/ocr/InkExport.kt`](../app/src/main/java/com/example/core/ocr/InkExport.kt) | Exportador offscreen preto-no-branco dos traços do canvas para OCR |
 | `LanguageCatalog` | `core` | [`app/src/main/java/com/example/core/language/LanguageCatalog.kt`](../app/src/main/java/com/example/core/language/LanguageCatalog.kt) | Fonte única da verdade para idiomas, BCP-47, seeds e regras |
 | `PtBrPhoneticFallback` | `core` | [`app/src/main/java/com/example/core/language/PtBrPhoneticFallback.kt`](../app/src/main/java/com/example/core/language/PtBrPhoneticFallback.kt) | Estimador determinístico de pronúncia PT-BR silabada e dica articulatória |
 | `WordDropPopover` | `ui` | [`app/src/main/java/com/example/ui/components/WordDropPopover.kt`](../app/src/main/java/com/example/ui/components/WordDropPopover.kt) | Balão-gota ancorado *Liquid Glass* para consulta rápida de palavra no Chat |
@@ -78,6 +79,7 @@ flowchart LR
     ConversaOverlays --> LexiLanguageDrawerSelector
     ConversaOverlays --> WordDropPopover
     WritingLabViewModel --> VoiceConversationManager
+    WritingLabScreen --> InkExport
     BaseViewModel --> ChatIntentDetector
     BaseViewModel --> ChatRepository
     BaseViewModel --> VocabularyRepository

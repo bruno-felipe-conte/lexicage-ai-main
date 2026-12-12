@@ -1,14 +1,10 @@
 package com.example.ui.screens
 
 import com.example.ui.theme.LexiFonts
-import android.graphics.Bitmap
-import android.graphics.Paint
-import android.util.Base64
 import android.view.MotionEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +22,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -70,15 +66,15 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.core.ocr.InkExport
 import com.example.data.AppLanguage
 import com.example.data.I18n
 import com.example.data.ocr.InkStrokeData
 import com.example.data.ocr.OfflineOcrModelState
 import com.example.model.ThemeConfig
-import java.io.ByteArrayOutputStream
-import kotlin.math.max
-import kotlin.math.min
+import com.example.ui.theme.LocalLexiTokens
+import com.example.ui.theme.bouncingClickable
+import com.example.ui.theme.onColorFor
 import androidx.compose.material3.MaterialTheme
 
 @androidx.compose.runtime.Immutable
@@ -160,6 +156,7 @@ fun DrawingCanvas(
     onDownloadOfflineOcrModel: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalLexiTokens.current
     val colors = theme.colors
     val uiFont = LexiFonts.Ui
     val canUseOfflineOcr = offlineOcrModelState == OfflineOcrModelState.Ready
@@ -182,7 +179,7 @@ fun DrawingCanvas(
         val toolbarGlassAlpha = if (theme.isDark) 0.78f else 0.74f
         val toolbarVolumetricBorder = Brush.verticalGradient(
             listOf(
-                if (theme.isDark) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.60f),
+                colors.card.copy(alpha = if (theme.isDark) 0.30f else 0.60f),
                 colors.border.copy(alpha = 0.40f)
             )
         )
@@ -192,20 +189,20 @@ fun DrawingCanvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.surface.copy(alpha = toolbarGlassAlpha), MaterialTheme.shapes.small)
-                .border(androidx.compose.foundation.BorderStroke(1.dp, toolbarVolumetricBorder), MaterialTheme.shapes.small)
+                .border(androidx.compose.foundation.BorderStroke(tokens.borderHairline, toolbarVolumetricBorder), MaterialTheme.shapes.small)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = tokens.spacingSm, vertical = tokens.spacingXs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
         ) {
             // Mode Selectors: Pen / Eraser
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     color = if (!isEraserMode) colors.accentSoft else Color.Transparent,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable { isEraserMode = false }
+                        .heightIn(min = tokens.touchTargetMin)
+                        .bouncingClickable { isEraserMode = false }
                         .testTag("button_pen_mode")
                 ) {
                     Row(
@@ -232,11 +229,11 @@ fun DrawingCanvas(
                 Spacer(modifier = Modifier.width(4.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     color = if (isEraserMode) colors.accentSoft else Color.Transparent,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable { isEraserMode = true }
+                        .heightIn(min = tokens.touchTargetMin)
+                        .bouncingClickable { isEraserMode = true }
                         .testTag("button_eraser_mode")
                 ) {
                     Row(
@@ -269,20 +266,20 @@ fun DrawingCanvas(
                 listOf(2f to "Fino", 4f to "Médio", 8f to "Grosso").forEach { (width, _) ->
                     val isSelected = strokeWidthDp == width
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         color = if (isSelected) colors.card else Color.Transparent,
-                        border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, colors.border) else null,
+                        border = if (isSelected) androidx.compose.foundation.BorderStroke(tokens.borderHairline, colors.border) else null,
                         modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .clickable { strokeWidthDp = width }
+                            .sizeIn(minWidth = tokens.touchTargetMin, minHeight = tokens.touchTargetMin)
+                            .bouncingClickable { strokeWidthDp = width }
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = tokens.spacingSm, vertical = tokens.spacingSm),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width.dp + 4.dp)
+                                    .size(width.dp + 4.dp) // geometria do traço, não layout
                                     .clip(CircleShape)
                                     .background(if (isSelected) colors.accent else colors.textPrimary)
                             )
@@ -295,13 +292,13 @@ fun DrawingCanvas(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Modo Caneta Exclusiva (Palm Rejection Estrito) Toggle Button
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     color = if (isStylusOnlyMode) colors.accentSoft else Color.Transparent,
-                    border = if (isStylusOnlyMode) androidx.compose.foundation.BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)) else null,
+                    border = if (isStylusOnlyMode) androidx.compose.foundation.BorderStroke(tokens.borderHairline, colors.accent.copy(alpha = 0.5f)) else null,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable { onToggleStylusOnlyMode() }
-                        .padding(horizontal = 2.dp)
+                        .heightIn(min = tokens.touchTargetMin)
+                        .bouncingClickable { onToggleStylusOnlyMode() }
+                        .padding(horizontal = 2.dp) // A8: literal intencional
                         .testTag("button_toggle_stylus_only")
                 ) {
                     Row(
@@ -327,16 +324,16 @@ fun DrawingCanvas(
 
                 // Ruled Lines (Pautas) Toggle Button
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     color = if (effectiveRuledLines) colors.accentSoft else Color.Transparent,
-                    border = if (effectiveRuledLines) androidx.compose.foundation.BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)) else null,
+                    border = if (effectiveRuledLines) androidx.compose.foundation.BorderStroke(tokens.borderHairline, colors.accent.copy(alpha = 0.5f)) else null,
                     modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clickable {
+                        .sizeIn(minWidth = tokens.touchTargetMin, minHeight = tokens.touchTargetMin)
+                        .bouncingClickable {
                             internalShowRuledLines = !internalShowRuledLines
                             onToggleRuledLines()
                         }
-                        .padding(horizontal = 2.dp)
+                        .padding(horizontal = 2.dp) // A8: literal intencional
                         .testTag("button_toggle_ruled_lines")
                 ) {
                     Box(
@@ -432,10 +429,10 @@ fun DrawingCanvas(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
+                .height(260.dp) // A8: literal intencional (área fixa de desenho)
                 .clip(MaterialTheme.shapes.extraSmall)
-                .background(Color.White)
-                .border(1.dp, colors.border, MaterialTheme.shapes.extraSmall)
+                .background(colors.card)
+                .border(tokens.borderHairline, colors.border, MaterialTheme.shapes.extraSmall)
                 // Native MotionEvent filter for hardware stylus detection & strict palm rejection
                 .pointerInteropFilter { motionEvent ->
                     val toolType = motionEvent.getToolType(0)
@@ -558,12 +555,12 @@ fun DrawingCanvas(
                 clipRect {
                     // 1. Ruled Lines (Caderno Pautado)
                     if (effectiveRuledLines) {
-                        val lineSpacing = 32.dp.toPx()
+                        val lineSpacing = 32.dp.toPx() // geometria do traço, não layout
                         val startY = ((panOffset.y % lineSpacing) + lineSpacing) % lineSpacing
                         var y = startY
                         while (y < size.height) {
                             drawLine(
-                                color = colors.border,
+                                color = colors.border.copy(alpha = 0.35f),
                                 start = Offset(0f, y),
                                 end = Offset(size.width, y),
                                 strokeWidth = 1f
@@ -572,8 +569,9 @@ fun DrawingCanvas(
                         }
                     }
 
-                    // 2. Draw Committed Strokes
+                    // 2. Draw Committed Strokes (traço segue colors.textPrimary para leitura em temas claros e escuros)
                     strokes.forEach { stroke ->
+                        val strokeColor = if (stroke.isEraser) colors.card else colors.textPrimary
                         if (stroke.points.size > 1) {
                             val path = Path().apply {
                                 val first = stroke.points.first() + panOffset
@@ -585,23 +583,24 @@ fun DrawingCanvas(
                             }
                             drawPath(
                                 path = path,
-                                color = if (stroke.isEraser) Color.White else Color.Black,
+                                color = strokeColor,
                                 style = Stroke(
-                                    width = stroke.strokeWidth,
+                                    width = stroke.strokeWidth, // geometria do traço, não layout
                                     cap = StrokeCap.Round,
                                     join = StrokeJoin.Round
                                 )
                             )
                         } else if (stroke.points.isNotEmpty()) {
                             drawCircle(
-                                color = if (stroke.isEraser) Color.White else Color.Black,
-                                radius = stroke.strokeWidth / 2,
+                                color = strokeColor,
+                                radius = stroke.strokeWidth / 2, // geometria do traço, não layout
                                 center = stroke.points.first() + panOffset
                             )
                         }
                     }
 
                     // 3. Draw Active In-Progress Stroke (incluindo ponto único em tempo real)
+                    val activeStrokeColor = if (isEraserMode) colors.card else colors.textPrimary
                     if (currentPoints.size > 1) {
                         val path = Path().apply {
                             val first = currentPoints.first() + panOffset
@@ -613,17 +612,17 @@ fun DrawingCanvas(
                         }
                         drawPath(
                             path = path,
-                            color = if (isEraserMode) Color.White else Color.Black,
+                            color = activeStrokeColor,
                             style = Stroke(
-                                width = strokeWidthDp * 2.5f,
+                                width = strokeWidthDp * 2.5f, // geometria do traço, não layout
                                 cap = StrokeCap.Round,
                                 join = StrokeJoin.Round
                             )
                         )
                     } else if (currentPoints.isNotEmpty()) {
                         drawCircle(
-                            color = if (isEraserMode) Color.White else Color.Black,
-                            radius = (strokeWidthDp * 2.5f) / 2,
+                            color = activeStrokeColor,
+                            radius = (strokeWidthDp * 2.5f) / 2, // geometria do traço, não layout
                             center = currentPoints.first() + panOffset
                         )
                     }
@@ -791,14 +790,18 @@ fun DrawingCanvas(
                         modifier = Modifier.padding(start = 2.dp)
                     )
                     if (onFocusDraftText != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(tokens.spacingSm))
+                        val onAccent = onColorFor(colors.accent)
                         Button(
                             onClick = onFocusDraftText,
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = onAccent
+                            ),
                             shape = MaterialTheme.shapes.extraSmall,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.touchTargetMin)
                                 .testTag("button_view_in_draft")
                         ) {
                             Text(
@@ -806,7 +809,7 @@ fun DrawingCanvas(
                                 fontFamily = uiFont,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White
+                                color = onAccent
                             )
                         }
                     }
@@ -864,83 +867,5 @@ fun DrawingCanvas(
  * 3. Renders in high resolution onto a solid white #FFFFFF bitmap with crisp #000000 black strokes.
  * 4. Compresses as PNG and encodes to Base64 for Gemini Vision API.
  */
-fun exportStrokesHighResolutionBase64(strokes: List<CanvasStroke>, scale: Float = 1.5f): String {
-    val activeStrokes = strokes.filter { !it.isEraser && it.points.isNotEmpty() }
-    if (activeStrokes.isEmpty()) return ""
-
-    var minX = Float.MAX_VALUE
-    var minY = Float.MAX_VALUE
-    var maxX = Float.MIN_VALUE
-    var maxY = Float.MIN_VALUE
-
-    activeStrokes.forEach { stroke ->
-        stroke.points.forEach { pt ->
-            minX = min(minX, pt.x)
-            minY = min(minY, pt.y)
-            maxX = max(maxX, pt.x)
-            maxY = max(maxY, pt.y)
-        }
-    }
-
-    if (maxX <= minX) {
-        maxX = minX + 4f
-    }
-    if (maxY <= minY) {
-        maxY = minY + 4f
-    }
-
-    val padding = 20f
-    val cropMinX = max(0f, minX - padding)
-    val cropMinY = max(0f, minY - padding)
-    val rawW = (maxX - minX) + padding * 2
-    val rawH = (maxY - minY) + padding * 2
-
-    val targetW = (rawW * scale).toInt().coerceIn(160, 2048)
-    val targetH = (rawH * scale).toInt().coerceIn(160, 2048)
-
-    val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-
-    // Solid white background
-    canvas.drawColor(android.graphics.Color.WHITE)
-
-    val strokePaint = Paint().apply {
-        color = android.graphics.Color.BLACK
-        isAntiAlias = true
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-
-    val eraserPaint = Paint().apply {
-        color = android.graphics.Color.WHITE
-        isAntiAlias = true
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-
-    strokes.forEach { stroke ->
-        val paint = if (stroke.isEraser) eraserPaint else strokePaint
-        paint.strokeWidth = (stroke.strokeWidth * scale).coerceAtLeast(4f)
-
-        if (stroke.points.size > 1) {
-            val path = android.graphics.Path().apply {
-                val first = stroke.points.first()
-                moveTo((first.x - cropMinX) * scale, (first.y - cropMinY) * scale)
-                for (i in 1 until stroke.points.size) {
-                    val p = stroke.points[i]
-                    lineTo((p.x - cropMinX) * scale, (p.y - cropMinY) * scale)
-                }
-            }
-            canvas.drawPath(path, paint)
-        } else if (stroke.points.isNotEmpty()) {
-            val p = stroke.points.first()
-            canvas.drawCircle((p.x - cropMinX) * scale, (p.y - cropMinY) * scale, paint.strokeWidth / 2, paint)
-        }
-    }
-
-    val outputStream = ByteArrayOutputStream()
-    bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
-    return Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
-}
+fun exportStrokesHighResolutionBase64(strokes: List<CanvasStroke>, scale: Float = 1.5f): String =
+    InkExport.exportStrokesHighResolutionBase64(strokes, scale)
