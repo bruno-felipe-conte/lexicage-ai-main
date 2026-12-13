@@ -243,14 +243,13 @@ class E63ChatExhaustiveCoverageTest {
                 .fetchSemanticsNodes().isEmpty()
         )
 
-        // Toggle global inicia desligado, liga e reexibe traduções (no sheet "Ferramentas da sessão")
+        // E2 (RF-254): toggle global foi removido do sheet "Ferramentas da sessão"; reexibir pelo ícone da frase funciona
         composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("chat_global_translation_toggle").performScrollTo().assertIsOff()
-        composeRule.onNodeWithTag("chat_global_translation_toggle").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("chat_global_translation_toggle").performScrollTo().assertIsOn()
+        assertTrue(composeRule.onAllNodesWithTag("chat_global_translation_toggle").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("chat_session_tools_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("ai_paragraph_toggle_${aiMsg.id}_0", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("ai_translation_block_${aiMsg.id}_0", useUnmergedTree = true).assertExists()
 

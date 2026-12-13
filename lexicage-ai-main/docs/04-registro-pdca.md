@@ -2143,3 +2143,27 @@ ode scripts/verificar-mapa.js (OK: 49 nós e 65 conexões).
   - *Causa raiz & ação corretiva:* Restringida a `LinkAnnotation.Clickable` apenas às palavras destacadas de glossário (`matchedBonus != null`), atualizado default de `globalShowTranslations` para `false` e alinhados os testes `E39/E59/E63/ProgressiveChatAndPalaceE2ETest`.
 - **Plano de Reversão:** `0` migrations Room (`v18` preservado); rollback atômico via `git checkout 3f632e1`.
 - **Tag de fechamento:** `e1-tutor-format-fechada` (commits locais sem push conforme `K1: a`).
+
+---
+
+## /discover, /goal, /plan — Etapa E2 (Navegação Ajustes, Voz Neural Gratuita, Fonética 11 Idiomas, UX Tradução/Menu & Karaoke)
+
+> **Modo `/auto-process recomendadas` ativado em:** 13/12/2026 09:11 BRT · **Base:** `93f7a21` (`e1-tutor-format-fechada`)
+> **Decisões confirmadas:** `E2-1:a, E2-2:a, E2-3:a, E2-4:b` (commits locais + tag sem `git push`).
+## /build, /check & /act — Etapa E2 (Navegação Ajustes, Voz Neural Gratuita, Fonética 11 Idiomas, UX Tradução/Menu & Karaoke)
+
+- **Tabela das 5 Fronteiras:**
+  - *Leitura:* `UiPreferencesRepository.loadAudioWordHighlightEnabled` (padrão `true`), `TtsSettings` com provedor padrão `OnlineTtsProvider.EDGE_FREE` (`pt-BR-FranciscaNeural`, `pt-BR-AntonioNeural`, `pt-BR-ThalitaMultilingualNeural` + vozes neurais nativas para todos os 11 idiomas), e `VoiceCatalog` + `PtBrPhoneticFallback`.
+  - *Tempo:* síntese `EDGE_FREE` via WebSocket `Sec-MS-GEC v2` com retry automático de clock-skew HTTP `403` + eventos `WordBoundary`; ticker `40ms` no `UnifiedAudioPlayer` e `SpeechManager` (cache) e `onRangeStart` no `SystemTtsEngine`; animação `AnimatedVisibility` (`expandVertically + fadeIn` / `shrinkVertically + fadeOut`) na tradução por frase.
+  - *Estado:* `activeWordHighlight: StateFlow<SpokenWordHighlight?>` em `HybridTtsRouter`/`SpeechManager`; `audioWordHighlightEnabled: StateFlow<Boolean>` em `BaseViewModel` (toggle `switch_audio_word_highlight_enabled` em `Ajustes > Aparência`); remoção de `chat_global_translation_toggle`.
+  - *Módulo:* `EdgeNeuralTtsClient` encapsulado no pacote `core.tts.engines`; `PtBrPhoneticFallback` injeta regras fonéticas por idioma em `LLMManager.enrichWordCardJson`; UI contida em `LexiTopBar`, `AjustesScreen`, `ConversaScreen`, `ConversaMessageList` e `WordDropPopover` (`0` migrations Room, `v18` preservado).
+  - *Ciclo:* `WordDrop` restaurado em **todas** as palavras via `LinkAnnotation.Clickable`; clique quadrado removido da frase e ícone `Icons.Filled.Translate` (`ai_paragraph_toggle_* `, `>= 48dp`) posicionado logo abaixo do áudio isolado; menu `⋯` (`ai_overflow_menu_*`) concentra `Reproduzir tudo`, `Copiar resposta`, `Repetir frase` e `Regenerar resposta`.
+- **Verificação (`/check`):**
+  - `./gradlew :app:testDebugUnitTest` nas suítes E2 e de regressão relacionada: **76 testes executados, 0 falhas, 0 erros, 0 pulados** (`E2NavigationTtsPhoneticsUiTest 6/6`, `E1TutorResponseFormatTest 4/4`, `E39 5/5`, `E50 9/9`, `E59 4/4`, `E60 6/6`, `E63 5/5`, `ProgressiveChatAndPalaceE2ETest 10/10`, `FocusHierarchyAndCalmScaleE38Test 3/3`, `MasterPatternsE43Test 7/7`, `MicroInteractionsE40Test 7/7`, `speech.* 10/10`).
+  - Verificação Design System em `ui/` e `MainActivity.kt`: `DESIGN_VIOLATIONS=0`.
+  - `node scripts/verificar-mapa.js`: `OK: 59 nós e 75 conexões verificadas em docs/MAPA.md e docs/mapa.json.`
+- **5 Porquês (Desvios corrigidos durante `/build` e `/check`):**
+  1. `@Immutable` duplicado em `TtsModels.kt` detectado no compile: removido na hora.
+  2. Asserção de versão `Sec-MS-GEC-Version` e toque na frase no Robolectric: alinhados para `2-143.0.3650.96` e clique no bloco não-bônus `"Parliamo insieme."` para independência de métrica stub de fonte.
+- **Plano de Reversão:** `0` migrations Room (`v18` inalterado); rollback atômico local via `git checkout e1-tutor-format-fechada`.
+- **Tag de fechamento:** `e2-ux-tts-phonetics-fechada` (commits locais na branch `master`, sem `git push` conforme `E2-4: b`).

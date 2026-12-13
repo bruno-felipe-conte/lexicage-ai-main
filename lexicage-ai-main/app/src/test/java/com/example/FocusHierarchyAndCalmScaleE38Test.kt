@@ -202,7 +202,6 @@ class FocusHierarchyAndCalmScaleE38Test {
         composeRule.waitForIdle()
         listOf(
             "chat_tetris_toggle_btn",
-            "chat_global_translation_toggle",
             "audio_hint_button",
             "auditory_focus_toggle"
         ).forEach { tag ->

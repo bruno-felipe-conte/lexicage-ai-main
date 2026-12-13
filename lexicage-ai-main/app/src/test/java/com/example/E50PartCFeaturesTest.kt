@@ -375,10 +375,10 @@ class E50PartCFeaturesTest {
         // C11: alvos do dia + usado
         composeRule.onNodeWithTag("chat_daily_targets_strip").assertIsDisplayed()
         composeRule.onNodeWithTag("chat_target_used_magari", useUnmergedTree = true).assertIsDisplayed()
-        // C14: olho global (agora no sheet "Ferramentas da sessão", aberto pelo "+") + menu ⋯ no balão
+        // E2 (RF-254): toggle global de traduções removido do sheet; tradução fica por frase no balão + menu ⋯
         composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("chat_global_translation_toggle").performScrollTo().assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("chat_global_translation_toggle").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("chat_session_tools_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("ai_overflow_menu_a1", useUnmergedTree = true).assertExists()

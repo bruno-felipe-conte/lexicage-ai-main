@@ -1094,3 +1094,27 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 | :--- | :---: | :--- | :---: |
 | **RF-243..RF-247** | E1 | `E1TutorResponseFormatTest` (`4/4`) + `ConversaCleanStartAndBilingualMirrorE39Test` (`5/5`) + `E50PartCFeaturesTest` (`9/9`) + `E59ConversationTetrisAndUiHygieneTest` (`4/4`) + `E60WordDropBubbleAndPtBrPronunciationTest` (`6/6`) + `E63ChatExhaustiveCoverageTest` (`5/5`) + `ProgressiveChatAndPalaceE2ETest` (`10/10`) + `NativeRobustnessWarmupBatchTest` (`13/13`) | Verificado (`56/56`) |
 | **RF-248** | E1 | `scripts/check_design.sh` (`0` violações) + `node scripts/verificar-mapa.js` + tag `e1-tutor-format-fechada` | Verificado |
+
+---
+
+### Requisitos da Etapa E2 (Navegação Ajustes, Voz Neural Gratuita, Fonética 11 Idiomas, UX Tradução & Karaoke — `RF-249..RF-256`)
+
+> **Modo:** `/auto-process` (decisões `E2-1:a, E2-2:a, E2-3:a, E2-4:b` confirmadas pelo usuário em 13/12/2026)
+
+| ID | Etapa | Título | Critério |
+| :--- | :---: | :--- | :--- |
+| **RF-249** | E2 | Saída explícita de Ajustes sem conversa prévia | `LexiTopBar` exibe botão `top_bar_back_to_chat_button` (`>= 48dp`) em `Você / Ajustes` para retornar à Conversa mesmo com 0 conversas; `BaseViewModel.startNewFreeConversa` também navega para a aba Conversa em fallback caso falte idioma configurado. |
+| **RF-250** | E2 | Gerador de voz neural padrão gratuito (`EDGE_FREE`) | `OnlineTtsProvider.EDGE_FREE` ativo de fábrica (`TtsSettings` default) com cliente nativo `EdgeNeuralTtsClient` (protocolo Edge `Sec-MS-GEC v2` + `WordBoundary`), as 3 vozes do `nexomente` em `pt-BR` e vozes neurais nativas dedicadas para todos os 11 idiomas de estudo, com fallback transparente para `Piper` e `Android TTS`. |
+| **RF-251** | E2 | Melhoria estrutural do "Como falar" nos 11 idiomas | `PtBrPhoneticFallback` cobre todos os 11 idiomas selecionáveis (`it, en, es, fr, de, pt, nb, ru, ja, zh, th`), `LLMManager.enrichWordCardJson` injeta regras fonéticas específicas por idioma e `WordDropPopover` exibe leitura silabada PT-BR + transcrição nativa/IPA + dica articulatória legível. |
+| **RF-252** | E2 | Tradução sob ícone abaixo do áudio e WordDrop global | `AiMessageTextContent` remove o clique no contêiner da frase (fim da sombra quadrada), restaura `WordDrop` em todas as palavras e posiciona o ícone de tradução (`ai_paragraph_toggle_*`, `>= 48dp`) diretamente abaixo do botão de áudio da frase (`ai_block_speak_button_*`) com `AnimatedVisibility` suave; botão global `chat_global_translation_toggle` removido. |
+| **RF-253** | E2 | Organização do menu `⋯` e rodapé limpo | Ações `Reproduzir tudo`, `Copiar resposta`, `Repetir frase (Shadowing)` e `Regenerar resposta` consolidadas no menu `⋯` (`ai_overflow_menu_*`); rodapé visível mantém Favoritar, Reportar e `⋯`. |
+| **RF-254** | E2 | Destaque suave da palavra durante áudio (Karaoke) | `EdgeNeuralTtsClient` (`WordBoundary`), `SystemTtsEngine` (`onRangeStart`) e `UnifiedAudioPlayer` (interpolação por duração em cache/Piper) emitem `SpokenWordHighlight`; `AiMessageTextContent` destaca suavemente a palavra ativa usando `theme.colors.accent` / `accentSoft` nos 6 temas. |
+| **RF-255** | E2 | Controle visual do destaque em `Ajustes > Aparência` | Toggle `switch_audio_word_highlight_enabled` (`>= 48dp`, padrão `true`) persistido em `UiPreferencesRepository`. |
+| **RF-256** | E2 | Verificação integral E2, Mapa e Design System | Suíte `E2NavigationTtsPhoneticsUiTest` + regressão relacionadas verdes, `docs/MAPA.md` e `docs/mapa.json` atualizados (`verificar-mapa.js = EXIT 0`), `0` violações de Design System e tag local `e2-ux-tts-phonetics-fechada`. |
+
+### Matriz de Rastreabilidade — Etapa E2
+
+| Requisito | Etapa | Teste Alvo | Status |
+| :--- | :---: | :--- | :---: |
+| **RF-249..RF-255** | E2 | `E2NavigationTtsPhoneticsUiTest` (`6/6`) + `E1TutorResponseFormatTest` (`4/4`) + `ConversaCleanStartAndBilingualMirrorE39Test` (`5/5`) + `E50PartCFeaturesTest` (`9/9`) + `E59ConversationTetrisAndUiHygieneTest` (`4/4`) + `E60WordDropBubbleAndPtBrPronunciationTest` (`6/6`) + `E63ChatExhaustiveCoverageTest` (`5/5`) + `ProgressiveChatAndPalaceE2ETest` (`10/10`) + `FocusHierarchyAndCalmScaleE38Test` (`3/3`) + `MasterPatternsE43Test` (`7/7`) + `MicroInteractionsE40Test` (`7/7`) + `speech.*` (`10/10`) + `core.tts.*` | Verificado (`76/76`) |
+| **RF-256** | E2 | `DESIGN_VIOLATIONS=0` (`check_ds.mjs`) + `node scripts/verificar-mapa.js` (`59` nós, `75` conexões) + tag `e2-ux-tts-phonetics-fechada` | Verificado |

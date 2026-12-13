@@ -1,138 +1,785 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-13",
   "nodes": [
-    { "id": "MainActivity", "layer": "ui", "file": "app/src/main/java/com/example/MainActivity.kt", "role": "Host Activity, navegação principal, testTagsAsResourceId, permissões SAF/áudio, deep-links e ciclo de memória" },
-    { "id": "DiagnosticsInitializer", "layer": "startup", "file": "app/src/main/java/com/example/startup/DiagnosticsInitializer.kt", "role": "Inicializador App Startup de observabilidade (AppErrorReporter + AppMetricsTracker)" },
-    { "id": "I18nInitializer", "layer": "startup", "file": "app/src/main/java/com/example/startup/I18nInitializer.kt", "role": "Inicializador App Startup de recursos I18n pt-BR" },
-    { "id": "ClarityInitializer", "layer": "startup", "file": "app/src/main/java/com/example/startup/ClarityInitializer.kt", "role": "Inicializador App Startup de telemetria opt-in Clarity" },
-    { "id": "BaselineProfileGenerator", "layer": "baselineprofile", "file": "baselineprofile/src/main/java/com/example/baselineprofile/BaselineProfileGenerator.kt", "role": "Macrobenchmark generator para Baseline Profile em dispositivos API 28+" },
-    { "id": "BaseViewModel", "layer": "ui", "file": "app/src/main/java/com/example/ui/BaseViewModel.kt", "role": "Estado global do app, fluxos Chat/Léxico/Idiomas/FSRS, anexos múltiplos e guarda de idioma" },
-    { "id": "ConversaScreen", "layer": "ui", "file": "app/src/main/java/com/example/ui/ConversaScreen.kt", "role": "Orquestrador da aba Conversa: estado de painéis (ChatActiveOverlay, 1 por vez), foco IME, Tetris de vocabulário e montagem de composer, lista e overlays", "symbols": ["ConversaScreen", "ChatActiveOverlay", "LayoutCoordsRef"] },
-    { "id": "ConversaComposer", "layer": "ui", "file": "app/src/main/java/com/example/ui/ConversaComposer.kt", "role": "Composer em 2 andares (ChatInputBar), menções @, sugestões iniciais, metas diárias e card SRS pós-turno", "symbols": ["ChatInputBar", "ChatComposerSendButton", "ChatMentionSuggestions", "ChatPostTurnSrsSection", "ChatDailyTargetsStrip", "ChatStarterSuggestion", "DefaultChatStarterSuggestions", "ChatStarterSuggestionChips"] },
-    { "id": "ConversaMessageList", "layer": "ui", "file": "app/src/main/java/com/example/ui/ConversaMessageList.kt", "role": "Timeline de mensagens (ChatMessageList), 1ª linha de reformulação natural, tradução por frase sob clique, 3 pílulas oclusas e WordDrop em glossário", "symbols": ["ChatMessageList", "ChatEmptyState", "AiMessageBubble", "AiMessageTextContent", "AiMessageFooterActions", "AiCopyActionButton", "UserMessageBubble", "StreamingReplySlot", "StreamingTutorBubble", "ThinkingTutorBubble", "ThinkingStatusRow", "TutorAvatarHeader", "TutorDisclosurePill", "SrsInlineActionButton", "BonusWordFlowRow", "ChatStreamAutoFollow", "TutorTab", "MessageWordSpan", "resolveMessageWordSpans", "buildBilingualMirrorBlocks", "buildSentenceTranslationPairs", "previewFsrsIntervalLabel", "computeUserWordFrequencies"] },
-    { "id": "ConversaOverlays", "layer": "ui", "file": "app/src/main/java/com/example/ui/ConversaOverlays.kt", "role": "Cabeçalho compacto, sheet de sessão, dicas de resposta, balão-gota de palavra, edição/reenvio e modal de idioma do documento", "symbols": ["ChatCompactHeaderBar", "ChatSessionSheet", "ChatReplyHintsSheet", "ChatWordDropOverlay", "ChatEditResubmitDialog", "ChatDocLanguageModal"] },
-    { "id": "LexicoScreen", "layer": "ui", "file": "app/src/main/java/com/example/ui/LexicoScreen.kt", "role": "Léxico por idioma, fila otimista de revisão rápida e acesso ao Palácio" },
-    { "id": "AjustesScreen", "layer": "ui", "file": "app/src/main/java/com/example/ui/AjustesScreen.kt", "role": "Ajustes categorizados (IA, Idiomas, Voz, Backup, Diagnóstico)" },
-    { "id": "WritingLabScreen", "layer": "ui", "file": "app/src/main/java/com/example/ui/screens/WritingLabScreen.kt", "role": "Laboratório de escrita manuscrita e ditado por idioma" },
-    { "id": "WritingLabViewModel", "layer": "ui", "file": "app/src/main/java/com/example/ui/screens/WritingLabViewModel.kt", "role": "Estado de canvas, OCR Digital Ink/Gemini e análise gramatical" },
-    { "id": "InkExport", "layer": "core", "file": "app/src/main/java/com/example/core/ocr/InkExport.kt", "role": "Exportador offscreen preto-no-branco dos traços do canvas para OCR" },
-    { "id": "LanguageCatalog", "layer": "core", "file": "app/src/main/java/com/example/core/language/LanguageCatalog.kt", "role": "Fonte única da verdade para idiomas, BCP-47, seeds e regras" },
-    { "id": "PtBrPhoneticFallback", "layer": "core", "file": "app/src/main/java/com/example/core/language/PtBrPhoneticFallback.kt", "role": "Estimador determinístico de pronúncia PT-BR silabada e dica articulatória" },
-    { "id": "WordDropPopover", "layer": "ui", "file": "app/src/main/java/com/example/ui/components/WordDropPopover.kt", "role": "Balão-gota ancorado Liquid Glass para consulta rápida de palavra no Chat" },
-    { "id": "LexiLanguageDrawerSelector", "layer": "ui", "file": "app/src/main/java/com/example/ui/components/LexiLanguageDrawerSelector.kt", "role": "Gaveta expansível inline reutilizável para seleção de idiomas (>= 48dp)" },
-    { "id": "VocabTetrisGameBoyPanel", "layer": "ui", "file": "app/src/main/java/com/example/ui/conversa/VocabTetrisGameBoyPanel.kt", "role": "Mini-Tetris, folha expandida e silhuetas contínuas unificadas por pieceId" },
-    { "id": "TetrisGravitySensor", "layer": "ui", "file": "app/src/main/java/com/example/ui/conversa/TetrisGravitySensor.kt", "role": "Adapter lifecycle-safe de gravidade real (TYPE_GRAVITY / ACCELEROMETER) sem recomposição" },
-    { "id": "VocabTetrisLiquidPhysics", "layer": "ui", "file": "app/src/main/java/com/example/ui/conversa/VocabTetrisLiquidPhysics.kt", "role": "Física de líquido (slosh), projeção de tela por rotação e conservação de área por peça" },
-    { "id": "VocabTetrisEngine", "layer": "data", "file": "app/src/main/java/com/example/data/tetris/VocabTetrisEngine.kt", "role": "Gerador backtracking sem buracos, gravidade por coluna e estágios 0..12" },
-    { "id": "StudyLanguageSettings", "layer": "core", "file": "app/src/main/java/com/example/core/language/StudyLanguageSettings.kt", "role": "Persistência reativa do idioma-alvo ativo (DataStore/Prefs)" },
-    { "id": "StudyPreferencesRepository", "layer": "core", "file": "app/src/main/java/com/example/core/study/StudyPreferencesRepository.kt", "role": "Preferências de estudo (rigor de correção, CEFR, retenção FSRS, Quiet Hours)" },
-    { "id": "DailySessionRepository", "layer": "core", "file": "app/src/main/java/com/example/core/study/DailySessionRepository.kt", "role": "Progresso diário por idioma ativo (turnos de chat e revisões)" },
-    { "id": "DailyReviewReminderWorker", "layer": "core", "file": "app/src/main/java/com/example/core/study/DailyReviewReminderWorker.kt", "role": "Agendador e worker único de lembrete diário por idioma ativo" },
-    { "id": "HybridTtsRouter", "layer": "tts", "file": "app/src/main/java/com/example/core/tts/HybridTtsRouter.kt", "role": "Roteador TTS Cache LRU -> Online -> Piper Offline -> SystemTTS" },
-    { "id": "TtsModels", "layer": "tts", "file": "app/src/main/java/com/example/core/tts/TtsModels.kt", "role": "Catálogo de vozes online e specs de modelos Piper" },
-    { "id": "TtsDiskCache", "layer": "tts", "file": "app/src/main/java/com/example/core/tts/TtsDiskCache.kt", "role": "Cache em disco LRU chaveado por provedor, voz, velocidade, locale e estilo" },
-    { "id": "OnlineTtsEngine", "layer": "tts", "file": "app/src/main/java/com/example/core/tts/engines/OnlineTtsEngine.kt", "role": "Motor TTS remoto via proxy unificado ou Gemini direto" },
-    { "id": "PiperOfflineEngine", "layer": "tts", "file": "app/src/main/java/com/example/core/tts/engines/PiperOfflineEngine.kt", "role": "Motor TTS offline Sherpa-ONNX com carga sob demanda" },
-    { "id": "PiperModelDownloadWorker", "layer": "tts", "file": "app/src/main/java/com/example/core/tts/download/PiperModelDownloadWorker.kt", "role": "Worker foreground com retomada HTTP 206 para modelos Piper" },
-    { "id": "LLMManager", "layer": "llm", "file": "app/src/main/java/com/example/data/llm/LLMManager.kt", "role": "Orquestrador de turnos em 2 fases, OCR, enriquecimento e análise" },
-    { "id": "LlmBackendArchitecture", "layer": "llm", "file": "app/src/main/java/com/example/data/llm/LlmBackendArchitecture.kt", "role": "Backends Gemini, OpenAI-compat, Ollama, NATIVE, CircuitBreaker e FallbackChain" },
-    { "id": "ContextPackBuilder", "layer": "llm", "file": "app/src/main/java/com/example/data/llm/ContextPackBuilder.kt", "role": "Montagem de prompts enxutos e estruturados por idioma e orçamento" },
-    { "id": "NativeLlmManager", "layer": "llm", "file": "app/src/main/java/com/example/data/llm/NativeLlmManager.kt", "role": "Gerenciador de modelos offline LiteRT-LM e GGUF" },
-    { "id": "GgufInferenceEngine", "layer": "llm", "file": "app/src/main/java/com/example/data/llm/GgufInferenceEngine.kt", "role": "Bridge Kotlin para streaming GGUF via JNI" },
-    { "id": "LlamaAndroidJni", "layer": "native", "file": "app/src/main/cpp/llama_android_jni.cpp", "role": "Runtime nativo llama.cpp em C++ com guarda n_ctx e UTF-8" },
-    { "id": "ApiHealthDiagnostic", "layer": "security", "file": "app/src/main/java/com/example/data/diagnostics/ApiHealthDiagnostic.kt", "role": "Diagnóstico ativo de conectividade, cotas e endpoints LLM" },
-    { "id": "SensitiveDataRedactor", "layer": "security", "file": "app/src/main/java/com/example/data/diagnostics/SensitiveDataRedactor.kt", "role": "Redator central de chaves de API e tokens em logs/diagnósticos" },
-    { "id": "SecretCipher", "layer": "security", "file": "app/src/main/java/com/example/data/security/SecretCipher.kt", "role": "Criptografia AES-256-GCM fail-closed com AndroidKeyStore" },
-    { "id": "LexiCageDatabase", "layer": "data", "file": "app/src/main/java/com/example/data/local/LexiCageDatabase.kt", "role": "Banco Room v18 e migrations aditivas v1..v18" },
-    { "id": "ChatDao", "layer": "data", "file": "app/src/main/java/com/example/data/local/ChatDao.kt", "role": "DAOs Room para Conversa, Mensagem FTS4, Lema, Documento e Logs" },
-    { "id": "ChatRepository", "layer": "data", "file": "app/src/main/java/com/example/data/ChatRepository.kt", "role": "Fluxo conversacional, anexos N:N multi-documento, FTS4 e triggers SRS" },
-    { "id": "ChatIntentDetector", "layer": "data", "file": "app/src/main/java/com/example/data/intent/ChatIntentDetector.kt", "role": "Classificador offline de intenções no chat para abrir plugins com payload" },
-    { "id": "DocumentContextRetriever", "layer": "data", "file": "app/src/main/java/com/example/data/document/DocumentContextRetriever.kt", "role": "Recuperação FTS4 e orçamento de contexto para um ou múltiplos documentos por chat" },
-    { "id": "VocabularyRepository", "layer": "data", "file": "app/src/main/java/com/example/data/VocabularyRepository.kt", "role": "Gerência de lemas, ingestão com guarda extractToLexicon, revisões FSRS e Palácio" },
-    { "id": "LocalBackupManager", "layer": "data", "file": "app/src/main/java/com/example/data/backup/LocalBackupManager.kt", "role": "Exportação e restauração SAF merge-only de todo o acervo" },
-    { "id": "ExternalLlmSyncParser", "layer": "data", "file": "app/src/main/java/com/example/data/sync/ExternalLlmSyncParser.kt", "role": "Parser e validação de borda para sessões lexicage_sync_v1" },
-    { "id": "ExternalLlmSyncManager", "layer": "data", "file": "app/src/main/java/com/example/data/sync/ExternalLlmSyncManager.kt", "role": "Dry-run e commit transacional de sessões externas" },
-    { "id": "PluginRegistry", "layer": "plugins", "file": "app/src/main/java/com/example/data/PluginRegistry.kt", "role": "Registro, estado e segredos de plugins e conectores" },
-    { "id": "LexiCoreBridge", "layer": "plugins", "file": "app/src/main/java/com/example/data/LexiCoreBridge.kt", "role": "Contrato desacoplado entre núcleo do app e workspaces de plugins" },
-    { "id": "FlashcardAdaptiveEngine", "layer": "flashcards", "file": "app/src/main/java/com/example/flashcards/FlashcardAdaptiveEngine.kt", "role": "Regras adaptativas FSRS, ortografia, fuso local e estatísticas" },
-    { "id": "VoiceConversationManager", "layer": "speech", "file": "app/src/main/java/com/example/speech/VoiceConversationManager.kt", "role": "Captura STT contínua hands-free e interação TTS" },
-    { "id": "ShadowingEvaluator", "layer": "speech", "file": "app/src/main/java/com/example/speech/ShadowingEvaluator.kt", "role": "Avaliador DP de shadowing e WER/CER multilíngue" },
-    { "id": "LexiDueCardsWidgetProvider", "layer": "widget", "file": "app/src/main/java/com/example/widget/LexiDueCardsWidgetProvider.kt", "role": "Widget nativo RemoteViews de cards vencidos por idioma ativo" },
-    { "id": "TtsProxyServer", "layer": "backend", "file": "server.py", "role": "Servidor backend FastAPI (proxy TTS, Piper e utilitários)" }
+    {
+      "id": "MainActivity",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/MainActivity.kt",
+      "role": "Host Activity, navegação principal, testTagsAsResourceId, permissões SAF/áudio, deep-links e ciclo de memória"
+    },
+    {
+      "id": "DiagnosticsInitializer",
+      "layer": "startup",
+      "file": "app/src/main/java/com/example/startup/DiagnosticsInitializer.kt",
+      "role": "Inicializador App Startup de observabilidade (AppErrorReporter + AppMetricsTracker)"
+    },
+    {
+      "id": "I18nInitializer",
+      "layer": "startup",
+      "file": "app/src/main/java/com/example/startup/I18nInitializer.kt",
+      "role": "Inicializador App Startup de recursos I18n pt-BR"
+    },
+    {
+      "id": "ClarityInitializer",
+      "layer": "startup",
+      "file": "app/src/main/java/com/example/startup/ClarityInitializer.kt",
+      "role": "Inicializador App Startup de telemetria opt-in Clarity"
+    },
+    {
+      "id": "BaselineProfileGenerator",
+      "layer": "baselineprofile",
+      "file": "baselineprofile/src/main/java/com/example/baselineprofile/BaselineProfileGenerator.kt",
+      "role": "Macrobenchmark generator para Baseline Profile em dispositivos API 28+"
+    },
+    {
+      "id": "BaseViewModel",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/BaseViewModel.kt",
+      "role": "Estado global do app, fluxos Chat/Léxico/Idiomas/FSRS, anexos múltiplos e guarda de idioma"
+    },
+    {
+      "id": "ConversaScreen",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/ConversaScreen.kt",
+      "role": "Orquestrador da aba Conversa: estado de painéis (ChatActiveOverlay, 1 por vez), foco IME, Tetris de vocabulário, destaque Karaoke sincronizado ao TTS e montagem de composer, lista e overlays",
+      "symbols": [
+        "ConversaScreen",
+        "ChatActiveOverlay",
+        "LayoutCoordsRef"
+      ]
+    },
+    {
+      "id": "ConversaComposer",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/ConversaComposer.kt",
+      "role": "Composer em 2 andares (ChatInputBar), menções @, sugestões iniciais, metas diárias e card SRS pós-turno",
+      "symbols": [
+        "ChatInputBar",
+        "ChatComposerSendButton",
+        "ChatMentionSuggestions",
+        "ChatPostTurnSrsSection",
+        "ChatDailyTargetsStrip",
+        "ChatStarterSuggestion",
+        "DefaultChatStarterSuggestions",
+        "ChatStarterSuggestionChips"
+      ]
+    },
+    {
+      "id": "ConversaMessageList",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/ConversaMessageList.kt",
+      "role": "Timeline de mensagens (ChatMessageList), 1ª linha de reformulação natural, WordDrop em todas as palavras, áudio e tradução animada abaixo do áudio por frase, menu ⋯ enxuto no rodapé e destaque palavra-a-palavra (Karaoke)",
+      "symbols": [
+        "ChatMessageList",
+        "ChatEmptyState",
+        "AiMessageBubble",
+        "AiMessageTextContent",
+        "AiMessageFooterActions",
+        "UserMessageBubble",
+        "StreamingReplySlot",
+        "StreamingTutorBubble",
+        "ThinkingTutorBubble",
+        "ThinkingStatusRow",
+        "TutorAvatarHeader",
+        "TutorDisclosurePill",
+        "SrsInlineActionButton",
+        "BonusWordFlowRow",
+        "ChatStreamAutoFollow",
+        "TutorTab",
+        "MessageWordSpan",
+        "resolveMessageWordSpans",
+        "buildBilingualMirrorBlocks",
+        "buildSentenceTranslationPairs",
+        "previewFsrsIntervalLabel",
+        "computeUserWordFrequencies",
+        "resolveBlockWordHighlightRange"
+      ]
+    },
+    {
+      "id": "ConversaOverlays",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/ConversaOverlays.kt",
+      "role": "Cabeçalho compacto, sheet de sessão, dicas de resposta, balão-gota de palavra, edição/reenvio e modal de idioma do documento",
+      "symbols": [
+        "ChatCompactHeaderBar",
+        "ChatSessionSheet",
+        "ChatReplyHintsSheet",
+        "ChatWordDropOverlay",
+        "ChatEditResubmitDialog",
+        "ChatDocLanguageModal"
+      ]
+    },
+    {
+      "id": "LexicoScreen",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/LexicoScreen.kt",
+      "role": "Léxico por idioma, fila otimista de revisão rápida e acesso ao Palácio"
+    },
+    {
+      "id": "AjustesScreen",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/AjustesScreen.kt",
+      "role": "Ajustes categorizados (Aparência com toggle Karaoke, IA, Idiomas, Voz neural gratuita, Backup, Diagnóstico)"
+    },
+    {
+      "id": "WritingLabScreen",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/screens/WritingLabScreen.kt",
+      "role": "Laboratório de escrita manuscrita e ditado por idioma"
+    },
+    {
+      "id": "WritingLabViewModel",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/screens/WritingLabViewModel.kt",
+      "role": "Estado de canvas, OCR Digital Ink/Gemini e análise gramatical"
+    },
+    {
+      "id": "InkExport",
+      "layer": "core",
+      "file": "app/src/main/java/com/example/core/ocr/InkExport.kt",
+      "role": "Exportador offscreen preto-no-branco dos traços do canvas para OCR"
+    },
+    {
+      "id": "LanguageCatalog",
+      "layer": "core",
+      "file": "app/src/main/java/com/example/core/language/LanguageCatalog.kt",
+      "role": "Fonte única da verdade para idiomas, BCP-47, seeds e regras"
+    },
+    {
+      "id": "PtBrPhoneticFallback",
+      "layer": "core",
+      "file": "app/src/main/java/com/example/core/language/PtBrPhoneticFallback.kt",
+      "role": "Estimador determinístico de pronúncia PT-BR silabada, transliteração e regras fonéticas especializadas por idioma para todos os 11 idiomas de estudo"
+    },
+    {
+      "id": "WordDropPopover",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/components/WordDropPopover.kt",
+      "role": "Balão-gota ancorado Liquid Glass para consulta rápida de palavra no Chat"
+    },
+    {
+      "id": "LexiLanguageDrawerSelector",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/components/LexiLanguageDrawerSelector.kt",
+      "role": "Gaveta expansível inline reutilizável para seleção de idiomas (>= 48dp)"
+    },
+    {
+      "id": "VocabTetrisGameBoyPanel",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/conversa/VocabTetrisGameBoyPanel.kt",
+      "role": "Mini-Tetris, folha expandida e silhuetas contínuas unificadas por pieceId"
+    },
+    {
+      "id": "TetrisGravitySensor",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/conversa/TetrisGravitySensor.kt",
+      "role": "Adapter lifecycle-safe de gravidade real (TYPE_GRAVITY / ACCELEROMETER) sem recomposição"
+    },
+    {
+      "id": "VocabTetrisLiquidPhysics",
+      "layer": "ui",
+      "file": "app/src/main/java/com/example/ui/conversa/VocabTetrisLiquidPhysics.kt",
+      "role": "Física de líquido (slosh), projeção de tela por rotação e conservação de área por peça"
+    },
+    {
+      "id": "VocabTetrisEngine",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/tetris/VocabTetrisEngine.kt",
+      "role": "Gerador backtracking sem buracos, gravidade por coluna e estágios 0..12"
+    },
+    {
+      "id": "StudyLanguageSettings",
+      "layer": "core",
+      "file": "app/src/main/java/com/example/core/language/StudyLanguageSettings.kt",
+      "role": "Persistência reativa do idioma-alvo ativo (DataStore/Prefs)"
+    },
+    {
+      "id": "StudyPreferencesRepository",
+      "layer": "core",
+      "file": "app/src/main/java/com/example/core/study/StudyPreferencesRepository.kt",
+      "role": "Preferências de estudo (rigor de correção, CEFR, retenção FSRS, Quiet Hours)"
+    },
+    {
+      "id": "DailySessionRepository",
+      "layer": "core",
+      "file": "app/src/main/java/com/example/core/study/DailySessionRepository.kt",
+      "role": "Progresso diário por idioma ativo (turnos de chat e revisões)"
+    },
+    {
+      "id": "DailyReviewReminderWorker",
+      "layer": "core",
+      "file": "app/src/main/java/com/example/core/study/DailyReviewReminderWorker.kt",
+      "role": "Agendador e worker único de lembrete diário por idioma ativo"
+    },
+    {
+      "id": "HybridTtsRouter",
+      "layer": "tts",
+      "file": "app/src/main/java/com/example/core/tts/HybridTtsRouter.kt",
+      "role": "Roteador TTS Cache LRU -> Online (padrão EDGE_FREE com WordBoundary) -> Piper Offline -> SystemTTS com sincronia Karaoke"
+    },
+    {
+      "id": "TtsModels",
+      "layer": "tts",
+      "file": "app/src/main/java/com/example/core/tts/TtsModels.kt",
+      "role": "Catálogo de vozes online (30 vozes EDGE_FREE pt-BR nexomente + 11 idiomas de estudo), timings SpokenWordTiming/SpokenWordHighlight e specs Piper"
+    },
+    {
+      "id": "TtsDiskCache",
+      "layer": "tts",
+      "file": "app/src/main/java/com/example/core/tts/TtsDiskCache.kt",
+      "role": "Cache em disco LRU chaveado por provedor, voz, velocidade, locale e estilo"
+    },
+    {
+      "id": "OnlineTtsEngine",
+      "layer": "tts",
+      "file": "app/src/main/java/com/example/core/tts/engines/OnlineTtsEngine.kt",
+      "role": "Motor TTS remoto via Edge Neural WebSocket gratuito (Sec-MS-GEC v2), proxy unificado ou Gemini direto"
+    },
+    {
+      "id": "EdgeNeuralTtsClient",
+      "layer": "tts",
+      "file": "app/src/main/java/com/example/core/tts/engines/EdgeNeuralTtsClient.kt",
+      "role": "Cliente WebSocket Microsoft Edge Neural TTS gratuito com token Sec-MS-GEC v2, retry clock-skew 403, MP3 24kHz e eventos WordBoundary"
+    },
+    {
+      "id": "PiperOfflineEngine",
+      "layer": "tts",
+      "file": "app/src/main/java/com/example/core/tts/engines/PiperOfflineEngine.kt",
+      "role": "Motor TTS offline Sherpa-ONNX com carga sob demanda"
+    },
+    {
+      "id": "PiperModelDownloadWorker",
+      "layer": "tts",
+      "file": "app/src/main/java/com/example/core/tts/download/PiperModelDownloadWorker.kt",
+      "role": "Worker foreground com retomada HTTP 206 para modelos Piper"
+    },
+    {
+      "id": "LLMManager",
+      "layer": "llm",
+      "file": "app/src/main/java/com/example/data/llm/LLMManager.kt",
+      "role": "Orquestrador de turnos em 2 fases, OCR, enriquecimento e análise"
+    },
+    {
+      "id": "LlmBackendArchitecture",
+      "layer": "llm",
+      "file": "app/src/main/java/com/example/data/llm/LlmBackendArchitecture.kt",
+      "role": "Backends Gemini, OpenAI-compat, Ollama, NATIVE, CircuitBreaker e FallbackChain"
+    },
+    {
+      "id": "ContextPackBuilder",
+      "layer": "llm",
+      "file": "app/src/main/java/com/example/data/llm/ContextPackBuilder.kt",
+      "role": "Montagem de prompts enxutos e estruturados por idioma e orçamento"
+    },
+    {
+      "id": "NativeLlmManager",
+      "layer": "llm",
+      "file": "app/src/main/java/com/example/data/llm/NativeLlmManager.kt",
+      "role": "Gerenciador de modelos offline LiteRT-LM e GGUF"
+    },
+    {
+      "id": "GgufInferenceEngine",
+      "layer": "llm",
+      "file": "app/src/main/java/com/example/data/llm/GgufInferenceEngine.kt",
+      "role": "Bridge Kotlin para streaming GGUF via JNI"
+    },
+    {
+      "id": "LlamaAndroidJni",
+      "layer": "native",
+      "file": "app/src/main/cpp/llama_android_jni.cpp",
+      "role": "Runtime nativo llama.cpp em C++ com guarda n_ctx e UTF-8"
+    },
+    {
+      "id": "ApiHealthDiagnostic",
+      "layer": "security",
+      "file": "app/src/main/java/com/example/data/diagnostics/ApiHealthDiagnostic.kt",
+      "role": "Diagnóstico ativo de conectividade, cotas e endpoints LLM"
+    },
+    {
+      "id": "SensitiveDataRedactor",
+      "layer": "security",
+      "file": "app/src/main/java/com/example/data/diagnostics/SensitiveDataRedactor.kt",
+      "role": "Redator central de chaves de API e tokens em logs/diagnósticos"
+    },
+    {
+      "id": "SecretCipher",
+      "layer": "security",
+      "file": "app/src/main/java/com/example/data/security/SecretCipher.kt",
+      "role": "Criptografia AES-256-GCM fail-closed com AndroidKeyStore"
+    },
+    {
+      "id": "LexiCageDatabase",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/local/LexiCageDatabase.kt",
+      "role": "Banco Room v18 e migrations aditivas v1..v18"
+    },
+    {
+      "id": "ChatDao",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/local/ChatDao.kt",
+      "role": "DAOs Room para Conversa, Mensagem FTS4, Lema, Documento e Logs"
+    },
+    {
+      "id": "ChatRepository",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/ChatRepository.kt",
+      "role": "Fluxo conversacional, anexos N:N multi-documento, FTS4 e triggers SRS"
+    },
+    {
+      "id": "ChatIntentDetector",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/intent/ChatIntentDetector.kt",
+      "role": "Classificador offline de intenções no chat para abrir plugins com payload"
+    },
+    {
+      "id": "DocumentContextRetriever",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/document/DocumentContextRetriever.kt",
+      "role": "Recuperação FTS4 e orçamento de contexto para um ou múltiplos documentos por chat"
+    },
+    {
+      "id": "VocabularyRepository",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/VocabularyRepository.kt",
+      "role": "Gerência de lemas, ingestão com guarda extractToLexicon, revisões FSRS e Palácio"
+    },
+    {
+      "id": "LocalBackupManager",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/backup/LocalBackupManager.kt",
+      "role": "Exportação e restauração SAF merge-only de todo o acervo"
+    },
+    {
+      "id": "ExternalLlmSyncParser",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/sync/ExternalLlmSyncParser.kt",
+      "role": "Parser e validação de borda para sessões lexicage_sync_v1"
+    },
+    {
+      "id": "ExternalLlmSyncManager",
+      "layer": "data",
+      "file": "app/src/main/java/com/example/data/sync/ExternalLlmSyncManager.kt",
+      "role": "Dry-run e commit transacional de sessões externas"
+    },
+    {
+      "id": "PluginRegistry",
+      "layer": "plugins",
+      "file": "app/src/main/java/com/example/data/PluginRegistry.kt",
+      "role": "Registro, estado e segredos de plugins e conectores"
+    },
+    {
+      "id": "LexiCoreBridge",
+      "layer": "plugins",
+      "file": "app/src/main/java/com/example/data/LexiCoreBridge.kt",
+      "role": "Contrato desacoplado entre núcleo do app e workspaces de plugins"
+    },
+    {
+      "id": "FlashcardAdaptiveEngine",
+      "layer": "flashcards",
+      "file": "app/src/main/java/com/example/flashcards/FlashcardAdaptiveEngine.kt",
+      "role": "Regras adaptativas FSRS, ortografia, fuso local e estatísticas"
+    },
+    {
+      "id": "VoiceConversationManager",
+      "layer": "speech",
+      "file": "app/src/main/java/com/example/speech/VoiceConversationManager.kt",
+      "role": "Captura STT contínua hands-free e interação TTS"
+    },
+    {
+      "id": "ShadowingEvaluator",
+      "layer": "speech",
+      "file": "app/src/main/java/com/example/speech/ShadowingEvaluator.kt",
+      "role": "Avaliador DP de shadowing e WER/CER multilíngue"
+    },
+    {
+      "id": "LexiDueCardsWidgetProvider",
+      "layer": "widget",
+      "file": "app/src/main/java/com/example/widget/LexiDueCardsWidgetProvider.kt",
+      "role": "Widget nativo RemoteViews de cards vencidos por idioma ativo"
+    },
+    {
+      "id": "TtsProxyServer",
+      "layer": "backend",
+      "file": "server.py",
+      "role": "Servidor backend FastAPI (proxy TTS, Piper e utilitários)"
+    }
   ],
   "edges": [
-    { "from": "MainActivity", "to": "BaseViewModel", "type": "hosts" },
-    { "from": "MainActivity", "to": "LexiLanguageDrawerSelector", "type": "selectsLanguage" },
-    { "from": "AjustesScreen", "to": "LexiLanguageDrawerSelector", "type": "selectsLanguage" },
-    { "from": "ConversaOverlays", "to": "LexiLanguageDrawerSelector", "type": "selectsLanguage" },
-    { "from": "ConversaScreen", "to": "ConversaComposer", "type": "rendersComposer" },
-    { "from": "ConversaScreen", "to": "ConversaMessageList", "type": "rendersMessages" },
-    { "from": "ConversaScreen", "to": "ConversaOverlays", "type": "rendersOverlays" },
-    { "from": "MainActivity", "to": "ConversaScreen", "type": "renders" },
-    { "from": "MainActivity", "to": "LexicoScreen", "type": "renders" },
-    { "from": "MainActivity", "to": "AjustesScreen", "type": "renders" },
-    { "from": "MainActivity", "to": "WritingLabScreen", "type": "renders" },
-    { "from": "MainActivity", "to": "NativeLlmManager", "type": "trimMemory" },
-    { "from": "BaseViewModel", "to": "ChatIntentDetector", "type": "detectsIntent" },
-    { "from": "BaseViewModel", "to": "ChatRepository", "type": "delegates" },
-    { "from": "BaseViewModel", "to": "VocabularyRepository", "type": "delegates" },
-    { "from": "BaseViewModel", "to": "StudyLanguageSettings", "type": "observes" },
-    { "from": "BaseViewModel", "to": "DailySessionRepository", "type": "updates" },
-    { "from": "BaseViewModel", "to": "LocalBackupManager", "type": "invokes" },
-    { "from": "BaseViewModel", "to": "ExternalLlmSyncManager", "type": "invokes" },
-    { "from": "WritingLabScreen", "to": "WritingLabViewModel", "type": "binds" },
-    { "from": "WritingLabScreen", "to": "InkExport", "type": "exportsInk" },
-    { "from": "WritingLabViewModel", "to": "LLMManager", "type": "calls" },
-    { "from": "WritingLabViewModel", "to": "StudyLanguageSettings", "type": "reads" },
-    { "from": "ChatRepository", "to": "ChatDao", "type": "queries" },
-    { "from": "ChatRepository", "to": "DocumentContextRetriever", "type": "retrievesContext" },
-    { "from": "ChatRepository", "to": "LLMManager", "type": "calls" },
-    { "from": "ChatRepository", "to": "ContextPackBuilder", "type": "buildsPrompt" },
-    { "from": "ChatRepository", "to": "VocabularyRepository", "type": "updatesSrs" },
-    { "from": "ChatRepository", "to": "DailySessionRepository", "type": "recordsTurn" },
-    { "from": "VocabularyRepository", "to": "LexiCageDatabase", "type": "usesDb" },
-    { "from": "VocabularyRepository", "to": "FlashcardAdaptiveEngine", "type": "usesEpochDay" },
-    { "from": "LexiCageDatabase", "to": "ChatDao", "type": "provides" },
-    { "from": "LocalBackupManager", "to": "LexiCageDatabase", "type": "snapshots" },
-    { "from": "ExternalLlmSyncManager", "to": "ExternalLlmSyncParser", "type": "parses" },
-    { "from": "ExternalLlmSyncManager", "to": "LexiCageDatabase", "type": "commits" },
-    { "from": "LLMManager", "to": "LlmBackendArchitecture", "type": "dispatches" },
-    { "from": "LlmBackendArchitecture", "to": "NativeLlmManager", "type": "invokesNative" },
-    { "from": "LlmBackendArchitecture", "to": "SensitiveDataRedactor", "type": "redactsLogs" },
-    { "from": "NativeLlmManager", "to": "GgufInferenceEngine", "type": "streams" },
-    { "from": "NativeLlmManager", "to": "SecretCipher", "type": "securesToken" },
-    { "from": "GgufInferenceEngine", "to": "LlamaAndroidJni", "type": "jniCall" },
-    { "from": "ApiHealthDiagnostic", "to": "LlmBackendArchitecture", "type": "probes" },
-    { "from": "ApiHealthDiagnostic", "to": "SensitiveDataRedactor", "type": "redactsOutput" },
-    { "from": "HybridTtsRouter", "to": "TtsDiskCache", "type": "cachesAudio" },
-    { "from": "HybridTtsRouter", "to": "TtsModels", "type": "resolvesVoices" },
-    { "from": "HybridTtsRouter", "to": "OnlineTtsEngine", "type": "routesOnline" },
-    { "from": "HybridTtsRouter", "to": "PiperOfflineEngine", "type": "routesOffline" },
-    { "from": "HybridTtsRouter", "to": "PiperModelDownloadWorker", "type": "schedulesDownload" },
-    { "from": "OnlineTtsEngine", "to": "TtsDiskCache", "type": "cachesRemote" },
-    { "from": "OnlineTtsEngine", "to": "TtsProxyServer", "type": "httpPost" },
-    { "from": "PiperOfflineEngine", "to": "TtsModels", "type": "resolvesModel" },
-    { "from": "DailyReviewReminderWorker", "to": "LexiCageDatabase", "type": "countsDue" },
-    { "from": "DailyReviewReminderWorker", "to": "StudyPreferencesRepository", "type": "checksQuietHours" },
-    { "from": "DailyReviewReminderWorker", "to": "MainActivity", "type": "deepLinks" },
-    { "from": "LexiDueCardsWidgetProvider", "to": "LexiCageDatabase", "type": "countsDue" },
-    { "from": "LexiDueCardsWidgetProvider", "to": "StudyLanguageSettings", "type": "readsLanguage" },
-    { "from": "LexiDueCardsWidgetProvider", "to": "FlashcardAdaptiveEngine", "type": "usesEpochDay" },
-    { "from": "PluginRegistry", "to": "SecretCipher", "type": "securesSecrets" },
-    { "from": "PluginRegistry", "to": "LexiCoreBridge", "type": "bindsBridge" },
-    { "from": "LexiCoreBridge", "to": "LanguageCatalog", "type": "normalizesLang" },
-    { "from": "WritingLabViewModel", "to": "VoiceConversationManager", "type": "capturesVoice" },
-    { "from": "ConversaOverlays", "to": "WordDropPopover", "type": "opensPopover" },
-    { "from": "ConversaScreen", "to": "VocabTetrisGameBoyPanel", "type": "rendersTetris" },
-    { "from": "ConversaScreen", "to": "TetrisGravitySensor", "type": "observesGravity" },
-    { "from": "TetrisGravitySensor", "to": "VocabTetrisLiquidPhysics", "type": "simulatesLiquid" },
-    { "from": "VocabTetrisGameBoyPanel", "to": "VocabTetrisLiquidPhysics", "type": "computesLiquidPath" },
-    { "from": "VocabTetrisGameBoyPanel", "to": "VocabTetrisEngine", "type": "computesStrength" },
-    { "from": "BaseViewModel", "to": "VocabTetrisEngine", "type": "advancesBoard" },
-    { "from": "BaseViewModel", "to": "PtBrPhoneticFallback", "type": "estimatesPronunciation" },
-    { "from": "ShadowingEvaluator", "to": "LanguageCatalog", "type": "alignsScripts" },
-    { "from": "ClarityInitializer", "to": "DiagnosticsInitializer", "type": "dependsOn" },
-    { "from": "BaseViewModel", "to": "PluginRegistry", "type": "lazyInit" }
+    {
+      "from": "MainActivity",
+      "to": "BaseViewModel",
+      "type": "hosts"
+    },
+    {
+      "from": "MainActivity",
+      "to": "LexiLanguageDrawerSelector",
+      "type": "selectsLanguage"
+    },
+    {
+      "from": "AjustesScreen",
+      "to": "LexiLanguageDrawerSelector",
+      "type": "selectsLanguage"
+    },
+    {
+      "from": "ConversaOverlays",
+      "to": "LexiLanguageDrawerSelector",
+      "type": "selectsLanguage"
+    },
+    {
+      "from": "ConversaScreen",
+      "to": "ConversaComposer",
+      "type": "rendersComposer"
+    },
+    {
+      "from": "ConversaScreen",
+      "to": "ConversaMessageList",
+      "type": "rendersMessages"
+    },
+    {
+      "from": "ConversaScreen",
+      "to": "ConversaOverlays",
+      "type": "rendersOverlays"
+    },
+    {
+      "from": "MainActivity",
+      "to": "ConversaScreen",
+      "type": "renders"
+    },
+    {
+      "from": "MainActivity",
+      "to": "LexicoScreen",
+      "type": "renders"
+    },
+    {
+      "from": "MainActivity",
+      "to": "AjustesScreen",
+      "type": "renders"
+    },
+    {
+      "from": "MainActivity",
+      "to": "WritingLabScreen",
+      "type": "renders"
+    },
+    {
+      "from": "MainActivity",
+      "to": "NativeLlmManager",
+      "type": "trimMemory"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "ChatIntentDetector",
+      "type": "detectsIntent"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "ChatRepository",
+      "type": "delegates"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "VocabularyRepository",
+      "type": "delegates"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "StudyLanguageSettings",
+      "type": "observes"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "DailySessionRepository",
+      "type": "updates"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "LocalBackupManager",
+      "type": "invokes"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "ExternalLlmSyncManager",
+      "type": "invokes"
+    },
+    {
+      "from": "WritingLabScreen",
+      "to": "WritingLabViewModel",
+      "type": "binds"
+    },
+    {
+      "from": "WritingLabScreen",
+      "to": "InkExport",
+      "type": "exportsInk"
+    },
+    {
+      "from": "WritingLabViewModel",
+      "to": "LLMManager",
+      "type": "calls"
+    },
+    {
+      "from": "WritingLabViewModel",
+      "to": "StudyLanguageSettings",
+      "type": "reads"
+    },
+    {
+      "from": "ChatRepository",
+      "to": "ChatDao",
+      "type": "queries"
+    },
+    {
+      "from": "ChatRepository",
+      "to": "DocumentContextRetriever",
+      "type": "retrievesContext"
+    },
+    {
+      "from": "ChatRepository",
+      "to": "LLMManager",
+      "type": "calls"
+    },
+    {
+      "from": "ChatRepository",
+      "to": "ContextPackBuilder",
+      "type": "buildsPrompt"
+    },
+    {
+      "from": "ChatRepository",
+      "to": "VocabularyRepository",
+      "type": "updatesSrs"
+    },
+    {
+      "from": "ChatRepository",
+      "to": "DailySessionRepository",
+      "type": "recordsTurn"
+    },
+    {
+      "from": "VocabularyRepository",
+      "to": "LexiCageDatabase",
+      "type": "usesDb"
+    },
+    {
+      "from": "VocabularyRepository",
+      "to": "FlashcardAdaptiveEngine",
+      "type": "usesEpochDay"
+    },
+    {
+      "from": "LexiCageDatabase",
+      "to": "ChatDao",
+      "type": "provides"
+    },
+    {
+      "from": "LocalBackupManager",
+      "to": "LexiCageDatabase",
+      "type": "snapshots"
+    },
+    {
+      "from": "ExternalLlmSyncManager",
+      "to": "ExternalLlmSyncParser",
+      "type": "parses"
+    },
+    {
+      "from": "ExternalLlmSyncManager",
+      "to": "LexiCageDatabase",
+      "type": "commits"
+    },
+    {
+      "from": "LLMManager",
+      "to": "LlmBackendArchitecture",
+      "type": "dispatches"
+    },
+    {
+      "from": "LlmBackendArchitecture",
+      "to": "NativeLlmManager",
+      "type": "invokesNative"
+    },
+    {
+      "from": "LlmBackendArchitecture",
+      "to": "SensitiveDataRedactor",
+      "type": "redactsLogs"
+    },
+    {
+      "from": "NativeLlmManager",
+      "to": "GgufInferenceEngine",
+      "type": "streams"
+    },
+    {
+      "from": "NativeLlmManager",
+      "to": "SecretCipher",
+      "type": "securesToken"
+    },
+    {
+      "from": "GgufInferenceEngine",
+      "to": "LlamaAndroidJni",
+      "type": "jniCall"
+    },
+    {
+      "from": "ApiHealthDiagnostic",
+      "to": "LlmBackendArchitecture",
+      "type": "probes"
+    },
+    {
+      "from": "ApiHealthDiagnostic",
+      "to": "SensitiveDataRedactor",
+      "type": "redactsOutput"
+    },
+    {
+      "from": "HybridTtsRouter",
+      "to": "TtsDiskCache",
+      "type": "cachesAudio"
+    },
+    {
+      "from": "HybridTtsRouter",
+      "to": "TtsModels",
+      "type": "resolvesVoices"
+    },
+    {
+      "from": "HybridTtsRouter",
+      "to": "OnlineTtsEngine",
+      "type": "routesOnline"
+    },
+    {
+      "from": "HybridTtsRouter",
+      "to": "PiperOfflineEngine",
+      "type": "routesOffline"
+    },
+    {
+      "from": "HybridTtsRouter",
+      "to": "PiperModelDownloadWorker",
+      "type": "schedulesDownload"
+    },
+    {
+      "from": "OnlineTtsEngine",
+      "to": "TtsDiskCache",
+      "type": "cachesRemote"
+    },
+    {
+      "from": "OnlineTtsEngine",
+      "to": "TtsProxyServer",
+      "type": "httpPost"
+    },
+    {
+      "from": "PiperOfflineEngine",
+      "to": "TtsModels",
+      "type": "resolvesModel"
+    },
+    {
+      "from": "DailyReviewReminderWorker",
+      "to": "LexiCageDatabase",
+      "type": "countsDue"
+    },
+    {
+      "from": "DailyReviewReminderWorker",
+      "to": "StudyPreferencesRepository",
+      "type": "checksQuietHours"
+    },
+    {
+      "from": "DailyReviewReminderWorker",
+      "to": "MainActivity",
+      "type": "deepLinks"
+    },
+    {
+      "from": "LexiDueCardsWidgetProvider",
+      "to": "LexiCageDatabase",
+      "type": "countsDue"
+    },
+    {
+      "from": "LexiDueCardsWidgetProvider",
+      "to": "StudyLanguageSettings",
+      "type": "readsLanguage"
+    },
+    {
+      "from": "LexiDueCardsWidgetProvider",
+      "to": "FlashcardAdaptiveEngine",
+      "type": "usesEpochDay"
+    },
+    {
+      "from": "PluginRegistry",
+      "to": "SecretCipher",
+      "type": "securesSecrets"
+    },
+    {
+      "from": "PluginRegistry",
+      "to": "LexiCoreBridge",
+      "type": "bindsBridge"
+    },
+    {
+      "from": "LexiCoreBridge",
+      "to": "LanguageCatalog",
+      "type": "normalizesLang"
+    },
+    {
+      "from": "WritingLabViewModel",
+      "to": "VoiceConversationManager",
+      "type": "capturesVoice"
+    },
+    {
+      "from": "ConversaOverlays",
+      "to": "WordDropPopover",
+      "type": "opensPopover"
+    },
+    {
+      "from": "ConversaScreen",
+      "to": "VocabTetrisGameBoyPanel",
+      "type": "rendersTetris"
+    },
+    {
+      "from": "ConversaScreen",
+      "to": "TetrisGravitySensor",
+      "type": "observesGravity"
+    },
+    {
+      "from": "TetrisGravitySensor",
+      "to": "VocabTetrisLiquidPhysics",
+      "type": "simulatesLiquid"
+    },
+    {
+      "from": "VocabTetrisGameBoyPanel",
+      "to": "VocabTetrisLiquidPhysics",
+      "type": "computesLiquidPath"
+    },
+    {
+      "from": "VocabTetrisGameBoyPanel",
+      "to": "VocabTetrisEngine",
+      "type": "computesStrength"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "VocabTetrisEngine",
+      "type": "advancesBoard"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "PtBrPhoneticFallback",
+      "type": "estimatesPronunciation"
+    },
+    {
+      "from": "ShadowingEvaluator",
+      "to": "LanguageCatalog",
+      "type": "alignsScripts"
+    },
+    {
+      "from": "ClarityInitializer",
+      "to": "DiagnosticsInitializer",
+      "type": "dependsOn"
+    },
+    {
+      "from": "BaseViewModel",
+      "to": "PluginRegistry",
+      "type": "lazyInit"
+    },
+    {
+      "from": "OnlineTtsEngine",
+      "to": "EdgeNeuralTtsClient",
+      "type": "synthesizesFree"
+    },
+    {
+      "from": "EdgeNeuralTtsClient",
+      "to": "TtsModels",
+      "type": "emitsWordTimings"
+    },
+    {
+      "from": "LLMManager",
+      "to": "PtBrPhoneticFallback",
+      "type": "injectsPhoneticRules"
+    }
   ]
 }

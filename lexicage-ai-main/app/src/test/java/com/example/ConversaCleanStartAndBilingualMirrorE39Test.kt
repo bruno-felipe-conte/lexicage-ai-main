@@ -209,11 +209,15 @@ class ConversaCleanStartAndBilingualMirrorE39Test {
         assertTrue(composeRule.onAllNodesWithTag("ai_translation_block_m1_0", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithTag("ai_translation_block_m1_1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onNodeWithTag("ai_overflow_menu_m1", useUnmergedTree = true).getUnclippedBoundsInRoot().height >= 47.9.dp)
-        assertTrue(composeRule.onNodeWithTag("ai_speak_button_m1", useUnmergedTree = true).getUnclippedBoundsInRoot().height >= 47.9.dp)
+        assertTrue(composeRule.onNodeWithTag("ai_block_speak_button_m1_0", useUnmergedTree = true).getUnclippedBoundsInRoot().height >= 47.9.dp)
         assertTrue(composeRule.onAllNodesWithTag("tutor_tab_translate_m1").fetchSemanticsNodes().isEmpty())
 
-        // 2. Botão de áudio contínuo
+        // 2. Botão "Reproduzir tudo" dentro do menu ⋯ (E2-1)
+        composeRule.onNodeWithTag("ai_overflow_menu_m1", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onNodeWithTag("ai_speak_button_m1", useUnmergedTree = true).getUnclippedBoundsInRoot().height >= 47.9.dp)
         composeRule.onNodeWithTag("ai_speak_button_m1", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
         assertTrue(spokenTexts.contains(msg.text))
 
         // 3. Clique direto na frase expande e oculta tradução (sem ai_toggle_translation no menu ⋯)
