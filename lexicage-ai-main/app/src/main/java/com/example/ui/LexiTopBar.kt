@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
@@ -95,6 +96,7 @@ fun LexiTopBar(
     mode: TopBarMode = TopBarMode.FULL,
     contextTitle: String? = null,
     onOpenDrawer: (() -> Unit)? = null,
+    onNavigateBack: (() -> Unit)? = null,
     compactTrailingContent: (@Composable RowScope.() -> Unit)? = null,
     modifier: Modifier = Modifier,
     /**
@@ -138,6 +140,23 @@ fun LexiTopBar(
                             currentLanguage = currentLanguage,
                             onClick = onOpenDrawer
                         )
+                    }
+                    if (onNavigateBack != null) {
+                        Box(
+                            modifier = Modifier
+                                .sizeIn(minWidth = tokens.touchTargetMin, minHeight = tokens.touchTargetMin)
+                                .clip(RoundedCornerShape(tokens.radiusSmall))
+                                .bouncingClickable(onClick = onNavigateBack)
+                                .testTag("top_bar_back_to_chat_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Voltar à conversa",
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                     Surface(
                         color = colors.accentSoft,

@@ -783,6 +783,7 @@ class LLMManager(
             ""
         }
         val preset = com.example.data.language.LanguagePresetRegistry.forCode(languageCode)
+        val phoneticLangRule = com.example.core.language.PtBrPhoneticFallback.languagePhoneticPromptRule(languageCode)
         val systemInstruction = "Você é o dicionarista pedagógico do LexiCage AI. " +
             "Responda APENAS um objeto JSON válido (sem markdown, sem XML, sem texto fora do JSON) seguindo exatamente o esquema pedido."
         val conjugationInstruction = if (supportsConjugationTable) {
@@ -798,6 +799,7 @@ class LLMManager(
         val userPrompt = """
             Analise a palavra "$cleanWord" no idioma ${preset.displayNamePt} (${preset.bcp47Locale}), com explicações em $nativeLanguageCode para um falante nativo de Português do Brasil.
             Classe gramatical sugerida: ${posHint.ifBlank { "detectar" }}.
+            Diretriz fonética obrigatória para o idioma: $phoneticLangRule
             $contextInstruction
             Retorne JSON com estas chaves:
             {

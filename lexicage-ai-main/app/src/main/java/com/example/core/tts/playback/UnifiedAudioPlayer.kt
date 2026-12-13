@@ -12,6 +12,8 @@ import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.os.Build
+import com.example.core.tts.SpokenWordHighlight
+import com.example.core.tts.SpokenWordTiming
 import com.example.core.tts.TtsAudioOutput
 import com.example.data.diagnostics.AppErrorReporter
 import com.example.data.diagnostics.ErrorDomain
@@ -31,9 +33,36 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+internal fun estimateWordTimings(text: String, totalDurationMs: Long): List<SpokenWordTiming> {
+    if (text.isBlank() || totalDurationMs <= 0L) return emptyList()
+    val matches = Regex("[\\p{L}\\p{N}]+(?:['’\\-][\\p{L}\\p{N}]+)*").findAll(text).toList()
+    if (matches.isEmpty()) return emptyList()
+    val weights = matches.map { it.value.length.coerceAtLeast(1) }
+    val totalWeight = weights.sum().coerceAtLeast(1)
+    var cursorMs = 0L
+    return matches.mapIndexed { idx, match ->
+        val sliceMs = if (idx == matches.lastIndex) {
+            (totalDurationMs - cursorMs).coerceAtLeast(40L)
+        } else {
+            ((totalDurationMs * weights[idx]) / totalWeight).coerceAtLeast(40L)
+        }
+        val timing = SpokenWordTiming(
+            text = match.value,
+            startChar = match.range.first,
+            endChar = match.range.last + 1,
+            offsetMs = cursorMs,
+            durationMs = sliceMs
+        )
+        cursorMs = (cursorMs + sliceMs).coerceAtMost(totalDurationMs)
+        timing
+    }
+}
+
 interface AudioPlaybackAdapter {
     suspend fun playEncodedFile(file: File, playbackSpeed: Float, applyPlayerSpeed: Boolean)
     suspend fun playRawPcm(samples: FloatArray, sampleRate: Int)
+    fun currentPlaybackPositionMs(): Long = -1L
+    fun totalDurationMs(): Long = -1L
     fun stopImmediate()
     fun release()
 }
@@ -49,12 +78,14 @@ class UnifiedAudioPlayer(
     private val adapter: AudioPlaybackAdapter = AndroidAudioPlaybackAdapter(),
     private val onStopExternalEngines: () -> Unit = {},
     private val onQueueDrained: () -> Unit = {},
-    private val onPlaybackError: (Throwable) -> Unit = {}
+    private val onPlaybackError: (Throwable) -> Unit = {},
+    private val onWordHighlight: (SpokenWordHighlight?) -> Unit = {}
 ) {
     data class QueuedItem(
         val sequenceId: Long,
         val speed: Float,
         val synthesizer: suspend () -> TtsAudioOutput,
+        val spokenText: String = "",
         val onResolvedLayer: (String) -> Unit = {},
         val onError: (Throwable) -> Unit = {}
     )
@@ -64,7 +95,7 @@ class UnifiedAudioPlayer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var sessionJob: Job? = null
-    private var preparedChannel: Channel<Pair<TtsAudioOutput, Float>>? = null
+    private var preparedChannel: Channel<Triple<TtsAudioOutput, Float, String>>? = null
     private val pendingQueue = Channel<QueuedItem>(capacity = Channel.UNLIMITED)
     private val focusLock = Any()
     @Volatile
@@ -118,7 +149,7 @@ class UnifiedAudioPlayer(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun ensureSessionPipeline() {
         if (sessionJob?.isActive == true) return
-        val channel = Channel<Pair<TtsAudioOutput, Float>>(capacity = 2)
+        val channel = Channel<Triple<TtsAudioOutput, Float, String>>(capacity = 2)
         preparedChannel = channel
 
         sessionJob = scope.launch {
@@ -154,15 +185,48 @@ class UnifiedAudioPlayer(
                             is TtsAudioOutput.HandledBySystemTts -> output.providerTag
                         }
                     )
-                    channel.send(output to item.speed)
+                    channel.send(Triple(output, item.speed, item.spokenText))
                 }
             }
 
             try {
-                for ((output, speed) in channel) {
+                for ((output, speed, spokenText) in channel) {
                     if (!isActive) break
                     requestTransientAudioFocus()
                     registerNoisyReceiver()
+                    val highlightJob = if (spokenText.isNotBlank() && output !is TtsAudioOutput.HandledBySystemTts) {
+                        launch(Dispatchers.Default) {
+                            val startMs = System.currentTimeMillis()
+                            var fallbackTimings: List<SpokenWordTiming>? = null
+                            val knownTimings = (output as? TtsAudioOutput.EncodedFile)?.wordTimings.orEmpty()
+                            while (isActive) {
+                                val posMs = adapter.currentPlaybackPositionMs().takeIf { it >= 0L }
+                                    ?: (System.currentTimeMillis() - startMs)
+                                val timings = if (knownTimings.isNotEmpty()) {
+                                    knownTimings
+                                } else {
+                                    if (fallbackTimings == null) {
+                                        val estDur = adapter.totalDurationMs().takeIf { it > 0L }
+                                            ?: if (output is TtsAudioOutput.RawPcm && output.sampleRate > 0) {
+                                                ((output.samples.size * 1000L) / output.sampleRate).coerceAtLeast(300L)
+                                            } else {
+                                                (spokenText.length * 65L).coerceAtLeast(450L)
+                                            }
+                                        fallbackTimings = estimateWordTimings(spokenText, estDur)
+                                    }
+                                    fallbackTimings.orEmpty()
+                                }
+                                val match = timings.lastOrNull { posMs >= it.offsetMs }
+                                    ?: timings.firstOrNull()
+                                if (match != null) {
+                                    onWordHighlight(SpokenWordHighlight(spokenText, match.startChar, match.endChar))
+                                }
+                                delay(40L)
+                            }
+                        }
+                    } else {
+                        null
+                    }
                     try {
                         when (output) {
                             is TtsAudioOutput.EncodedFile -> {
@@ -190,6 +254,9 @@ class UnifiedAudioPlayer(
                             userMessage = t.message ?: "Falha na reprodução do áudio."
                         )
                         onPlaybackError(t)
+                    } finally {
+                        highlightJob?.cancel()
+                        onWordHighlight(null)
                     }
                     if (channel.isEmpty && pendingQueue.isEmpty) {
                         abandonAudioFocus()
@@ -221,6 +288,7 @@ class UnifiedAudioPlayer(
         preparedChannel = null
         adapter.stopImmediate()
         onStopExternalEngines()
+        onWordHighlight(null)
         abandonAudioFocus()
         onQueueDrained()
     }
@@ -277,6 +345,22 @@ class UnifiedAudioPlayer(
 internal class AndroidAudioPlaybackAdapter : AudioPlaybackAdapter {
     private val mediaPlayerRef = AtomicReference<MediaPlayer?>(null)
     private val audioTrackRef = AtomicReference<AudioTrack?>(null)
+
+    override fun currentPlaybackPositionMs(): Long {
+        mediaPlayerRef.get()?.let { mp ->
+            val pos = runCatching { if (mp.isPlaying) mp.currentPosition.toLong() else -1L }.getOrDefault(-1L)
+            if (pos >= 0L) return pos
+        }
+        return -1L
+    }
+
+    override fun totalDurationMs(): Long {
+        mediaPlayerRef.get()?.let { mp ->
+            val dur = runCatching { mp.duration.toLong() }.getOrDefault(-1L)
+            if (dur > 0L) return dur
+        }
+        return -1L
+    }
 
     override suspend fun playEncodedFile(file: File, playbackSpeed: Float, applyPlayerSpeed: Boolean) {
         val done = CompletableDeferred<Unit>()

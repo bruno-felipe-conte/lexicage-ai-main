@@ -293,6 +293,8 @@ fun VoiceBasicSettingsCardContent(
                         val subtitleLabel = when {
                             settings.mode == TtsMode.OFFLINE_ONLY ->
                                 "Offline (Piper / Android TTS) • ${VoiceCatalog.normalizeLocaleTag(activeStudyLocale)}"
+                            !hasProxy && settings.onlineProvider == OnlineTtsProvider.EDGE_FREE ->
+                                "Voz Neural Gratuita (Padrão) • ${VoiceCatalog.normalizeLocaleTag(activeStudyLocale)}"
                             !hasProxy && settings.onlineProvider != OnlineTtsProvider.GEMINI ->
                                 "Android TTS / Offline (sem proxy) • ${VoiceCatalog.normalizeLocaleTag(activeStudyLocale)}"
                             !hasProxy && settings.onlineProvider == OnlineTtsProvider.GEMINI ->

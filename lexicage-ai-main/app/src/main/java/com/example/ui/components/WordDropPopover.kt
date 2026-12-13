@@ -363,8 +363,9 @@ fun WordDropPopover(
                     }
                 }
 
-                // Pronúncia adaptada para Português do Brasil
+                // Pronúncia estruturada por idioma + leitura silabada PT-BR
                 val ptBrPron = loadedCard?.pronunciationPtBr.orEmpty()
+                val nativePron = loadedCard?.pronunciation.orEmpty().trim()
                 if (ptBrPron.isNotBlank()) {
                     Surface(
                         color = colors.accentSoft,
@@ -373,8 +374,8 @@ fun WordDropPopover(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = "Como falar (BR): $ptBrPron",
@@ -382,19 +383,33 @@ fun WordDropPopover(
                                 style = MaterialTheme.typography.chipLabel,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.accent,
-                                maxLines = 2,
+                                maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("word_drop_pronunciation_ptbr")
                             )
+                            if (nativePron.isNotBlank() &&
+                                !nativePron.equals(displayWord, ignoreCase = true) &&
+                                !nativePron.equals("/${displayWord.lowercase()}/", ignoreCase = true)
+                            ) {
+                                Text(
+                                    text = "Fonética / IPA: $nativePron",
+                                    fontFamily = LexiFonts.Mono,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("word_drop_pronunciation_native")
+                                )
+                            }
                             val tip = loadedCard?.articulationTipPtBr.orEmpty()
                             if (tip.isNotBlank()) {
                                 Text(
                                     text = "Dica de boca: $tip",
                                     fontFamily = LexiFonts.Ui,
                                     style = MaterialTheme.typography.labelMedium,
-                                    lineHeight = 16.sp,
+                                    lineHeight = 17.sp,
                                     color = colors.textSecondary,
-                                    maxLines = 2,
+                                    maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("word_drop_articulation_tip")
                                 )

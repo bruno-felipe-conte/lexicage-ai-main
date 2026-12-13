@@ -18,13 +18,14 @@ enum class OnlineTtsProvider(
     val displayName: String,
     val shortBadge: String
 ) {
+    EDGE_FREE("edge_free", "Voz Neural Gratuita", "Edge Neural HD"),
     GOOGLE_CLOUD("google_cloud", "Google Cloud TTS", "Chirp 3 HD / Neural2"),
     AZURE("azure", "Azure AI Speech", "Neural SSML"),
     GEMINI("gemini", "Gemini Native TTS", "2.5 Flash TTS");
 
     companion object {
         fun fromWireId(raw: String?): OnlineTtsProvider =
-            entries.firstOrNull { it.wireId.equals(raw?.trim(), ignoreCase = true) } ?: GOOGLE_CLOUD
+            entries.firstOrNull { it.wireId.equals(raw?.trim(), ignoreCase = true) } ?: EDGE_FREE
     }
 }
 
@@ -75,9 +76,25 @@ sealed class PiperInstallState {
 }
 
 @Immutable
+data class SpokenWordTiming(
+    val text: String,
+    val startChar: Int,
+    val endChar: Int,
+    val offsetMs: Long,
+    val durationMs: Long
+)
+
+@Immutable
+data class SpokenWordHighlight(
+    val spokenText: String,
+    val startChar: Int,
+    val endChar: Int
+)
+
+@Immutable
 data class TtsSettings(
     val mode: TtsMode = TtsMode.AUTO_HYBRID,
-    val onlineProvider: OnlineTtsProvider = OnlineTtsProvider.GOOGLE_CLOUD,
+    val onlineProvider: OnlineTtsProvider = OnlineTtsProvider.EDGE_FREE,
     val voiceId: String = "",
     val speed: Float = 1.0f,
     val geminiStylePrompt: String = "",
@@ -93,14 +110,15 @@ data class TtsState(
     val lastError: String? = null,
     val cacheSizeBytes: Long = 0L,
     val isPiperLoadedInRam: Boolean = false,
-    val piperStates: Map<String, PiperInstallState> = emptyMap()
+    val piperStates: Map<String, PiperInstallState> = emptyMap(),
+    val activeWordHighlight: SpokenWordHighlight? = null
 )
 
 data class TtsRequest(
     val text: String,
     val locale: String = "",
     val mode: TtsMode = TtsMode.AUTO_HYBRID,
-    val onlineProvider: OnlineTtsProvider = OnlineTtsProvider.GOOGLE_CLOUD,
+    val onlineProvider: OnlineTtsProvider = OnlineTtsProvider.EDGE_FREE,
     val voiceId: String = "",
     val speed: Float = 1.0f,
     val stylePrompt: String = ""
@@ -112,7 +130,8 @@ sealed class TtsAudioOutput {
         val mimeType: String,
         val applyPlayerSpeed: Boolean,
         val providerTag: String,
-        val fromCache: Boolean = false
+        val fromCache: Boolean = false,
+        val wordTimings: List<SpokenWordTiming> = emptyList()
     ) : TtsAudioOutput()
 
     data class RawPcm(
@@ -142,7 +161,41 @@ object VoiceCatalog {
         )
     }
 
-    val allVoices: List<TtsVoiceOption> = LanguageCatalog.allOnlineVoices.map { def ->
+    private val edgeFreeVoices: List<TtsVoiceOption> = listOf(
+        // 3 vozes padrão importadas do NexoMente (pt-BR)
+        TtsVoiceOption("pt-BR-FranciscaNeural", "Francisca Neural (Padrão)", "pt-BR", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("pt-BR-AntonioNeural", "Antonio Neural (Didático)", "pt-BR", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("pt-BR-ThalitaMultilingualNeural", "Thalita Neural (Dinâmica)", "pt-BR", OnlineTtsProvider.EDGE_FREE),
+        // Vozes neurais nativas verificadas para os 11 idiomas de estudo do app
+        TtsVoiceOption("it-IT-ElsaNeural", "Elsa Neural (Natural)", "it-IT", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("it-IT-DiegoNeural", "Diego Neural", "it-IT", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("it-IT-IsabellaNeural", "Isabella Neural", "it-IT", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("en-US-AvaNeural", "Ava Neural (Natural)", "en-US", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("en-US-AndrewNeural", "Andrew Neural", "en-US", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("en-US-EmmaNeural", "Emma Neural", "en-US", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("es-ES-ElviraNeural", "Elvira Neural (Natural)", "es-ES", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("es-ES-AlvaroNeural", "Alvaro Neural", "es-ES", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("es-ES-XimenaNeural", "Ximena Neural", "es-ES", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("fr-FR-YvetteNeural", "Yvette Neural (Natural)", "fr-FR", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("fr-FR-YvesNeural", "Yves Neural", "fr-FR", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("de-DE-TanjaNeural", "Tanja Neural (Natural)", "de-DE", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("de-DE-ChristophNeural", "Christoph Neural", "de-DE", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("ja-JP-NanamiNeural", "Nanami Neural (Natural)", "ja-JP", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("ja-JP-KeitaNeural", "Keita Neural", "ja-JP", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("pt-PT-RaquelNeural", "Raquel Neural (Natural)", "pt-PT", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("pt-PT-DuarteNeural", "Duarte Neural", "pt-PT", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("ru-RU-SvetlanaNeural", "Svetlana Neural (Natural)", "ru-RU", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("ru-RU-DmitryNeural", "Dmitry Neural", "ru-RU", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("zh-CN-XiaoxiaoNeural", "Xiaoxiao Neural (Natural)", "zh-CN", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("zh-CN-YunxiNeural", "Yunxi Neural", "zh-CN", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("zh-CN-XiaoyiNeural", "Xiaoyi Neural", "zh-CN", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("nb-NO-PernilleNeural", "Pernille Neural (Natural)", "nb-NO", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("nb-NO-FinnNeural", "Finn Neural", "nb-NO", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("th-TH-PremwadeeNeural", "Premwadee Neural (Natural)", "th-TH", OnlineTtsProvider.EDGE_FREE),
+        TtsVoiceOption("th-TH-NiwatNeural", "Niwat Neural", "th-TH", OnlineTtsProvider.EDGE_FREE)
+    )
+
+    val allVoices: List<TtsVoiceOption> = edgeFreeVoices + LanguageCatalog.allOnlineVoices.map { def ->
         TtsVoiceOption(
             id = def.id,
             label = def.label,
@@ -178,6 +231,9 @@ object VoiceCatalog {
 
     fun defaultVoiceId(provider: OnlineTtsProvider, locale: String): String =
         voicesFor(provider, locale).firstOrNull()?.id ?: when (provider) {
+            OnlineTtsProvider.EDGE_FREE ->
+                allVoices.firstOrNull { it.provider == OnlineTtsProvider.EDGE_FREE && it.locale == NativeLanguage.BCP47_CODE }?.id
+                    ?: "pt-BR-FranciscaNeural"
             OnlineTtsProvider.GOOGLE_CLOUD ->
                 allVoices.firstOrNull { it.provider == OnlineTtsProvider.GOOGLE_CLOUD && it.locale == NativeLanguage.BCP47_CODE }?.id.orEmpty()
             OnlineTtsProvider.AZURE ->

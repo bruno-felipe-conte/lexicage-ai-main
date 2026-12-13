@@ -84,7 +84,12 @@ class HybridTtsRouter(
         }
     )
 
-    internal val systemEngine: SystemTtsEngine = systemEngineOverride ?: SystemTtsEngine(appContext)
+    internal val systemEngine: SystemTtsEngine = systemEngineOverride ?: SystemTtsEngine(
+        context = appContext,
+        onWordHighlight = { highlight ->
+            _state.update { it.copy(activeWordHighlight = highlight) }
+        }
+    )
 
     private val audioPlayer: UnifiedAudioPlayer = UnifiedAudioPlayer(
         context = appContext,
@@ -99,7 +104,8 @@ class HybridTtsRouter(
                 it.copy(
                     isSpeaking = false,
                     activeLayer = TtsLayer.IDLE,
-                    cacheSizeBytes = diskCache.currentSizeBytes()
+                    cacheSizeBytes = diskCache.currentSizeBytes(),
+                    activeWordHighlight = null
                 )
             }
             if (!suppressPlaybackFinishedCallback) {
@@ -111,9 +117,13 @@ class HybridTtsRouter(
                 it.copy(
                     isSpeaking = false,
                     activeLayer = TtsLayer.IDLE,
-                    lastError = err.message ?: "Falha na síntese ou reprodução de áudio."
+                    lastError = err.message ?: "Falha na síntese ou reprodução de áudio.",
+                    activeWordHighlight = null
                 )
             }
+        },
+        onWordHighlight = { highlight ->
+            _state.update { it.copy(activeWordHighlight = highlight) }
         }
     )
 
@@ -222,6 +232,7 @@ class HybridTtsRouter(
                 sequenceId = sequenceCounter.incrementAndGet(),
                 speed = req.speed,
                 synthesizer = { synthesizeWithRouting(req, deferSystemPlayback = true) },
+                spokenText = sentence,
                 onResolvedLayer = { providerTag ->
                     _state.update { it.copy(activeProviderLabel = providerTag) }
                 }
@@ -257,6 +268,7 @@ class HybridTtsRouter(
             val applySpeed = (normalizedReq.onlineProvider == OnlineTtsProvider.GOOGLE_CLOUD &&
                 VoiceCatalog.isChirp3HdVoice(voiceId)) ||
                 normalizedReq.onlineProvider == OnlineTtsProvider.GEMINI
+            val cachedTimings = (onlineEngine as? OnlineTtsEngine)?.cachedWordTimingsFor(cacheKey).orEmpty()
             _state.update {
                 it.copy(
                     activeLayer = TtsLayer.CACHE,
@@ -273,7 +285,8 @@ class HybridTtsRouter(
                 },
                 applyPlayerSpeed = applySpeed,
                 providerTag = normalizedReq.onlineProvider.wireId,
-                fromCache = true
+                fromCache = true,
+                wordTimings = cachedTimings
             )
         }
 
@@ -399,6 +412,7 @@ class HybridTtsRouter(
 
     private fun isOnlineLayerConfigured(settings: TtsSettings, provider: OnlineTtsProvider): Boolean {
         if (hasOnlineEngineOverride) return true
+        if (provider == OnlineTtsProvider.EDGE_FREE) return true
         if (TtsSettingsRepository.normalizeProxyEndpoint(settings.proxyBaseUrl).isNotBlank()) return true
         if (provider == OnlineTtsProvider.GEMINI) {
             val storedKey = runCatching {
@@ -514,7 +528,7 @@ class HybridTtsRouter(
         } finally {
             suppressPlaybackFinishedCallback = false
         }
-        _state.update { it.copy(isSpeaking = false, activeLayer = TtsLayer.IDLE) }
+        _state.update { it.copy(isSpeaking = false, activeLayer = TtsLayer.IDLE, activeWordHighlight = null) }
     }
 
     fun destroy() {

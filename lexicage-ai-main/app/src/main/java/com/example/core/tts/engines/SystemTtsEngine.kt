@@ -5,6 +5,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.example.core.tts.SpeechFormatter
+import com.example.core.tts.SpokenWordHighlight
 import com.example.core.tts.TtsAudioOutput
 import com.example.core.tts.TtsLayer
 import com.example.core.tts.TtsRequest
@@ -39,7 +40,10 @@ class SystemTtsEngine(
     private val adapter: SystemTtsAdapter
 ) : TtsEngine {
 
-    constructor(context: Context) : this(AndroidSystemTtsAdapter(context))
+    constructor(
+        context: Context,
+        onWordHighlight: (SpokenWordHighlight?) -> Unit = {}
+    ) : this(AndroidSystemTtsAdapter(context, onWordHighlight))
 
     override val layer: TtsLayer = TtsLayer.SYSTEM_TTS
 
@@ -108,7 +112,10 @@ class SystemTtsEngine(
     }
 }
 
-internal class AndroidSystemTtsAdapter(context: Context) : SystemTtsAdapter {
+internal class AndroidSystemTtsAdapter(
+    context: Context,
+    private val onWordHighlight: (SpokenWordHighlight?) -> Unit = {}
+) : SystemTtsAdapter {
     private val appContext = context.applicationContext
     private val initMutex = Mutex()
 
@@ -119,16 +126,32 @@ internal class AndroidSystemTtsAdapter(context: Context) : SystemTtsAdapter {
     private var isInitialized: Boolean = false
 
     private val utteranceWaiters = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
+    private val utteranceTexts = ConcurrentHashMap<String, String>()
 
     private val utteranceListener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) = Unit
 
+        override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+            val text = utteranceId?.let { utteranceTexts[it] } ?: return
+            if (start in 0 until end && end <= text.length) {
+                onWordHighlight(SpokenWordHighlight(spokenText = text, startChar = start, endChar = end))
+            }
+        }
+
         override fun onDone(utteranceId: String?) {
-            utteranceId?.let { utteranceWaiters.remove(it)?.complete(true) }
+            utteranceId?.let {
+                utteranceTexts.remove(it)
+                onWordHighlight(null)
+                utteranceWaiters.remove(it)?.complete(true)
+            }
         }
 
         override fun onStop(utteranceId: String?, interrupted: Boolean) {
-            utteranceId?.let { utteranceWaiters.remove(it)?.complete(interrupted) }
+            utteranceId?.let {
+                utteranceTexts.remove(it)
+                onWordHighlight(null)
+                utteranceWaiters.remove(it)?.complete(interrupted)
+            }
         }
 
         @Deprecated("Deprecated in Java")
@@ -140,7 +163,11 @@ internal class AndroidSystemTtsAdapter(context: Context) : SystemTtsAdapter {
                 throwable = IllegalStateException("Falha na reprodução do TextToSpeech nativo (utterance=$utteranceId)."),
                 userMessage = "O sintetizador nativo do Android falhou ao reproduzir a frase."
             )
-            utteranceId?.let { utteranceWaiters.remove(it)?.complete(false) }
+            utteranceId?.let {
+                utteranceTexts.remove(it)
+                onWordHighlight(null)
+                utteranceWaiters.remove(it)?.complete(false)
+            }
         }
 
         override fun onError(utteranceId: String?, errorCode: Int) {
@@ -152,7 +179,11 @@ internal class AndroidSystemTtsAdapter(context: Context) : SystemTtsAdapter {
                 userMessage = "O sintetizador nativo do Android retornou erro ($errorCode).",
                 metadata = mapOf("errorCode" to errorCode.toString())
             )
-            utteranceId?.let { utteranceWaiters.remove(it)?.complete(false) }
+            utteranceId?.let {
+                utteranceTexts.remove(it)
+                onWordHighlight(null)
+                utteranceWaiters.remove(it)?.complete(false)
+            }
         }
     }
 
@@ -237,6 +268,7 @@ internal class AndroidSystemTtsAdapter(context: Context) : SystemTtsAdapter {
         val utteranceId = "lexicage_sys_${System.nanoTime()}"
         val done = CompletableDeferred<Boolean>()
         utteranceWaiters[utteranceId] = done
+        utteranceTexts[utteranceId] = text
 
         val status = try {
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
@@ -294,6 +326,9 @@ internal class AndroidSystemTtsAdapter(context: Context) : SystemTtsAdapter {
                 userMessage = "Erro aguardando reprodução no TextToSpeech nativo."
             )
             false
+        } finally {
+            utteranceTexts.remove(utteranceId)
+            onWordHighlight(null)
         }
     }
 

@@ -3,6 +3,7 @@ package com.example.core.tts.engines
 import com.example.core.tts.NetworkConnectivityChecker
 import com.example.core.tts.OnlineTtsProvider
 import com.example.core.tts.SpeechFormatter
+import com.example.core.tts.SpokenWordTiming
 import com.example.core.tts.TtsAudioOutput
 import com.example.core.tts.TtsDiskCache
 import com.example.core.tts.TtsLayer
@@ -26,6 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.WebSocket
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -51,6 +53,12 @@ class OnlineTtsEngine(
 
     override val layer: TtsLayer = TtsLayer.ONLINE
     private val inFlightCalls = ConcurrentHashMap.newKeySet<Call>()
+    private val inFlightWebSockets = ConcurrentHashMap.newKeySet<WebSocket>()
+    private val wordTimingsByCacheKey = ConcurrentHashMap<String, List<SpokenWordTiming>>()
+    private val edgeFreeClient by lazy { EdgeNeuralTtsClient(httpClient, inFlightWebSockets) }
+
+    internal fun cachedWordTimingsFor(cacheKey: String): List<SpokenWordTiming> =
+        wordTimingsByCacheKey[cacheKey].orEmpty()
 
     companion object {
         const val HTTP_TIMEOUT_MS = 4_500L
@@ -128,11 +136,34 @@ class OnlineTtsEngine(
                 mimeType = mimeFromExtension(hit.extension),
                 applyPlayerSpeed = applyPlayerSpeed,
                 providerTag = request.onlineProvider.wireId,
-                fromCache = true
+                fromCache = true,
+                wordTimings = wordTimingsByCacheKey[cacheKey].orEmpty()
             )
         }
 
         val proxyUrl = TtsSettingsRepository.normalizeProxyEndpoint(settings.proxyBaseUrl)
+        if (proxyUrl.isBlank() && request.onlineProvider == OnlineTtsProvider.EDGE_FREE) {
+            return withContext(Dispatchers.IO) {
+                val res = edgeFreeClient.synthesize(
+                    text = cleanText,
+                    voiceId = voiceId,
+                    locale = request.locale,
+                    speed = effectiveSpeed
+                )
+                val cachedFile = diskCache.putAtomic(cacheKey, "mp3", res.audioBytes)
+                if (res.wordTimings.isNotEmpty()) {
+                    wordTimingsByCacheKey[cacheKey] = res.wordTimings
+                }
+                TtsAudioOutput.EncodedFile(
+                    file = cachedFile,
+                    mimeType = res.mimeType,
+                    applyPlayerSpeed = false,
+                    providerTag = OnlineTtsProvider.EDGE_FREE.wireId,
+                    fromCache = false,
+                    wordTimings = res.wordTimings
+                )
+            }
+        }
         return withTimeout(HTTP_TIMEOUT_MS) {
             withContext(Dispatchers.IO) {
                 if (proxyUrl.isNotBlank()) {
@@ -470,6 +501,9 @@ class OnlineTtsEngine(
         val active = inFlightCalls.toList()
         inFlightCalls.clear()
         active.forEach { call -> runCatching { call.cancel() } }
+        val activeWs = inFlightWebSockets.toList()
+        inFlightWebSockets.clear()
+        activeWs.forEach { ws -> runCatching { ws.cancel() } }
     }
 
     override fun release() {
