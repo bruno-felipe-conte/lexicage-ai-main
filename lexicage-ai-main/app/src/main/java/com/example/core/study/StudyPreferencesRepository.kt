@@ -56,7 +56,7 @@ data class StudyPreferences(
     val manualCefrLevel: String = "AUTO",
     val conversationMode: ChatConversationMode = ChatConversationMode.FREE,
     val roleplayScenarioId: String = "",
-    val globalShowTranslations: Boolean = true
+    val globalShowTranslations: Boolean = false
 )
 
 /**
@@ -106,7 +106,7 @@ class StudyPreferencesRepository private constructor(private val appContext: Con
             manualCefrLevel = syncPrefs.getString(K_MANUAL_CEFR, "AUTO")?.takeIf { it.isNotBlank() } ?: "AUTO",
             conversationMode = parseEnum(syncPrefs.getString(K_CHAT_MODE, null), ChatConversationMode.FREE),
             roleplayScenarioId = syncPrefs.getString(K_ROLEPLAY_ID, "").orEmpty(),
-            globalShowTranslations = syncPrefs.getBoolean(K_GLOBAL_TRANSLATIONS, true)
+            globalShowTranslations = syncPrefs.getBoolean(K_GLOBAL_TRANSLATIONS, false)
         )
     }
 

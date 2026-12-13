@@ -67,6 +67,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
@@ -251,8 +252,54 @@ internal fun resolveMessageWordSpans(
     return spans.sortedBy { it.start }
 }
 
+private val SENTENCE_SPLIT_REGEX = Regex("(?<=[.!?…])\\s+")
+
+/**
+ * Divide texto original e tradução em pares individuais por frase para expansão sob toque.
+ * Preserva alinhamento por parágrafo quando possível e aplica fallback seguro se a contagem divergir.
+ */
+internal fun buildSentenceTranslationPairs(
+    originalText: String,
+    translationText: String?
+): List<Pair<String, String?>> {
+    val paragraphPairs = buildBilingualMirrorBlocks(originalText, translationText)
+    if (paragraphPairs.isEmpty()) return emptyList()
+    val result = mutableListOf<Pair<String, String?>>()
+    for ((origPara, transPara) in paragraphPairs) {
+        val origSentences = origPara.trim()
+            .split(SENTENCE_SPLIT_REGEX)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (origSentences.isEmpty()) continue
+        val transSentences = transPara?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.split(SENTENCE_SPLIT_REGEX)
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        if (transSentences.isEmpty()) {
+            origSentences.forEach { result.add(it to null) }
+        } else if (transSentences.size <= origSentences.size) {
+            origSentences.forEachIndexed { idx, sent ->
+                result.add(sent to transSentences.getOrNull(idx))
+            }
+        } else {
+            origSentences.forEachIndexed { idx, sent ->
+                val paired = if (idx < origSentences.lastIndex) {
+                    transSentences[idx]
+                } else {
+                    transSentences.drop(idx).joinToString(" ")
+                }
+                result.add(sent to paired)
+            }
+        }
+    }
+    return result
+}
+
 enum class TutorTab {
     TIP,
+    VOCABULARY,
     GLOSSARY
 }
 
@@ -371,11 +418,11 @@ internal fun ChatMessageList(
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp + bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(
+        itemsIndexed(
             items = messages,
-            key = { replyKeyAliases[it.id] ?: it.id },
-            contentType = { it.sender }
-        ) { msg ->
+            key = { _, msg -> replyKeyAliases[msg.id] ?: msg.id },
+            contentType = { _, msg -> msg.sender }
+        ) { msgIndex, msg ->
             val isAi = msg.sender == MessageSender.AI
             Row(
                 modifier = Modifier
@@ -457,7 +504,8 @@ internal fun ChatMessageList(
                         },
                         canEditAndResubmit = msg.id == lastUserMessageId && !isGenerating,
                         suppressInlineCorrection = studyPrefs.correctionRigor == CorrectionRigor.END_ONLY ||
-                            studyPrefs.correctionRigor == CorrectionRigor.NONE,
+                            studyPrefs.correctionRigor == CorrectionRigor.NONE ||
+                            (messages.getOrNull(msgIndex + 1)?.takeIf { it.sender == MessageSender.AI }?.correctedText?.isNotBlank() == true),
                         onCreateCorrectionCard = { wrong, fixed ->
                             onCreateCorrectionCard(wrong, fixed)
                             correctionCardCreatedToast = true
@@ -922,11 +970,12 @@ private fun AiMessageBubble(
             Spacer(modifier = Modifier.height(4.dp))
         }
 
-        // Barra discreta de revelação progressiva (Dica & Glossário; tradução agora é espelho nativo no balão)
-        Row(
+        // Barra discreta de revelação progressiva: Dicas · Vocabulário · Glossário (todos oclusos por padrão)
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             TutorDisclosurePill(
                 label = I18n.t("tab_tip", currentLanguage),
@@ -935,6 +984,18 @@ private fun AiMessageBubble(
                 theme = theme,
                 testTag = "tutor_tab_tip_${msg.id}",
                 onClick = { onSelectTab(TutorTab.TIP) }
+            )
+            TutorDisclosurePill(
+                label = if (msg.suggestedVocabulary.isNotEmpty()) {
+                    "${chatText("tab_vocabulary", "Vocabulário")} (${msg.suggestedVocabulary.size})"
+                } else {
+                    chatText("tab_vocabulary", "Vocabulário")
+                },
+                icon = Icons.Filled.AutoStories,
+                isSelected = activeTab == TutorTab.VOCABULARY,
+                theme = theme,
+                testTag = "tutor_tab_vocab_${msg.id}",
+                onClick = { onSelectTab(TutorTab.VOCABULARY) }
             )
             TutorDisclosurePill(
                 label = if (msg.bonusWords.isNotEmpty()) {
@@ -981,6 +1042,49 @@ private fun AiMessageBubble(
                             fontFamily = uiFont,
                             modifier = Modifier.testTag("tutor_panel_tip_${msg.id}")
                         )
+                    }
+                    TutorTab.VOCABULARY -> {
+                        Column(modifier = Modifier.testTag("tutor_panel_vocab_${msg.id}")) {
+                            if (msg.suggestedVocabulary.isEmpty()) {
+                                Text(
+                                    text = chatText("no_suggested_vocab_turn", "Nenhuma palavra sugerida neste turno."),
+                                    style = MaterialTheme.typography.chipLabel,
+                                    color = colors.textSecondary,
+                                    fontFamily = uiFont
+                                )
+                            } else {
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    msg.suggestedVocabulary.forEach { vocabWord ->
+                                        Surface(
+                                            modifier = Modifier
+                                                .heightIn(min = tokens.touchTargetMin)
+                                                .bouncingClickable { onSpeakText(vocabWord) }
+                                                .testTag("vocab_chip_$vocabWord"),
+                                            shape = MaterialTheme.shapes.extraSmall,
+                                            color = colors.accentSoft,
+                                            border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.35f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = vocabWord,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = colors.accent,
+                                                    fontFamily = uiFont
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     TutorTab.GLOSSARY -> {
                         Column(modifier = Modifier.testTag("tutor_panel_glossary_${msg.id}")) {
@@ -1163,18 +1267,6 @@ private fun AiMessageFooterActions(
                         .heightIn(min = tokens.touchTargetMin)
                         .testTag("ai_shadowing_btn_${msg.id}")
                 )
-                if (!msg.replyTranslation.isNullOrBlank()) {
-                    DropdownMenuItem(
-                        text = { Text(if (isTranslationVisible) "Ocultar tradução" else "Mostrar tradução") },
-                        onClick = {
-                            showAiOverflow = false
-                            onToggleTranslation()
-                        },
-                        modifier = Modifier
-                            .heightIn(min = tokens.touchTargetMin)
-                            .testTag("ai_toggle_translation_${msg.id}")
-                    )
-                }
             }
         }
     }
@@ -1933,11 +2025,12 @@ private fun AiMessageTextContent(
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
     val blocks = remember(message.text, message.replyTranslation) {
-        buildBilingualMirrorBlocks(
+        buildSentenceTranslationPairs(
             originalText = message.text,
             translationText = message.replyTranslation
         )
     }
+    val hasReformulation = message.correctedText.isNotBlank()
 
     Column(
         modifier = Modifier
@@ -1946,6 +2039,50 @@ private fun AiMessageTextContent(
             .testTag("message_content_pager_${message.id}"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (hasReformulation) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(tokens.radiusSmall))
+                    .background(colors.accentSoft.copy(alpha = 0.45f))
+                    .then(
+                        if (includeWordLinks) {
+                            Modifier.clickable { onToggleParagraphTranslation(-1) }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .testTag("ai_reformulation_toggle_${message.id}"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(18.dp)
+                        .clip(CircleShape)
+                        .background(colors.accent)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = message.correctedText,
+                    style = MaterialTheme.typography.chatBody,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 22.sp,
+                    color = colors.textPrimary,
+                    fontFamily = readingFont,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("ai_reformulation_text_${message.id}")
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.border.copy(alpha = 0.45f))
+            )
+        }
         blocks.forEachIndexed { index, (origBlock, transBlock) ->
             val wordSpans = remember(origBlock, message.bonusWords, includeWordLinks) {
                 if (includeWordLinks) resolveMessageWordSpans(origBlock, message.bonusWords) else emptyList()
@@ -1971,27 +2108,27 @@ private fun AiMessageTextContent(
                                     start = span.start,
                                     end = span.endExclusive
                                 )
-                            }
-                            addLink(
-                                clickable = LinkAnnotation.Clickable(
-                                    tag = "WORD_${index}_${span.start}",
-                                    linkInteractionListener = {
-                                        val box = runCatching {
-                                            blockLayoutHolder.layout?.getBoundingBox(span.start)
-                                        }.getOrNull()
-                                        val anchorInRoot = if (box != null && blockLayoutHolder.coords?.isAttached == true) {
-                                            blockLayoutHolder.coords?.localToRoot(Offset(box.center.x, box.top))
-                                        } else {
-                                            blockLayoutHolder.coords?.takeIf { it.isAttached }?.let { c ->
-                                                c.localToRoot(Offset(c.size.width * 0.5f, 0f))
+                                addLink(
+                                    clickable = LinkAnnotation.Clickable(
+                                        tag = "WORD_${index}_${span.start}",
+                                        linkInteractionListener = {
+                                            val box = runCatching {
+                                                blockLayoutHolder.layout?.getBoundingBox(span.start)
+                                            }.getOrNull()
+                                            val anchorInRoot = if (box != null && blockLayoutHolder.coords?.isAttached == true) {
+                                                blockLayoutHolder.coords?.localToRoot(Offset(box.center.x, box.top))
+                                            } else {
+                                                blockLayoutHolder.coords?.takeIf { it.isAttached }?.let { c ->
+                                                    c.localToRoot(Offset(c.size.width * 0.5f, 0f))
+                                                }
                                             }
+                                            onWordClick(span.word, span.matchedBonus, anchorInRoot)
                                         }
-                                        onWordClick(span.word, span.matchedBonus, anchorInRoot)
-                                    }
-                                ),
-                                start = span.start,
-                                end = span.endExclusive
-                            )
+                                    ),
+                                    start = span.start,
+                                    end = span.endExclusive
+                                )
+                            }
                         }
                     }
                 }
