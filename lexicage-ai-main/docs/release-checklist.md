@@ -4,13 +4,13 @@
 > **Versão SemVer:** `2.8.0` (`versionCode = 280`)  
 > **Tag Base de Fechamento:** `e65-fechada` (`f517268`, consolidando `e56-fechada`..`e65-fechada` desde `v2.7.0` / `e55-fechada`)  
 > **Versão do Banco Room:** `v18` (migrations aditivas `MIGRATION_15_16`, `MIGRATION_16_17` e `MIGRATION_17_18`, schemas `16.json`, `17.json` e `18.json` exportados e validados)
-> **Estado Fase 6:** `127` suítes / `638/638` testes aprovados, `assembleDebug` (`76.668.378` B), App Startup + módulo `:baselineprofile` configurados (`baseline-prof.txt` aguardando aparelho/emulador API 28+).
+> **Estado Fase 6:** `127` suítes / `638/638` testes aprovados, `assembleDebug` (`76.668.378` B), lint de design estendido `0/0`, App Startup + `baseline-prof.txt` (`21.886` regras) gerado no emulador `Medium_Phone_API_37.0` (`TotalTime` frio médio debug: `4884 ms`).
 
 ---
 
 ## 1. Critérios de Pré-Voo (Go / No-Go)
 
-- [x] **Design System Linter (`scripts/check_design.sh`):** `Violações atuais: 0 (baseline: 0)`, `EXIT: 0`.
+- [x] **Design System Linter estendido (`scripts/check_design.sh`):** `Violações atuais: 0 (baseline: 0)`, `EXIT: 0` (inclui `RoundedCornerShape(N.dp)` e `Color.White/Black`).
 - [x] **Mapa de Conexões (`scripts/verificar-mapa.js`):** `OK: 46 nós e 59 conexões verificadas em docs/MAPA.md e docs/mapa.json.`, `EXIT: 0`.
 - [x] **Testes Backend Python (`scripts/test_server_tts.py`):**
   - `python3 -m unittest scripts/test_server_tts.py -v` → **`17/17` OK** (`0.053s`).
@@ -70,7 +70,7 @@ Itens que **dependem do usuário** (não automatizáveis pelo código):
   (provedores de IA BYOK, TTS, conectores); *Dados de uso/Diagnóstico* — opcional (Clarity opt-in); sem anúncios;
   dados cifrados em trânsito; usuário pode solicitar exclusão (botão "Apagar todos os dados").
 - [x] **Botão "Reportar resposta" (Fase 6):** implementado na bolha do tutor (`ai_report_button_<msgId>`) e em Ajustes › Dados › Registro de problemas (`data_reported_replies_row`). Falta apenas marcar a declaração correspondente na Play Console.
-- [ ] **Baseline Profile (`D4`, Fase 6):** infraestrutura (`androidx.startup`, `profileinstaller`, módulo `:baselineprofile`) pronta e compilando; falta gerar `app/src/main/baseline-prof.txt` via `./gradlew :app:generateBaselineProfile` em emulador/aparelho API 28+.
+- [x] **Baseline Profile (`D4`, Fase 6):** infraestrutura (`androidx.startup`, `profileinstaller`, módulo `:baselineprofile`) pronta e perfis gerados no emulador `Medium_Phone_API_37.0` em `app/src/release/generated/baselineProfiles/baseline-prof.txt` e `startup-prof.txt` (`21.886` regras; startup frio médio debug medido em `4884 ms`).
 - [ ] **Assets de loja**: ícone 512×512, feature graphic 1024×500, ≥ 2 screenshots por formato (telefone e tablet 7"/10").
 - [ ] **Classificação IARC** e **público-alvo** (13+ por IA generativa).
 - [ ] **Teste em ≥ 2 aparelhos reais** (1 ARMv8.0 4 GB + 1 ARMv9 8 GB): splash/tema (A2/A3), onboarding (N1),
