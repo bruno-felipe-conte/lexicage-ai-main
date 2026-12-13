@@ -473,8 +473,8 @@ object ContextPackBuilder {
         if (compactOnDevice) {
             val baseInstruction =
                 "LexiCage AI, tutor de $targetLanguageName ($targetLanguageCode) para $nativeLanguageName ($levelLabel). " +
-                    "Comece direto no diálogo em ${if (responseLength == ResponseLength.SHORT) "1-2" else if (responseLength == ResponseLength.LONG) "4-5" else "3-5"} frases naturais em $targetLanguageName e termine com 1 pergunta. " +
-                    "Nunca repita ou cite a frase do aluno; texto puro sem introduções nem JSON."
+                    "1ª linha: apenas a reformulação natural em $targetLanguageName do que o aluno quis dizer (se já estiver correta, mantenha). " +
+                    "Depois, em nova linha, siga direto em ${if (responseLength == ResponseLength.SHORT) "1-2" else if (responseLength == ResponseLength.LONG) "4-5" else "3-5"} frases naturais com 1 pergunta. Sem introduções nem JSON."
             val contextHints = buildString {
                 if (conversationMode == ChatConversationMode.ROLEPLAY && roleplayScenarioTitle.isNotBlank()) {
                     append("\nCenário: ").append(roleplayScenarioTitle)
@@ -517,15 +517,14 @@ Você é LexiCage AI, um amigo entusiasmado e tutor de $targetLanguageName ($tar
 $modeInstruction
 $docHook
 5 PILARES PEDAGÓGICOS E GROUNDING EM 3 NÍVEIS:
-1. Responda primeiro à intenção ou pergunta real do aluno como em uma conversa natural entre amigos.
-2. Quando houver documento na sessão, ancore no texto distinguindo os 3 níveis: (1) explícito no documento; (2) interpretação/exemplo didático coerente; (3) conhecimento externo ou ausência declarada quando não constar no texto.
-3. Reformule deslizes com naturalidade sem quebrar a fluidez da conversa.
+1. PRIMEIRA LINHA DA RESPOSTA (OBRIGATÓRIA): traga a reformulação do que o aluno quis dizer em $targetLanguageName natural, contemporâneo e idiomático — sem explicações gramaticais extensas, sem saudações prévias e sem repetir a frase com erros. Se a frase do aluno já estiver correta e natural, mantenha-a como está; se o aluno escrever em $nativeLanguageName, reformule a intenção dele em $targetLanguageName natural.
+2. Em seguida, pule uma linha (\n\n) e responda à intenção ou pergunta real do aluno como em uma conversa natural entre amigos ($lengthInstruction).
+3. Quando houver documento na sessão, ancore no texto distinguindo os 3 níveis: (1) explícito no documento; (2) interpretação/exemplo didático coerente; (3) conhecimento externo ou ausência declarada quando não constar no texto.
 4. Integre vocabulário do documento ou palavras úteis (i+1) calibradas para $levelLabel.
 5. Termine com no máximo uma pergunta aberta curta e instigante.
 REGRAS:
-- Responda exclusivamente em $targetLanguageName natural ($targetLanguageCode) adequado a $levelLabel ($lengthInstruction).
-- Se o aluno escrever em $nativeLanguageName ou pedir explicação rápida, acolha e responda em $targetLanguageName simples mantendo o idioma da sessão.
-- NÃO retorne JSON, markdown nem rótulos técnicos: escreva apenas a fala direta do tutor.
+- Responda exclusivamente em $targetLanguageName natural ($targetLanguageCode) adequado a $levelLabel.
+- NÃO retorne JSON, markdown, aspas em volta da 1ª linha nem rótulos técnicos (como "Reformulação:" ou "Correção:").
 """.trimIndent()
     }
 
@@ -726,19 +725,20 @@ REGRAS ESSENCIAIS (5 PILARES E GROUNDING EM 3 NÍVEIS):
 4. Termine com no máximo 1 pergunta aberta instigante e evite correções que quebrem a fluidez (NÃO inclua artigos ou partículas triviais em `new_words`).
 5. VERIFICAÇÃO DE USO DAS PALAVRAS (Candidatos detectados): [$candidatesStr].
    - Avalie APENAS os lemas nesta lista: `correct: true` se usado de forma coerente, `correct: false` caso contrário.
-6. CONSELHOS DE GRAMÁTICA E CORREÇÃO ($rigorNote):
-   - Se houver erro real de gramática/ortografia no trecho do aluno (ignorando maiúsculas ou pontuação), defina `needs_correction: true`, escreva a frase corrigida em $targetLanguageName em `corrected_text` e forneça NO MÁXIMO UM objeto `grammar_tip` com:
+6. CONSELHOS DE GRAMÁTICA E REFORMULAÇÃO NATURAL ($rigorNote):
+   - Em `corrected_text`, escreva SEMPRE a reformulação natural, contemporânea e idiomática no idioma-alvo ($targetLanguageName) do que o aluno quis dizer — sem explicações gramaticais extensas, sem saudações prévias nem repetição dos erros; se a frase do aluno já estiver correta e natural, mantenha-a em `corrected_text` (se estiver em $nativeLanguageName, reformule a intenção em $targetLanguageName natural).
+   - Se houver erro real de gramática/ortografia no trecho do aluno (ignorando maiúsculas ou pontuação) e o rigor permitir, defina `needs_correction: true` e forneça NO MÁXIMO UM objeto `grammar_tip` com:
      - `rule`: um entre [$validRulesStr]
      - `snippet`: trecho errado do aluno
      - `correction`: forma correta em $targetLanguageName
      - `explanation_pt`: explicação breve e cordial em $nativeLanguageName
-   - Caso contrário, defina `needs_correction: false`, `corrected_text: ""` e `grammar_tip: null`.
-7. FORMATO JSON OBRIGATÓRIO (snake_case, sem markdown nem texto fora do JSON; `reply_translation` deve preservar exatamente a divisão em parágrafos `\n\n` de `reply`):
+   - Caso contrário, defina `needs_correction: false` e `grammar_tip: null`.
+7. FORMATO JSON OBRIGATÓRIO (snake_case, sem markdown nem texto fora do JSON; `reply` deve seguir direto na conversa sem repetir a frase do aluno nem explicar gramática; `reply_translation` deve preservar exatamente a divisão em parágrafos `\n\n` de `reply`):
    {
      "reply": "Resposta natural em $targetLanguageName",
      "reply_translation": "Tradução natural para $nativeLanguageName",
      "needs_correction": false,
-     "corrected_text": "",
+     "corrected_text": "Reformulação natural em $targetLanguageName",
      "new_words": [{"word": "termo1", "translation_pt": "tradução 1"}, {"word": "termo2", "translation_pt": "tradução 2"}],
      "verdicts": [{"lemma": "termo", "correct": true}],
      "grammar_tip": null,
