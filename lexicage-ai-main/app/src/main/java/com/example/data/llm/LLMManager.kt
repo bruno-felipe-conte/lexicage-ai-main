@@ -33,13 +33,17 @@ import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-class LLMManager(private val context: Context? = null) {
+class LLMManager(
+    private val context: Context? = null,
+    httpClientOverride: OkHttpClient? = null,
+    private val isOnlineOverride: (() -> Boolean)? = null
+) {
 
     init {
         context?.let { bindContext(it) }
     }
 
-    private val client = OkHttpClient.Builder()
+    private val client = httpClientOverride ?: OkHttpClient.Builder()
         // ADR 0058 (P12): provedor fora do ar falha rápido; o 1º chunk SSE tem guarda própria de 8s.
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(25L, TimeUnit.SECONDS)
@@ -94,7 +98,7 @@ class LLMManager(private val context: Context? = null) {
                 LlmBackend.ID_OLLAMA to OllamaLlmBackend(ollamaClient),
                 LlmBackend.ID_NATIVE to NativeOnDeviceLlmBackend { boundAppContext ?: context }
             ),
-            isOnlineProvider = ::isNetworkAvailable
+            isOnlineProvider = { isOnlineOverride?.invoke() ?: isNetworkAvailable() }
         )
     }
 
@@ -1054,13 +1058,39 @@ class LLMManager(private val context: Context? = null) {
             system = contextPack.systemInstruction,
             turns = normalizedTurns,
             temperature = 0.6,
-            maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) 700 else LlmModelDefaults.CLOUD_MIN_MAX_TOKENS,
+            maxTokens = if (effectiveConfig.provider == LLMProvider.NATIVE) {
+                nativePhase1MaxTokens(contextPack.responseLength).coerceAtLeast(256)
+            } else {
+                LlmModelDefaults.CLOUD_MIN_MAX_TOKENS
+            },
             json = true,
             schema = ContextPackBuilder.buildTutorTurnJsonSchema(),
+            thinkingBudget = PHASE1_THINKING_BUDGET,
             cloudMaxTokens = LlmModelDefaults.CLOUD_MIN_MAX_TOKENS
         )
 
-        when (val res = fallbackChain.run(req, effectiveConfig, order, tutorTimeoutFor(effectiveConfig.provider))) {
+        val timeoutMs = tutorTimeoutFor(effectiveConfig.provider)
+        val res = if (onStreamingChunk != null && effectiveConfig.provider == LLMProvider.GEMINI) {
+            var lastEmittedReply = ""
+            fallbackChain.runStream(
+                req = req,
+                cfg = effectiveConfig,
+                order = order,
+                timeoutMs = timeoutMs,
+                onAccumulatedText = { accumulatedRaw ->
+                    val partial = extractPartialJsonReplyText(accumulatedRaw) ?: return@runStream
+                    val cleaned = MarkdownLite.strip(partial).trimStart()
+                    if (cleaned.length > lastEmittedReply.length) {
+                        lastEmittedReply = cleaned
+                        onStreamingChunk(cleaned)
+                    }
+                }
+            )
+        } else {
+            fallbackChain.run(req, effectiveConfig, order, timeoutMs)
+        }
+
+        when (res) {
             is LlmResult.Ok -> {
                 val parsed = TutorTurnParser.parse(res.text, contextPack.candidateLemmasToJudge, userMessage)
                 parsed to res.label
@@ -2069,6 +2099,50 @@ class LLMManager(private val context: Context? = null) {
                 com.example.core.study.ResponseLength.MEDIUM -> 220
                 com.example.core.study.ResponseLength.LONG -> 400
             }
+
+        private val REPLY_TEXT_KEY_REGEX = Regex(""""(?:reply|reply_text|replyText)"\s*:\s*"""")
+
+        /**
+         * Extrai progressivamente o valor string de `"replyText"` de um JSON estruturado em streaming,
+         * decodificando escapes JSON comuns para exibição imediata sem vazar chaves nem sintaxe JSON.
+         */
+        internal fun extractPartialJsonReplyText(raw: String): String? {
+            val match = REPLY_TEXT_KEY_REGEX.find(raw) ?: return null
+            var i = match.range.last + 1
+            val out = StringBuilder()
+            while (i < raw.length) {
+                val c = raw[i]
+                when {
+                    c == '"' -> return out.toString()
+                    c == '\\' -> {
+                        if (i + 1 >= raw.length) break
+                        when (val esc = raw[i + 1]) {
+                            '"' -> out.append('"')
+                            '\\' -> out.append('\\')
+                            '/' -> out.append('/')
+                            'n' -> out.append('\n')
+                            'r' -> out.append('\r')
+                            't' -> out.append('\t')
+                            'b' -> out.append('\b')
+                            'f' -> out.append('\u000C')
+                            'u' -> {
+                                if (i + 5 >= raw.length) return out.toString()
+                                val hex = raw.substring(i + 2, i + 6)
+                                hex.toIntOrNull(16)?.let { out.append(it.toChar()) }
+                                i += 4
+                            }
+                            else -> out.append(esc)
+                        }
+                        i += 2
+                    }
+                    else -> {
+                        out.append(c)
+                        i++
+                    }
+                }
+            }
+            return out.toString()
+        }
 
         fun buildLocalHeuristicTitle(
             userMessage: String,

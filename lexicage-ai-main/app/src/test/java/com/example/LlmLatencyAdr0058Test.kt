@@ -213,4 +213,70 @@ class LlmLatencyAdr0058Test {
         assertFalse(NativeLlmModelSpec.isRecommendedGgufQuantization(null))
         assertTrue(NativeLlmModelSpec.GGUF_QUANTIZATION_HINT.contains("Q4_K_M"))
     }
+
+    @Test
+    fun extractPartialJsonReplyText_decodesProgressivelyWithoutLeakingJsonSyntax() {
+        org.junit.Assert.assertNull(LLMManager.extractPartialJsonReplyText("""{"corrected_text":"ok","rep"""))
+        assertEquals(
+            "Ciao! Come stai?",
+            LLMManager.extractPartialJsonReplyText("""{"reply":"Ciao! Come stai?""")
+        )
+        assertEquals(
+            "Prima riga\n\"Seconda\" café",
+            LLMManager.extractPartialJsonReplyText("""{"corrected_text":"","reply_text":"Prima riga\n\"Seconda\" caf\u00e9","needs_correction":false}""")
+        )
+    }
+
+    @Test
+    fun singlePhaseTutorTurn_usesZeroThinkingBudget_andStreamsPartialReplyOnGemini() = runBlocking {
+        val capturedBodies = mutableListOf<String>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                val buffer = Buffer()
+                chain.request().body?.writeTo(buffer)
+                capturedBodies.add(buffer.readUtf8())
+                val sse = buildString {
+                    append("""data: {"candidates":[{"content":{"parts":[{"text":"{\"corrected_text\":\"\",\"reply\":\"Ciao "}]}}]}""").append("\n\n")
+                    append("""data: {"candidates":[{"content":{"parts":[{"text":"Marco!\",\"needs_correction\":false}"}]}}]}""").append("\n\n")
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("Content-Type", "text/event-stream")
+                    .body(sse.toResponseBody("text/event-stream".toMediaType()))
+                    .build()
+            })
+            .build()
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val manager = LLMManager(context = app, httpClientOverride = client, isOnlineOverride = { true })
+        val pack = ContextPackBuilder.build(
+            learnedWordsGlobal = emptyList(),
+            chatDocumentLemmas = emptyList(),
+            candidateLemmasDetected = emptyList(),
+            frequentErrors = emptyList(),
+            rollingSummary = "",
+            recentHistory = emptyList(),
+            targetLanguage = "it-IT",
+            responseLength = ResponseLength.SHORT
+        )
+        val emitted = mutableListOf<String>()
+        val (turn, _) = manager.generateTutorTurn(
+            userMessage = "Ciao!",
+            contextPack = pack,
+            config = LLMConfig(
+                provider = LLMProvider.GEMINI,
+                geminiApiKey = "AIzaTestKey123",
+                geminiSelectedModel = "gemini-2.5-flash",
+                twoPhaseStreamingEnabled = false
+            ),
+            onStreamingChunk = { emitted.add(it) }
+        )
+
+        assertEquals("Ciao Marco!", turn.replyText)
+        assertTrue("Gemini 1 fase deve limitar thinkingBudget=0", capturedBodies.first().contains("\"thinkingBudget\":0"))
+        assertTrue("Streaming 1 fase deve emitir chunks de replyText (${emitted})", emitted.isNotEmpty())
+        assertFalse("Chunks não podem vazar sintaxe JSON", emitted.any { it.contains("correctedText") || it.contains("{") })
+    }
 }

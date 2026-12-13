@@ -803,7 +803,8 @@ class ChatRepository(
         onContextReady?.invoke()
 
         // 4. Fluxo desacoplado em 2 fases (I-04): Fase 1 imediata + Fase 2 assíncrona no Cloud / SKIPPED no NATIVE
-        if (config.twoPhaseStreamingEnabled && onStreamingChunk != null) {
+        // No modo NATIVE (GGUF on-device), manter Fase 1 conversacional evita gerar JSON monolítico lento em CPU mobile.
+        if ((config.twoPhaseStreamingEnabled || config.provider == LLMProvider.NATIVE) && onStreamingChunk != null) {
             suspend fun runPhase1(pack: ContextPack): Pair<String, String> =
                 llmManager.generateConversationReplyPhase1(
                     userMessage = texto,
