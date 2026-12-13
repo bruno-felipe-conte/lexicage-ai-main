@@ -64,6 +64,7 @@ object UiPreferencesRepository {
     private const val KEY_TETRIS_BG_STYLE = "tetris_bg_style"
     private const val KEY_TETRIS_FADE_ENABLED = "tetris_fade_enabled"
     private const val KEY_TETRIS_LIQUID_GRAVITY_ENABLED = "tetris_liquid_gravity_enabled"
+    private const val KEY_AUDIO_WORD_HIGHLIGHT_ENABLED = "audio_word_highlight_enabled"
     private const val KEY_WRITING_MODE_TIP_DISMISSED = "writing_mode_tip_dismissed"
     private const val KEY_WRITING_MODE_TIP_LAST_DAY = "writing_mode_tip_last_day"
 
@@ -188,6 +189,22 @@ object UiPreferencesRepository {
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putBoolean(KEY_TETRIS_LIQUID_GRAVITY_ENABLED, enabled)
+                .apply()
+        }
+    }
+
+    fun loadAudioWordHighlightEnabled(context: Context): Boolean = runCatching {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUDIO_WORD_HIGHLIGHT_ENABLED, true)
+    }.getOrDefault(true)
+
+    fun saveAudioWordHighlightEnabled(context: Context, enabled: Boolean) {
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_AUDIO_WORD_HIGHLIGHT_ENABLED, enabled)
                 .apply()
         }
     }

@@ -535,6 +535,8 @@ fun LexiCageApp(
 
     val isListening by speechManager.isListening.collectAsState()
     val speechRate by speechManager.speechRate.collectAsState()
+    val activeWordHighlight by speechManager.activeWordHighlight.collectAsStateWithLifecycle()
+    val audioWordHighlightEnabled by viewModel.audioWordHighlightEnabled.collectAsStateWithLifecycle()
     val studyPreferences by viewModel.studyPreferencesState.collectAsStateWithLifecycle()
     val vmFsrsInitialFilterOverride by viewModel.fsrsInitialFilterOverride.collectAsStateWithLifecycle()
     val vmFsrsInitialCardIdOverride by viewModel.fsrsInitialCardIdOverride.collectAsStateWithLifecycle()
@@ -1062,6 +1064,15 @@ fun LexiCageApp(
                                 mode = topBarMode,
                                 contextTitle = topBarContextTitle,
                                 onOpenDrawer = topBarOpenDrawer,
+                                onNavigateBack = if (activeDestination == AppDestination.VOCE) {
+                                    {
+                                        settingsRoute = SettingsRoute.Home
+                                        viewModel.pluginManager.closePluginWorkspace()
+                                        viewModel.navigateTo(AppDestination.CONVERSA)
+                                    }
+                                } else {
+                                    null
+                                },
                                 compactTitleContent = if (isConversaTab) {
                                     {
                                         LexiModelChip(
@@ -1326,6 +1337,8 @@ fun LexiCageApp(
                             onSetTetrisFadeEnabled = { viewModel.setTetrisFadeEnabled(it) },
                             tetrisLiquidGravityEnabled = tetrisLiquidGravityEnabled,
                             onSetTetrisLiquidGravityEnabled = { viewModel.setTetrisLiquidGravityEnabled(it) },
+                            audioWordHighlightEnabled = audioWordHighlightEnabled,
+                            onSetAudioWordHighlightEnabled = { viewModel.setAudioWordHighlightEnabled(it) },
                             drawerPluginsLayout = drawerPluginsLayout,
                             onSetDrawerPluginsLayout = { viewModel.setDrawerPluginsLayout(it) },
                             onOpenExternalLlmSync = { showExternalLlmSyncDialog = true }
@@ -1693,6 +1706,8 @@ fun LexiCageApp(
                                                 onSetTetrisFadeEnabled = { viewModel.setTetrisFadeEnabled(it) },
                                                 tetrisLiquidGravityEnabled = tetrisLiquidGravityEnabled,
                                                 onSetTetrisLiquidGravityEnabled = { viewModel.setTetrisLiquidGravityEnabled(it) },
+                                                audioWordHighlightEnabled = audioWordHighlightEnabled,
+                                                onSetAudioWordHighlightEnabled = { viewModel.setAudioWordHighlightEnabled(it) },
                                                 onOpenExternalLlmSync = { showExternalLlmSyncDialog = true },
                                                 studyPrefs = studyPrefs,
                                                 onSetNewCardsPerDay = { viewModel.setNewCardsPerDay(it) },
@@ -2070,6 +2085,8 @@ private fun ConversaTabHost(
     val context = LocalContext.current
     val conversationWordStats by viewModel.conversationWordStats.collectAsStateWithLifecycle()
     val wordDropState by viewModel.activeWordDropState.collectAsStateWithLifecycle()
+    val activeWordHighlight by speechManager.activeWordHighlight.collectAsStateWithLifecycle()
+    val audioWordHighlightEnabled by viewModel.audioWordHighlightEnabled.collectAsStateWithLifecycle()
     val initialDraftText = remember(activeConversaId) { viewModel.getChatDraft(activeConversaId) }
     // P3 / ADR 0058: pré-aquece o modelo on-device ao abrir a Conversa (idempotente).
     LaunchedEffect(llmConfig.provider) {
@@ -2233,6 +2250,8 @@ private fun ConversaTabHost(
         onToggleMessageFavorite = { msgId -> viewModel.toggleMessageFavorite(msgId) },
         onReportAiMessage = { msgId, reason -> viewModel.reportAiMessage(msgId, reason) },
         wordDropState = wordDropState,
+        audioWordHighlightEnabled = audioWordHighlightEnabled,
+        activeWordHighlight = activeWordHighlight,
         onOpenWordDrop = { word, sentenceCtx, bonusHint ->
             viewModel.openWordDrop(
                 word = word,

@@ -241,6 +241,8 @@ fun AjustesScreen(
     onSetTetrisFadeEnabled: (Boolean) -> Unit = {},
     tetrisLiquidGravityEnabled: Boolean = true,
     onSetTetrisLiquidGravityEnabled: (Boolean) -> Unit = {},
+    audioWordHighlightEnabled: Boolean = true,
+    onSetAudioWordHighlightEnabled: (Boolean) -> Unit = {},
     onOpenExternalLlmSync: (() -> Unit)? = null,
     studyPrefs: com.example.core.study.StudyPreferences = com.example.core.study.StudyPreferences(),
     onSetNewCardsPerDay: (Int) -> Unit = {},
@@ -411,6 +413,8 @@ fun AjustesScreen(
             onSetTetrisFadeEnabled = onSetTetrisFadeEnabled,
             tetrisLiquidGravityEnabled = tetrisLiquidGravityEnabled,
             onSetTetrisLiquidGravityEnabled = onSetTetrisLiquidGravityEnabled,
+            audioWordHighlightEnabled = audioWordHighlightEnabled,
+            onSetAudioWordHighlightEnabled = onSetAudioWordHighlightEnabled,
             onApplyTheme = onApplyTheme,
             onUpdateLlmProvider = onUpdateLlmProvider,
             onUpdateGeminiKey = onUpdateGeminiKey,
@@ -597,6 +601,8 @@ private fun CategorizedSettingsContent(
     onSetTetrisFadeEnabled: (Boolean) -> Unit,
     tetrisLiquidGravityEnabled: Boolean = true,
     onSetTetrisLiquidGravityEnabled: (Boolean) -> Unit = {},
+    audioWordHighlightEnabled: Boolean = true,
+    onSetAudioWordHighlightEnabled: (Boolean) -> Unit = {},
     onApplyTheme: (ThemeConfig) -> Unit,
     onUpdateLlmProvider: (LLMProvider) -> Unit,
     onUpdateGeminiKey: (String) -> Unit,
@@ -902,6 +908,8 @@ private fun CategorizedSettingsContent(
                             uxSensoryPrefs = uxSensoryPrefs,
                             onSetReducedMotionOverride = onSetReducedMotionOverride,
                             onSetHapticsEnabled = onSetHapticsEnabled,
+                            audioWordHighlightEnabled = audioWordHighlightEnabled,
+                            onSetAudioWordHighlightEnabled = onSetAudioWordHighlightEnabled,
                             navStyle = navStyle,
                             onSetNavStyle = onSetNavStyle,
                             drawerPluginsLayout = drawerPluginsLayout,
@@ -1124,6 +1132,8 @@ private fun AppearanceSensoryAndNavCard(
     uxSensoryPrefs: com.example.ui.ux.UxSensoryPrefs,
     onSetReducedMotionOverride: (Boolean?) -> Unit,
     onSetHapticsEnabled: (Boolean) -> Unit,
+    audioWordHighlightEnabled: Boolean = true,
+    onSetAudioWordHighlightEnabled: (Boolean) -> Unit = {},
     navStyle: com.example.data.NavStyle,
     onSetNavStyle: (com.example.data.NavStyle) -> Unit,
     drawerPluginsLayout: com.example.data.DrawerPluginsLayout,
@@ -1166,6 +1176,14 @@ private fun AppearanceSensoryAndNavCard(
             onCheckedChange = onSetHapticsEnabled,
             theme = currentTheme,
             testTag = "switch_haptics_enabled"
+        )
+        SettingsSwitchRow(
+            title = "Destacar palavra durante áudio",
+            subtitle = "Ilumina suavemente a palavra falada na cor do tema.",
+            checked = audioWordHighlightEnabled,
+            onCheckedChange = onSetAudioWordHighlightEnabled,
+            theme = currentTheme,
+            testTag = "switch_audio_word_highlight_enabled"
         )
         Column(
             modifier = Modifier

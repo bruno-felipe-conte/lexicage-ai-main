@@ -19,15 +19,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import com.example.core.tts.HybridTtsRouter
+import com.example.core.tts.SpokenWordHighlight
 import com.example.core.tts.TtsSettingsRepository
+import com.example.core.tts.playback.estimateWordTimings
 import com.example.data.audio.TtsAudioCache
 import com.example.data.diagnostics.AppErrorReporter
 import com.example.data.diagnostics.ErrorDomain
@@ -61,6 +68,7 @@ class SpeechManager(private val context: Context) : TextToSpeech.OnInitListener 
     }
     private val audioIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var cachedPlaybackJob: Job? = null
+    private var cachedHighlightJob: Job? = null
     private val recentPrefetches = ConcurrentHashMap<String, Long>()
     private var isTtsReady = false
     private var isHandsFreeMode = false
@@ -83,6 +91,14 @@ class SpeechManager(private val context: Context) : TextToSpeech.OnInitListener 
 
     private val _isLocaleFallbackActive = MutableStateFlow(false)
     val isLocaleFallbackActive: StateFlow<Boolean> = _isLocaleFallbackActive.asStateFlow()
+
+    private val _cachedWordHighlight = MutableStateFlow<SpokenWordHighlight?>(null)
+    val activeWordHighlight: StateFlow<SpokenWordHighlight?> = combine(
+        hybridTtsRouter.state,
+        _cachedWordHighlight
+    ) { ttsState, cached ->
+        cached ?: ttsState.activeWordHighlight
+    }.stateIn(audioIoScope, SharingStarted.Eagerly, null)
 
     init {
         setupRecognizer()
@@ -380,8 +396,13 @@ class SpeechManager(private val context: Context) : TextToSpeech.OnInitListener 
                                     tts?.stop()
                                     mediaPlayer?.stop()
                                     mediaPlayer?.release()
+                                    cachedHighlightJob?.cancel()
+                                    _cachedWordHighlight.value = null
                                     mediaPlayer = preparedPlayer.apply {
                                         setOnCompletionListener { mp ->
+                                            cachedHighlightJob?.cancel()
+                                            cachedHighlightJob = null
+                                            _cachedWordHighlight.value = null
                                             runCatching { mp.release() }
                                             if (mediaPlayer === mp) mediaPlayer = null
                                             if (isHandsFreeMode && !isAiProcessing) {
@@ -389,6 +410,9 @@ class SpeechManager(private val context: Context) : TextToSpeech.OnInitListener 
                                             }
                                         }
                                         setOnErrorListener { mp, what, extra ->
+                                            cachedHighlightJob?.cancel()
+                                            cachedHighlightJob = null
+                                            _cachedWordHighlight.value = null
                                             AppErrorReporter.report(
                                                 domain = ErrorDomain.SPEECH_AUDIO,
                                                 code = "ERR-SPEECH-CACHE-PLAY",
@@ -402,6 +426,34 @@ class SpeechManager(private val context: Context) : TextToSpeech.OnInitListener 
                                             true
                                         }
                                         start()
+                                    }
+                                    val cachedDurationMs = runCatching { preparedPlayer.duration.toLong() }.getOrDefault(0L)
+                                    val timings = estimateWordTimings(cleaned, cachedDurationMs)
+                                    if (timings.isNotEmpty()) {
+                                        cachedHighlightJob = audioIoScope.launch {
+                                            try {
+                                                while (isActive) {
+                                                    val posMs = runCatching {
+                                                        val mp = mediaPlayer
+                                                        if (mp === preparedPlayer && mp.isPlaying) mp.currentPosition.toLong() else -1L
+                                                    }.getOrDefault(-1L)
+                                                    if (posMs < 0L) break
+                                                    val active = timings.lastOrNull { posMs >= it.offsetMs } ?: timings.firstOrNull()
+                                                    _cachedWordHighlight.value = active?.let { t ->
+                                                        SpokenWordHighlight(
+                                                            spokenText = cleaned,
+                                                            startChar = t.startChar,
+                                                            endChar = t.endChar
+                                                        )
+                                                    }
+                                                    delay(40L)
+                                                }
+                                            } finally {
+                                                if (_cachedWordHighlight.value?.spokenText == cleaned) {
+                                                    _cachedWordHighlight.value = null
+                                                }
+                                            }
+                                        }
                                     }
                                 } catch (ce: CancellationException) {
                                     runCatching { preparedPlayer.release() }
@@ -500,6 +552,9 @@ class SpeechManager(private val context: Context) : TextToSpeech.OnInitListener 
     fun stopSpeaking() {
         cachedPlaybackJob?.cancel()
         cachedPlaybackJob = null
+        cachedHighlightJob?.cancel()
+        cachedHighlightJob = null
+        _cachedWordHighlight.value = null
         runCatching {
             hybridTtsRouter.stopAll()
             mediaPlayer?.stop()

@@ -37,8 +37,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.TipsAndUpdates
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -219,6 +217,8 @@ fun ConversaScreen(
     onCompleteOnboarding: ((com.example.ui.conversa.ChatOnboardingResult) -> Unit)? = null,
     // P15: atalho "Ferramentas / Plugins" no sheet do "+" (null = item oculto).
     onOpenPluginStore: (() -> Unit)? = null,
+    audioWordHighlightEnabled: Boolean = true,
+    activeWordHighlight: com.example.core.tts.SpokenWordHighlight? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = theme.colors
@@ -746,6 +746,8 @@ fun ConversaScreen(
                         onCreateCorrectionCard = onCreateCorrectionCard,
                         onOpenAiSettings = onOpenAiSettings,
                         onRetryLastTurn = onRetryLastTurn,
+                        audioWordHighlightEnabled = audioWordHighlightEnabled,
+                        activeWordHighlight = activeWordHighlight,
                         bottomContentPadding = listBottomInset
                     )
 
@@ -897,15 +899,6 @@ fun ConversaScreen(
                                         isToggle = true,
                                         isActive = auditoryFocusEnabled,
                                         testTag = "auditory_focus_toggle"
-                                    ),
-                                    com.example.ui.components.SessionToolItem(
-                                        id = "global_translations",
-                                        title = I18n.tOr("session_tool_translations_title", "Traduções da sessão"),
-                                        icon = if (globalShowTranslations) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                        subtitle = I18n.tOr("session_tool_translations_subtitle", "Mostrar a tradução abaixo das respostas"),
-                                        isToggle = true,
-                                        isActive = globalShowTranslations,
-                                        testTag = "chat_global_translation_toggle"
                                     )
                                 )
                             ),
@@ -947,13 +940,6 @@ fun ConversaScreen(
                                     "reply_hints" -> toggleReplyHints()
                                     "auditory_focus" -> {
                                         auditoryFocusEnabledState.value = !auditoryFocusEnabledState.value
-                                    }
-                                    "global_translations" -> {
-                                        val next = !localGlobalTranslations.value
-                                        localGlobalTranslations.value = next
-                                        translationOverrideByMsg.clear()
-                                        translationParagraphOverrides.clear()
-                                        onToggleGlobalTranslations(next)
                                     }
                                     "plugin_store" -> {
                                         activeOverlay = ChatActiveOverlay.NONE

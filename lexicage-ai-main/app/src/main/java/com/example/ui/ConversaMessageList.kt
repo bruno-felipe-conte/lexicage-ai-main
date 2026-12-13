@@ -21,8 +21,8 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -101,6 +101,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.example.core.study.CorrectionRigor
 import com.example.core.study.StudyPreferences
+import com.example.core.tts.SpokenWordHighlight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -373,6 +374,8 @@ internal fun ChatMessageList(
     onCreateCorrectionCard: (wrongText: String, correctedText: String) -> Unit,
     onOpenAiSettings: () -> Unit,
     onRetryLastTurn: () -> Unit,
+    audioWordHighlightEnabled: Boolean = true,
+    activeWordHighlight: SpokenWordHighlight? = null,
     // P10: altura do composer flutuante; a lista rola por baixo dele e reserva este espaço no fim.
     bottomContentPadding: Dp = 0.dp
 ) {
@@ -481,6 +484,8 @@ internal fun ChatMessageList(
                         onToggleFavorite = { onToggleMessageFavorite(msg.id) },
                         onReport = { reason -> onReportAiMessage(msg.id, reason) },
                         onStartShadowing = { shadowingTargetText = msg.text },
+                        audioWordHighlightEnabled = audioWordHighlightEnabled,
+                        activeWordHighlight = activeWordHighlight,
                         animateActionsIn = replySlotTracker.shouldAnimateActions(msg.id)
                     )
                     SideEffect { replySlotTracker.markActionsRevealed(msg.id) }
@@ -807,6 +812,8 @@ private fun AiMessageBubble(
     onToggleFavorite: () -> Unit = {},
     onReport: (String) -> Unit = {},
     onStartShadowing: () -> Unit = {},
+    audioWordHighlightEnabled: Boolean = true,
+    activeWordHighlight: SpokenWordHighlight? = null,
     animateActionsIn: Boolean = false
 ) {
     val colors = theme.colors
@@ -908,6 +915,8 @@ private fun AiMessageBubble(
                     paragraphOverrides = paragraphOverrides,
                     onToggleParagraphTranslation = onToggleParagraphTranslation,
                     includeWordLinks = true,
+                    audioWordHighlightEnabled = audioWordHighlightEnabled,
+                    activeWordHighlight = activeWordHighlight,
                     onWordClick = onWordClick,
                     onSpeakText = onSpeakText,
                     onPrefetchAudio = onPrefetchAudio
@@ -1131,14 +1140,12 @@ private fun AiMessageBubble(
                 msg = msg,
                 theme = theme,
                 currentLanguage = currentLanguage,
-                isTranslationVisible = isTranslationVisible,
                 canRegenerate = isLastAiMessage && !isGenerating,
                 onSpeakText = onSpeakText,
                 onPrefetchAudio = onPrefetchAudio,
                 onRegenerate = onRegenerate,
                 onToggleFavorite = onToggleFavorite,
                 onReport = onReport,
-                onToggleTranslation = onToggleTranslation,
                 onStartShadowing = onStartShadowing
             )
         }
@@ -1151,18 +1158,17 @@ private fun AiMessageFooterActions(
     msg: ChatMessage,
     theme: ThemeConfig,
     currentLanguage: AppLanguage,
-    isTranslationVisible: Boolean,
     canRegenerate: Boolean,
     onSpeakText: (String) -> Unit,
     onPrefetchAudio: (String) -> Unit,
     onRegenerate: () -> Unit,
     onToggleFavorite: () -> Unit,
     onReport: (String) -> Unit,
-    onToggleTranslation: () -> Unit,
     onStartShadowing: () -> Unit
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     var showAiOverflow by remember { mutableStateOf(false) }
     var showReportDialog by remember { mutableStateOf(false) }
     if (showReportDialog) {
@@ -1176,7 +1182,7 @@ private fun AiMessageFooterActions(
             }
         )
     }
-    // FlowRow: em telas estreitas as ações quebram linha em vez de encolher abaixo de 48dp.
+    // Barra compacta no rodapé (E2-1): Favoritar, Reportar e ⋯ (demais ações dentro do menu).
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -1184,46 +1190,6 @@ private fun AiMessageFooterActions(
             .testTag("ai_footer_actions_${msg.id}"),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        IconButton(
-            onClick = { onSpeakText(msg.text) },
-            modifier = Modifier
-                .size(tokens.touchTargetMin)
-                .intentPrefetch(msg.text) { onPrefetchAudio(msg.text) }
-                .testTag("ai_speak_button_${msg.id}")
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = I18n.t("listen_pronunciation", currentLanguage),
-                modifier = Modifier.size(20.dp),
-                tint = colors.textSecondary
-            )
-        }
-        AiCopyActionButton(
-            textToCopy = msg.text,
-            theme = theme,
-            modifier = Modifier.testTag("ai_copy_button_${msg.id}")
-        )
-        AiReportActionButton(
-            isReported = msg.reportedAt > 0L,
-            theme = theme,
-            onClick = { showReportDialog = true },
-            modifier = Modifier.testTag("ai_report_button_${msg.id}")
-        )
-        if (canRegenerate) {
-            IconButton(
-                onClick = onRegenerate,
-                modifier = Modifier
-                    .size(tokens.touchTargetMin)
-                    .testTag("ai_regenerate_button_${msg.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Refresh,
-                    contentDescription = chatText("ai_regenerate_action", "Regenerar resposta"),
-                    modifier = Modifier.size(20.dp),
-                    tint = colors.textSecondary
-                )
-            }
-        }
         IconButton(
             onClick = onToggleFavorite,
             modifier = Modifier
@@ -1239,6 +1205,12 @@ private fun AiMessageFooterActions(
                 tint = if (msg.isFavorite) colors.accent else colors.textSecondary
             )
         }
+        AiReportActionButton(
+            isReported = msg.reportedAt > 0L,
+            theme = theme,
+            onClick = { showReportDialog = true },
+            modifier = Modifier.testTag("ai_report_button_${msg.id}")
+        )
         Box {
             IconButton(
                 onClick = { showAiOverflow = true },
@@ -1258,6 +1230,43 @@ private fun AiMessageFooterActions(
                 onDismissRequest = { showAiOverflow = false }
             ) {
                 DropdownMenuItem(
+                    text = { Text(chatText("ai_speak_all_action", "Reproduzir tudo")) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = I18n.t("listen_pronunciation", currentLanguage),
+                            modifier = Modifier.size(18.dp),
+                            tint = colors.textSecondary
+                        )
+                    },
+                    onClick = {
+                        showAiOverflow = false
+                        onSpeakText(msg.text)
+                    },
+                    modifier = Modifier
+                        .heightIn(min = tokens.touchTargetMin)
+                        .intentPrefetch(msg.text) { onPrefetchAudio(msg.text) }
+                        .testTag("ai_speak_button_${msg.id}")
+                )
+                DropdownMenuItem(
+                    text = { Text(chatText("ai_copy_action", "Copiar resposta")) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = colors.textSecondary
+                        )
+                    },
+                    onClick = {
+                        showAiOverflow = false
+                        clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(msg.text))
+                    },
+                    modifier = Modifier
+                        .heightIn(min = tokens.touchTargetMin)
+                        .testTag("ai_copy_button_${msg.id}")
+                )
+                DropdownMenuItem(
                     text = { Text(androidx.compose.ui.res.stringResource(com.example.R.string.shadowing_repeat_phrase)) },
                     onClick = {
                         showAiOverflow = false
@@ -1267,6 +1276,26 @@ private fun AiMessageFooterActions(
                         .heightIn(min = tokens.touchTargetMin)
                         .testTag("ai_shadowing_btn_${msg.id}")
                 )
+                if (canRegenerate) {
+                    DropdownMenuItem(
+                        text = { Text(chatText("ai_regenerate_action", "Regenerar resposta")) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = colors.textSecondary
+                            )
+                        },
+                        onClick = {
+                            showAiOverflow = false
+                            onRegenerate()
+                        },
+                        modifier = Modifier
+                            .heightIn(min = tokens.touchTargetMin)
+                            .testTag("ai_regenerate_button_${msg.id}")
+                    )
+                }
             }
         }
     }
@@ -1450,49 +1479,6 @@ private fun AiReportMessageDialog(
                 }
             }
         }
-    }
-}
-
-/** Botão "Copiar" visível direto no rodapé, com confirmação "Copiado" por 1,5s. */
-@Composable
-private fun AiCopyActionButton(
-    textToCopy: String,
-    theme: ThemeConfig,
-    modifier: Modifier = Modifier
-) {
-    val colors = theme.colors
-    val tokens = LocalLexiTokens.current
-    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(COPY_FEEDBACK_MS)
-            copied = false
-        }
-    }
-    val tint = if (copied) colors.success else colors.textSecondary
-    TextButton(
-        onClick = {
-            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(textToCopy))
-            copied = true
-        },
-        modifier = modifier.heightIn(min = tokens.touchTargetMin),
-        contentPadding = PaddingValues(horizontal = 10.dp)
-    ) {
-        Icon(
-            imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = if (copied) chatText("ai_copied_action", "Copiado") else chatText("ai_copy_action", "Copiar"),
-            style = MaterialTheme.typography.labelLarge,
-            color = tint,
-            maxLines = 1,
-            softWrap = false
-        )
     }
 }
 
@@ -2018,12 +2004,15 @@ private fun AiMessageTextContent(
     paragraphOverrides: Map<Pair<String, Int>, Boolean> = emptyMap(),
     onToggleParagraphTranslation: (Int) -> Unit = {},
     includeWordLinks: Boolean = true,
+    audioWordHighlightEnabled: Boolean = true,
+    activeWordHighlight: SpokenWordHighlight? = null,
     onWordClick: (String, BonusWord?, Offset?) -> Unit = { _, _, _ -> },
     onSpeakText: (String) -> Unit = {},
     onPrefetchAudio: (String) -> Unit = {}
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
+    val reducedMotion = LocalReducedMotion.current
     val blocks = remember(message.text, message.replyTranslation) {
         buildSentenceTranslationPairs(
             originalText = message.text,
@@ -2093,7 +2082,19 @@ private fun AiMessageTextContent(
                     var coords: LayoutCoordinates? = null
                 }
             }
-            val annotatedBlock = remember(origBlock, wordSpans, includeWordLinks, colors.accent) {
+            val highlightRange = remember(origBlock, audioWordHighlightEnabled, activeWordHighlight) {
+                if (!audioWordHighlightEnabled || activeWordHighlight == null) {
+                    null
+                } else {
+                    resolveBlockWordHighlightRange(
+                        origBlock = origBlock,
+                        spokenText = activeWordHighlight.spokenText,
+                        startChar = activeWordHighlight.startChar,
+                        endChar = activeWordHighlight.endChar
+                    )
+                }
+            }
+            val annotatedBlock = remember(origBlock, wordSpans, includeWordLinks, highlightRange, colors.accent, colors.accentSoft) {
                 buildAnnotatedString {
                     append(origBlock)
                     if (includeWordLinks) {
@@ -2108,28 +2109,39 @@ private fun AiMessageTextContent(
                                     start = span.start,
                                     end = span.endExclusive
                                 )
-                                addLink(
-                                    clickable = LinkAnnotation.Clickable(
-                                        tag = "WORD_${index}_${span.start}",
-                                        linkInteractionListener = {
-                                            val box = runCatching {
-                                                blockLayoutHolder.layout?.getBoundingBox(span.start)
-                                            }.getOrNull()
-                                            val anchorInRoot = if (box != null && blockLayoutHolder.coords?.isAttached == true) {
-                                                blockLayoutHolder.coords?.localToRoot(Offset(box.center.x, box.top))
-                                            } else {
-                                                blockLayoutHolder.coords?.takeIf { it.isAttached }?.let { c ->
-                                                    c.localToRoot(Offset(c.size.width * 0.5f, 0f))
-                                                }
-                                            }
-                                            onWordClick(span.word, span.matchedBonus, anchorInRoot)
-                                        }
-                                    ),
-                                    start = span.start,
-                                    end = span.endExclusive
-                                )
                             }
+                            addLink(
+                                clickable = LinkAnnotation.Clickable(
+                                    tag = "WORD_${index}_${span.start}",
+                                    linkInteractionListener = {
+                                        val box = runCatching {
+                                            blockLayoutHolder.layout?.getBoundingBox(span.start)
+                                        }.getOrNull()
+                                        val anchorInRoot = if (box != null && blockLayoutHolder.coords?.isAttached == true) {
+                                            blockLayoutHolder.coords?.localToRoot(Offset(box.center.x, box.top))
+                                        } else {
+                                            blockLayoutHolder.coords?.takeIf { it.isAttached }?.let { c ->
+                                                c.localToRoot(Offset(c.size.width * 0.5f, 0f))
+                                            }
+                                        }
+                                        onWordClick(span.word, span.matchedBonus, anchorInRoot)
+                                    }
+                                ),
+                                start = span.start,
+                                end = span.endExclusive
+                            )
                         }
+                    }
+                    if (highlightRange != null && !highlightRange.isEmpty()) {
+                        addStyle(
+                            style = SpanStyle(
+                                background = colors.accentSoft,
+                                color = colors.accent,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            start = highlightRange.first,
+                            end = highlightRange.last + 1
+                        )
                     }
                 }
             }
@@ -2137,19 +2149,7 @@ private fun AiMessageTextContent(
             val showBlockTranslation = hasTranslation &&
                 (paragraphOverrides[message.id to index] ?: isTranslationVisible)
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (includeWordLinks && hasTranslation) {
-                            Modifier
-                                .clickable { onToggleParagraphTranslation(index) }
-                                .testTag("ai_paragraph_toggle_${message.id}_$index")
-                        } else {
-                            Modifier
-                        }
-                    )
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Top,
@@ -2168,54 +2168,113 @@ private fun AiMessageTextContent(
                             .onGloballyPositioned { blockLayoutHolder.coords = it }
                     )
                     if (includeWordLinks && origBlock.isNotBlank()) {
-                        IconButton(
-                            onClick = { onSpeakText(origBlock) },
-                            modifier = Modifier
-                                .size(tokens.touchTargetMin)
-                                .intentPrefetch(origBlock) { onPrefetchAudio(origBlock) }
-                                .testTag("ai_block_speak_button_${message.id}_$index")
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "Ouvir bloco",
-                                modifier = Modifier.size(18.dp),
-                                tint = colors.accent
-                            )
+                            IconButton(
+                                onClick = { onSpeakText(origBlock) },
+                                modifier = Modifier
+                                    .size(tokens.touchTargetMin)
+                                    .intentPrefetch(origBlock) { onPrefetchAudio(origBlock) }
+                                    .testTag("ai_block_speak_button_${message.id}_$index")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = "Ouvir bloco",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = colors.accent
+                                )
+                            }
+                            if (hasTranslation) {
+                                IconButton(
+                                    onClick = { onToggleParagraphTranslation(index) },
+                                    modifier = Modifier
+                                        .size(tokens.touchTargetMin)
+                                        .then(
+                                            if (showBlockTranslation) {
+                                                Modifier.background(colors.accentSoft, CircleShape)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .testTag("ai_paragraph_toggle_${message.id}_$index")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Translate,
+                                        contentDescription = if (showBlockTranslation) {
+                                            "Ocultar tradução"
+                                        } else {
+                                            "Mostrar tradução"
+                                        },
+                                        modifier = Modifier.size(18.dp),
+                                        tint = if (showBlockTranslation) colors.accent else colors.textSecondary
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                if (transBlock != null && (paragraphOverrides[message.id to index] ?: isTranslationVisible) && transBlock.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(colors.border.copy(alpha = 0.55f))
-                    )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer { alpha = 1f }
-                            .testTag("ai_translation_block_${message.id}_$index")
-                    ) {
-                        Text(
-                            text = transBlock,
-                            style = MaterialTheme.typography.chipLabel,
-                            lineHeight = 19.sp,
-                            fontStyle = FontStyle.Italic,
-                            color = colors.textSecondary,
-                            fontFamily = uiFont,
+                AnimatedVisibility(
+                    visible = showBlockTranslation,
+                    enter = if (reducedMotion) {
+                        EnterTransition.None
+                    } else {
+                        fadeIn(animationSpec = tween(durationMillis = LexiMotion.Short)) +
+                            expandVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                expandFrom = Alignment.Top
+                            )
+                    },
+                    exit = if (reducedMotion) {
+                        ExitTransition.None
+                    } else {
+                        fadeOut(animationSpec = tween(durationMillis = 120)) +
+                            shrinkVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                shrinkTowards = Alignment.Top
+                            )
+                    }
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(
-                                    if (index == 0) {
-                                        Modifier.testTag("ai_translation_${message.id}")
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                                .height(1.dp)
+                                .background(colors.border.copy(alpha = 0.55f))
                         )
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { alpha = 1f }
+                                .testTag("ai_translation_block_${message.id}_$index")
+                        ) {
+                            Text(
+                                text = transBlock.orEmpty(),
+                                style = MaterialTheme.typography.chipLabel,
+                                lineHeight = 19.sp,
+                                fontStyle = FontStyle.Italic,
+                                color = colors.textSecondary,
+                                fontFamily = uiFont,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (index == 0) {
+                                            Modifier.testTag("ai_translation_${message.id}")
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                            )
+                        }
                     }
                 }
             }
@@ -2362,7 +2421,48 @@ private const val REPLY_SLOT_KEY_PREFIX = "tutor_reply_slot_"
 private const val REPLY_HOLD_TIMEOUT_MS = 1500L
 
 /** Duração do feedback "Copiado". */
-private const val COPY_FEEDBACK_MS = 1500L
+internal fun resolveBlockWordHighlightRange(
+    origBlock: String,
+    spokenText: String,
+    startChar: Int,
+    endChar: Int
+): IntRange? {
+    if (origBlock.isBlank() || spokenText.isBlank() || startChar < 0 || endChar <= startChar) {
+        return null
+    }
+    val safeEnd = endChar.coerceAtMost(spokenText.length)
+    if (startChar >= safeEnd) return null
+
+    var blockOffset = when {
+        spokenText == origBlock -> 0
+        else -> spokenText.indexOf(origBlock)
+    }
+    if (blockOffset < 0) {
+        val trimmed = origBlock.trim()
+        val trimIdx = if (trimmed.isNotEmpty()) spokenText.indexOf(trimmed) else -1
+        if (trimIdx >= 0) {
+            val leadTrimmed = origBlock.indexOf(trimmed.first())
+            blockOffset = trimIdx - leadTrimmed.coerceAtLeast(0)
+        }
+    }
+    if (blockOffset < 0) {
+        if (kotlin.math.abs(spokenText.length - origBlock.length) <= 24) {
+            val token = spokenText.substring(startChar, safeEnd).trim()
+            if (token.isNotEmpty()) {
+                val approxIdx = origBlock.indexOf(token, ignoreCase = false)
+                    .takeIf { it >= 0 }
+                    ?: origBlock.indexOf(token, ignoreCase = true)
+                if (approxIdx >= 0) {
+                    return approxIdx until (approxIdx + token.length).coerceAtMost(origBlock.length)
+                }
+            }
+        }
+        return null
+    }
+    val localStart = (startChar - blockOffset).coerceAtLeast(0)
+    val localEnd = (safeEnd - blockOffset).coerceAtMost(origBlock.length)
+    return if (localStart < localEnd) localStart until localEnd else null
+}
 
 /** O tempo decorrido aparece no estado "pensando" a partir deste segundo. */
 private const val THINKING_ELAPSED_VISIBLE_AFTER_S = 3

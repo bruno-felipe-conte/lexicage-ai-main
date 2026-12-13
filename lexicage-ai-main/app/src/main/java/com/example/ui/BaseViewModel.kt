@@ -286,6 +286,11 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
     )
     val tetrisLiquidGravityEnabled: StateFlow<Boolean> = _tetrisLiquidGravityEnabled.asStateFlow()
 
+    private val _audioWordHighlightEnabled = MutableStateFlow(
+        UiPreferencesRepository.loadAudioWordHighlightEnabled(application)
+    )
+    val audioWordHighlightEnabled: StateFlow<Boolean> = _audioWordHighlightEnabled.asStateFlow()
+
     // 3f. Tetris de Vocabulário "Game Boy" (E51 / RF-127..132)
     private val db = com.example.data.local.LexiCageDatabase.getInstance(application)
     val vocabTetrisRepository = VocabTetrisRepository(
@@ -377,6 +382,11 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
     fun setTetrisLiquidGravityEnabled(enabled: Boolean) {
         _tetrisLiquidGravityEnabled.value = enabled
         UiPreferencesRepository.saveTetrisLiquidGravityEnabled(getApplication(), enabled)
+    }
+
+    fun setAudioWordHighlightEnabled(enabled: Boolean) {
+        _audioWordHighlightEnabled.value = enabled
+        UiPreferencesRepository.saveAudioWordHighlightEnabled(getApplication(), enabled)
     }
 
     fun addStudyLanguage(isoCode: String) {
@@ -2411,6 +2421,10 @@ class BaseViewModel(application: Application) : AndroidViewModel(application) {
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
+                if (e is com.example.data.TargetLanguageNotConfiguredException) {
+                    _activeTab.value = AppDestination.TAB_CONVERSA
+                    return@launch
+                }
                 com.example.data.diagnostics.AppErrorReporter.report(
                     domain = com.example.data.diagnostics.ErrorDomain.STORAGE_SECURITY,
                     code = "ERR-DRAWER-NEW-CHAT",
