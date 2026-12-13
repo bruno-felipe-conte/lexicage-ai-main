@@ -108,7 +108,8 @@ class E63ChatExhaustiveCoverageTest {
             val isStream = JSONObject(reqBody).optBoolean("stream", false)
             if (isStream) {
                 val sse = listOf(
-                    """data: {"choices":[{"delta":{"content":"<think>pensando em italiano</think>Che bello! Quando sei andato al museo?\n\n"}}]}""",
+                    """data: {"choices":[{"delta":{"content":"<think>pensando em italiano</think>Sono andato al museo ieri.\n\n"}}]}""",
+                    """data: {"choices":[{"delta":{"content":"Che bello! Quando sei andato al museo?\n\n"}}]}""",
                     """data: {"choices":[{"delta":{"content":"Hai visitato anche le piazze storiche?"}}]}""",
                     """data: [DONE]"""
                 ).joinToString("\n").toByteArray(Charsets.UTF_8)
@@ -188,9 +189,7 @@ class E63ChatExhaustiveCoverageTest {
             assertTrue(aiEntity.mainTipText.contains("sono andato"))
             assertTrue(aiEntity.bonusWordsJson.contains("piazze"))
 
-            val userEntity = db.mensagemDao().getMensagensForConversa(convId).last { it.autor == "USER" }
-            assertTrue(userEntity.needsCorrection)
-            assertEquals("Sono andato al museo ieri.", userEntity.correctedText)
+            assertEquals("Sono andato al museo ieri.", aiEntity.correctedText)
 
             uiMessages = repo.activeMensagensFlow.first()
         } finally {
@@ -228,23 +227,24 @@ class E63ChatExhaustiveCoverageTest {
         }
         composeRule.waitForIdle()
 
-        // 1. Tradução bloco a bloco + toggle individual + toggle global
+        // 1. 1ª linha no topo da IA + tradução inicia oculta + toggle por frase + toggle global
+        composeRule.onNodeWithTag("ai_reformulation_text_${aiMsg.id}", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodesWithTag("ai_translation_block_${aiMsg.id}_0", useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+        composeRule.onNodeWithTag("ai_paragraph_toggle_${aiMsg.id}_0", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("ai_translation_block_${aiMsg.id}_0", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("ai_translation_block_${aiMsg.id}_1", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("ai_paragraph_toggle_${aiMsg.id}_0", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         assertTrue(
             composeRule.onAllNodesWithTag("ai_translation_block_${aiMsg.id}_0", useUnmergedTree = true)
                 .fetchSemanticsNodes().isEmpty()
         )
-        composeRule.onNodeWithTag("ai_translation_block_${aiMsg.id}_1", useUnmergedTree = true).assertExists()
 
-        // Toggle global oculta e reexibe ambos (no sheet "Ferramentas da sessão", aberto pelo "+")
+        // Toggle global inicia desligado, liga e reexibe traduções (no sheet "Ferramentas da sessão")
         composeRule.onNodeWithTag("chat_session_tools_button").performClick()
-        composeRule.waitForIdle()
-        // A linha expõe o estado liga/desliga (toggleableState) para assertIsOn/Off e TalkBack.
-        composeRule.onNodeWithTag("chat_global_translation_toggle").performScrollTo().assertIsOn()
-        composeRule.onNodeWithTag("chat_global_translation_toggle").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("chat_global_translation_toggle").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("chat_global_translation_toggle").performClick()
@@ -265,11 +265,12 @@ class E63ChatExhaustiveCoverageTest {
         composeRule.onNodeWithTag("bonus_word_chip_museo", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("bonus_word_chip_piazze", useUnmergedTree = true).assertExists()
 
-        // 4. Correção da bolha do usuário + "Criar card da correção"
-        composeRule.onNodeWithTag("user_correction_badge_${userMsg.id}", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("btn_create_correction_card_${userMsg.id}", useUnmergedTree = true).performClick()
-        assertEquals("Io vado al museo ieri." to "Sono andato al museo ieri.", createdCorrectionPair)
+        // 4. Sem duplicação na bolha do usuário quando a 1ª linha está na bolha do tutor
+        assertTrue(
+            composeRule.onAllNodesWithTag("user_correction_badge_${userMsg.id}", useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+        assertEquals(null, createdCorrectionPair)
     }
 
     @Test

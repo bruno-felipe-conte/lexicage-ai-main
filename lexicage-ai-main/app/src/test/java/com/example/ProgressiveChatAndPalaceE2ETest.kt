@@ -180,24 +180,20 @@ class ProgressiveChatAndPalaceE2ETest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("user_correction_diff_u1", useUnmergedTree = true).assertIsDisplayed()
 
-        // 2. Espelho bilíngue nativo com menu ⋯ (C14) + pílulas de Dica & Glossário (>= 48dp, ADR 0030)
-        listOf("ai_overflow_menu_a1", "tutor_tab_tip_a1", "tutor_tab_glossary_a1").forEach { tag ->
+        // 2. Menu ⋯ + 3 pílulas de Dica, Vocabulário & Glossário (>= 48dp, ADR 0030)
+        listOf("ai_overflow_menu_a1", "tutor_tab_tip_a1", "tutor_tab_vocab_a1", "tutor_tab_glossary_a1").forEach { tag ->
             val h = composeRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().height
             assertTrue("Control $tag height was $h (< 48.dp)", h >= 47.9.dp)
         }
 
-        // Tradução visível por padrão e alternável via menu ⋯
-        composeRule.onNodeWithTag("ai_translation_a1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("ai_overflow_menu_a1", useUnmergedTree = true).performClick()
+        // Tradução oculta por padrão; clique direto na frase expande e oculta (sem ai_toggle_translation)
+        assertTrue(composeRule.onAllNodesWithTag("ai_translation_a1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("ai_paragraph_toggle_a1_0", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("ai_toggle_translation_a1", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("ai_translation_a1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("ai_paragraph_toggle_a1_0", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithTag("ai_translation_a1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("ai_overflow_menu_a1", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("ai_toggle_translation_a1", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("ai_translation_a1", useUnmergedTree = true).assertExists()
 
         // Abre Dica -> abre Glossário fecha Dica automaticamente
         composeRule.onNodeWithTag("tutor_tab_tip_a1").performClick()

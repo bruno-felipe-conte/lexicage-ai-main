@@ -2121,3 +2121,25 @@ Status atualizado para **Fechada (`e7-fechada`)** com entrega do pacote `lexicag
 ode scripts/verificar-mapa.js (OK: 49 nós e 65 conexões).
 - **Pendências registradas:** Suíte completa :app:testDebugUnitTest pós-edições e validação visual do novo APK no emulador.
 - **Reversão:** Alterações não commitadas na working tree; rollback local via git checkout -- <arquivo> se necessário antes de commit/tag.
+
+---
+
+## /discover, /goal, /plan — Etapa E1 (Novo Formato de Resposta do Tutor)
+
+> **Modo /auto-process recomendadas ativado em:** 12/12/2026 23:04 BRT · **Base:** `3f632e1` (`master`)
+> **Decisões adotadas:** `C1:a, C2:a, C3:a, C4:a, C5:a, G1:a, G2:a, K1:a` (push apenas sob pedido); arquitetura JSON inalterada; `WordDrop` mantido em palavras de glossário e clique em frase alternando tradução (inicialmente oculta, `globalShowTranslations = false`).
+
+## /build, /check & /act — Etapa E1 (Novo Formato de Resposta do Tutor)
+
+- **Tabela das 5 Fronteiras:**
+  - *Leitura:* `StudyPreferencesRepository.globalShowTranslations` com fallback `false`; `ConversaMessageList` lê `msg.correctedText` no topo da bolha da IA e `msg.suggestedVocabulary` na pílula `VOCABULARY`.
+  - *Tempo:* tradução por frase inicia oclusa e expande sob clique direto (`ai_paragraph_toggle_<id>_<idx>`); 3 pílulas (`Dicas · Vocabulário · Glossário`) iniciam oclusas.
+  - *Estado:* `TutorTab { TIP, VOCABULARY, GLOSSARY }` em `FlowRow`; `translationParagraphOverrides` por frase independente; supressão de duplicação na `UserMessageBubble` quando a IA seguinte traz `correctedText`.
+  - *Módulo:* alteração restrita a `ContextPackBuilder.kt`, `ChatDao.kt`, `ChatRepository.kt`, `StudyPreferencesRepository.kt` e `ConversaMessageList.kt` (`0` migrations Room).
+  - *Ciclo:* `WordDrop` preservado em palavras sublinhadas de glossário (`matchedBonus != null`) e toques restantes na frase alternam tradução.
+- **Verificação (`/check`):** `56/56` testes aprovados nas suítes alvo (`E1TutorResponseFormatTest`, `E39`, `E50`, `E59`, `E60`, `E63`, `ProgressiveChatAndPalaceE2ETest`, `com.example.data.llm.*`), `scripts/check_design.sh` = `0` violações, `node scripts/verificar-mapa.js` OK.
+- **5 Porquês (Desvio identificado durante `/build`):**
+  - *Sintoma:* `LinkAnnotation.Clickable` em todas as palavras da bolha interceptava o toque na frase e testes legados assumiam tradução expandida por padrão e correção na `UserMessageBubble`.
+  - *Causa raiz & ação corretiva:* Restringida a `LinkAnnotation.Clickable` apenas às palavras destacadas de glossário (`matchedBonus != null`), atualizado default de `globalShowTranslations` para `false` e alinhados os testes `E39/E59/E63/ProgressiveChatAndPalaceE2ETest`.
+- **Plano de Reversão:** `0` migrations Room (`v18` preservado); rollback atômico via `git checkout 3f632e1`.
+- **Tag de fechamento:** `e1-tutor-format-fechada` (commits locais sem push conforme `K1: a`).

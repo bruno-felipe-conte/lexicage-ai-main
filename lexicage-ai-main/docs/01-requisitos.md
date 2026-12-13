@@ -1072,3 +1072,25 @@ Decisões alinhadas via `/grill-me` (6 pontos) + `/discover` (5 pontos), **zero 
 | **RF-240** | F6 | `Fase6PL4bChatIntentTest` + `Fase3PluginsIntegradosTest` | Verificado (`7/7` OK) |
 | **RF-241** | F6 | `Fase6D4StartupTest` + `:baselineprofile:compileBenchmarkKotlin` | Verificado (`3/3` OK) |
 | **RF-242** | F6 | `Fase6A8DesignSystemTest` + `scripts/check_design.sh` | Verificado (`4/4` OK) |
+
+---
+
+### Requisitos da Etapa E1 (Novo Formato de Resposta do Tutor — `RF-243..RF-248`)
+
+> **Modo:** `/auto-process` (recomendações `C1:a, C2:a, C3:a, C4:a, C5:a, G1:a, G2:a, K1:a` aprovadas pelo usuário em 12/12/2026)
+
+| ID | Etapa | Título | Critério |
+| :--- | :---: | :--- | :--- |
+| **RF-243** | E1 | 1ª linha da resposta: reformulação natural | `ContextPackBuilder` instrui que a 1ª linha da resposta seja a reformulação natural, contemporânea e idiomática do que o aluno quis dizer no idioma-alvo (sem explicações gramaticais extensas, sem saudações prévias e sem repetir a frase errada; mantendo-a se já estiver correta, inclusive traduzindo a intenção se o aluno escrever em português). |
+| **RF-244** | E1 | Bloco superior discreto na bolha da IA | `ChatRepository` armazena a 1ª linha em `correctedText` da mensagem da IA e `texto` apenas com o corpo conversacional (TTS lê só `msg.text`); `AiMessageBubble` exibe a 1ª linha no topo com borda lateral/fundo sutil via tokens do Design System e sem duplicação na `UserMessageBubble`. |
+| **RF-245** | E1 | Tradução por clique direto na frase | `buildSentenceTranslationPairs` divide resposta e tradução por frase; `globalShowTranslations` inicia como `false`; tocar na frase (incluindo a 1ª linha quando traduzida) alterna exibir/ocultar sua tradução sem botão/menu dedicado de tradução. |
+| **RF-246** | E1 | Convivência WordDrop × clique na frase | `LinkAnnotation.Clickable` anexado apenas às palavras destacadas de glossário (`matchedBonus != null`); toques no restante da frase alternam a tradução. |
+| **RF-247** | E1 | Dicas, Vocabulário e Glossário inicialmente oclusos | `TutorTab` com 3 abas recolhíveis na ordem **Dicas · Vocabulário · Glossário** (`tutor_tab_tip_*`, `tutor_tab_vocab_*`, `tutor_tab_glossary_*`), todas fechadas por padrão (`activeTab == null`) e altura >= 48dp. |
+| **RF-248** | E1 | Verificação integral, Mapa e Design Check | Testes unitários/UI novos e atualizados passando, `scripts/check_design.sh` com 0 violações, `verificar-mapa.js` OK e tag `e1-tutor-format-fechada` criada sem push automático. |
+
+### Matriz de Rastreabilidade — Etapa E1 (Novo Formato de Resposta do Tutor)
+
+| Requisito | Etapa | Teste Alvo | Status |
+| :--- | :---: | :--- | :---: |
+| **RF-243..RF-247** | E1 | `E1TutorResponseFormatTest` (`4/4`) + `ConversaCleanStartAndBilingualMirrorE39Test` (`5/5`) + `E50PartCFeaturesTest` (`9/9`) + `E59ConversationTetrisAndUiHygieneTest` (`4/4`) + `E60WordDropBubbleAndPtBrPronunciationTest` (`6/6`) + `E63ChatExhaustiveCoverageTest` (`5/5`) + `ProgressiveChatAndPalaceE2ETest` (`10/10`) + `NativeRobustnessWarmupBatchTest` (`13/13`) | Verificado (`56/56`) |
+| **RF-248** | E1 | `scripts/check_design.sh` (`0` violações) + `node scripts/verificar-mapa.js` + tag `e1-tutor-format-fechada` | Verificado |

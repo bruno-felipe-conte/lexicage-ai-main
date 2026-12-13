@@ -178,7 +178,7 @@ class ConversaCleanStartAndBilingualMirrorE39Test {
             sender = MessageSender.AI,
             text = "Meraviglioso! Questo capitolo esplora la fortuna.\n\nChe ne dici di questa idea?",
             replyTranslation = "Maravilhoso! Este capítulo explora a fortuna.\n\nO que você acha dessa ideia?",
-            bonusWords = listOf(BonusWord(word = "esplora", translation = "explora")),
+            bonusWords = listOf(BonusWord(word = "Meraviglioso", translation = "maravilhoso"), BonusWord(word = "esplora", translation = "explora")),
             mainTip = "Use 'Che ne dici' para pedir opinião."
         )
 
@@ -204,10 +204,10 @@ class ConversaCleanStartAndBilingualMirrorE39Test {
         }
         composeRule.waitForIdle()
 
-        // 1. Espelho bilíngue bloco a bloco visível + botão de áudio e menu ⋯ (C14) >= 48dp
-        composeRule.onNodeWithTag("ai_translation_m1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("ai_translation_block_m1_0", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("ai_translation_block_m1_1", useUnmergedTree = true).assertExists()
+        // 1. Traduções inicialmente ocultas por frase + botão de áudio e menu ⋯ (C14) >= 48dp
+        assertTrue(composeRule.onAllNodesWithTag("ai_translation_m1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("ai_translation_block_m1_0", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("ai_translation_block_m1_1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onNodeWithTag("ai_overflow_menu_m1", useUnmergedTree = true).getUnclippedBoundsInRoot().height >= 47.9.dp)
         assertTrue(composeRule.onNodeWithTag("ai_speak_button_m1", useUnmergedTree = true).getUnclippedBoundsInRoot().height >= 47.9.dp)
         assertTrue(composeRule.onAllNodesWithTag("tutor_tab_translate_m1").fetchSemanticsNodes().isEmpty())
@@ -216,20 +216,16 @@ class ConversaCleanStartAndBilingualMirrorE39Test {
         composeRule.onNodeWithTag("ai_speak_button_m1", useUnmergedTree = true).performClick()
         assertTrue(spokenTexts.contains(msg.text))
 
-        // 3. Toggle de tradução via menu ⋯ (C14) oculta e reexibe tradução
-        composeRule.onNodeWithTag("ai_overflow_menu_m1", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("ai_toggle_translation_m1", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        assertTrue(composeRule.onAllNodesWithTag("ai_translation_m1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("ai_overflow_menu_m1", useUnmergedTree = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("ai_toggle_translation_m1", useUnmergedTree = true).performClick()
+        // 3. Clique direto na frase expande e oculta tradução (sem ai_toggle_translation no menu ⋯)
+        composeRule.onNodeWithTag("ai_paragraph_toggle_m1_0", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("ai_translation_m1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("ai_paragraph_toggle_m1_0", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("ai_translation_m1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
 
         // 4. Toque em palavra individual ("Meraviglioso") dispara TTS isolado e abre diálogo para SRS
-        composeRule.onNodeWithText("Meraviglioso! Questo capitolo esplora la fortuna.", useUnmergedTree = true)
+        composeRule.onNodeWithText("Meraviglioso!", useUnmergedTree = true)
             .performTouchInput { click(Offset(20f, centerY)) }
         composeRule.waitForIdle()
         assertTrue(spokenTexts.any { it.equals("Meraviglioso", ignoreCase = true) })
@@ -297,6 +293,9 @@ class ConversaCleanStartAndBilingualMirrorE39Test {
                 )
             }
         }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("ai_paragraph_toggle_theme_m1_0", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
         themes.forEach { t ->
             composeRule.runOnIdle { themeState = t }
             composeRule.waitForIdle()

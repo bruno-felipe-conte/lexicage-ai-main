@@ -268,14 +268,18 @@ class E59ConversationTetrisAndUiHygieneTest {
         }
         composeRule.waitForIdle()
 
-        // Ambos os parágrafos iniciam traduzidos; tocar no parágrafo 0 oculta apenas o bloco 0
+        // Frases iniciam com tradução oculta; 1º toque na frase 0 exibe apenas bloco 0; 2º toque oculta
+        assertTrue(composeRule.onAllNodesWithTag("ai_translation_block_pmsg_0", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("ai_translation_block_pmsg_1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+
+        composeRule.onNodeWithTag("ai_paragraph_toggle_pmsg_0", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("ai_translation_block_pmsg_0", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("ai_translation_block_pmsg_1", useUnmergedTree = true).assertExists()
+        assertTrue(composeRule.onAllNodesWithTag("ai_translation_block_pmsg_1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
 
         composeRule.onNodeWithTag("ai_paragraph_toggle_pmsg_0", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithTag("ai_translation_block_pmsg_0", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("ai_translation_block_pmsg_1", useUnmergedTree = true).assertExists()
 
         // Semântica acessível na peça do Tetris ("<palavra>, <N> de 12 usos")
         composeRule.onNodeWithTag("tetris_mini_board_trigger").performClick()
