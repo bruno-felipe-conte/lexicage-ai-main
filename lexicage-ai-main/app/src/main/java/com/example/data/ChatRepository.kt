@@ -866,14 +866,17 @@ class ChatRepository(
             val isNativeOffline = config.provider == LLMProvider.NATIVE && !config.onDevicePhase2Enabled
             val initialStatus = if (isNativeOffline) "SKIPPED" else "PENDING"
 
+            val (extractedReformulation, conversationBody) = extractFirstLineReformulation(replyText)
             val aiEntity = MensagemEntity(
                 id = aiMsgId,
                 conversaId = conversaId,
                 autor = "AI",
-                texto = replyText,
+                texto = conversationBody,
                 bonusWordsJson = "[]",
                 criadaEm = System.currentTimeMillis(),
-                wordCount = WordCounter.count(replyText, sessionTargetLanguage),
+                correctedText = extractedReformulation,
+                needsCorrection = extractedReformulation.isNotBlank(),
+                wordCount = WordCounter.count(conversationBody, sessionTargetLanguage),
                 analysisStatus = initialStatus
             )
             onBeforePersistAiReply?.invoke()
@@ -884,12 +887,12 @@ class ChatRepository(
                 conversa = conversaObj,
                 isFirstAiReply = isFirstAiReply,
                 userMessage = texto,
-                aiReply = replyText,
+                aiReply = conversationBody,
                 uiLanguage = normalizedUiLang,
                 config = config
             )
             maybeTriggerPostTurnSrsCard(allLemmasGlobal)
-            onAiReplyReady(replyText)
+            onAiReplyReady(conversationBody)
             // C9: verificação do idioma da resposta (modelos pequenos on-device respondem em pt/en).
             mismatchNotice?.let { notice ->
                 _languageMismatchNotice.value = notice
@@ -929,7 +932,7 @@ class ChatRepository(
                 val phase2Job = scope.launch {
                     val phase2Res = llmManager.runPedagogicalAnalysisPhase2(
                         userMessage = texto,
-                        tutorReply = replyText,
+                        tutorReply = conversationBody,
                         contextPack = contextPack,
                         config = config,
                         skipTranslation = skipTranslation
@@ -947,7 +950,11 @@ class ChatRepository(
                 phase2Job.invokeOnCompletion { phase2Jobs.remove(aiMsgId, phase2Job) }
             }
 
-            return@withContext TutorTurnResult(replyText = replyText) to modelUsed
+            return@withContext TutorTurnResult(
+                replyText = conversationBody,
+                correctedText = extractedReformulation,
+                needsCorrection = extractedReformulation.isNotBlank()
+            ) to modelUsed
         }
 
         // Fluxo síncrono (twoPhaseStreamingEnabled == false ou onStreamingChunk == null)
@@ -967,31 +974,34 @@ class ChatRepository(
             throw IllegalStateException("Não foi possível interpretar a resposta do tutor. Toque em tentar novamente.")
         }
 
-        if (studyPreferences.current.correctionRigor != com.example.core.study.CorrectionRigor.NONE &&
-            turnResult.needsCorrection && turnResult.correctedText.isNotBlank()
-        ) {
-            mensagemDao.updateUserCorrection(
-                id = userMsgId,
-                correctedText = turnResult.correctedText,
-                needsCorrection = true
-            )
+        val (fallbackReformulation, cleanBody) = if (turnResult.correctedText.isBlank()) {
+            extractFirstLineReformulation(turnResult.replyText)
+        } else {
+            "" to turnResult.replyText.trim()
         }
+        val aiReformulation = turnResult.correctedText.trim().ifBlank { fallbackReformulation }
+        val finalTurnResult = turnResult.copy(
+            replyText = cleanBody,
+            correctedText = aiReformulation
+        )
 
         val aiMsgId = UUID.randomUUID().toString()
-        val bonusWordsJson = serializeBonusWords(turnResult.newWords)
-        val suggestedJson = JSONArray(turnResult.suggestedVocabulary).toString()
-        val mainTipStr = formatGrammarTip(turnResult)
+        val bonusWordsJson = serializeBonusWords(finalTurnResult.newWords)
+        val suggestedJson = JSONArray(finalTurnResult.suggestedVocabulary).toString()
+        val mainTipStr = formatGrammarTip(finalTurnResult)
         val aiEntity = MensagemEntity(
             id = aiMsgId,
             conversaId = conversaId,
             autor = "AI",
-            texto = turnResult.replyText,
+            texto = cleanBody,
             bonusWordsJson = bonusWordsJson,
             criadaEm = System.currentTimeMillis(),
-            replyTranslation = turnResult.replyTranslation,
+            correctedText = aiReformulation,
+            needsCorrection = finalTurnResult.needsCorrection || aiReformulation.isNotBlank(),
+            replyTranslation = finalTurnResult.replyTranslation,
             mainTipText = mainTipStr,
             suggestedVocabJson = suggestedJson,
-            wordCount = WordCounter.count(turnResult.replyText, sessionTargetLanguage),
+            wordCount = WordCounter.count(cleanBody, sessionTargetLanguage),
             analysisStatus = "DONE"
         )
         onBeforePersistAiReply?.invoke()
@@ -1002,15 +1012,15 @@ class ChatRepository(
             conversa = conversaObj,
             isFirstAiReply = isFirstAiReply,
             userMessage = texto,
-            aiReply = turnResult.replyText,
+            aiReply = cleanBody,
             uiLanguage = normalizedUiLang,
             config = config
         )
         maybeTriggerPostTurnSrsCard(allLemmasGlobal)
-        persistSideEffects(conversaId, userMsgId, isEcho, turnResult)
+        persistSideEffects(conversaId, userMsgId, isEcho, finalTurnResult)
 
-        onAiReplyReady(turnResult.replyText)
-        turnResult to modelUsed
+        onAiReplyReady(cleanBody)
+        finalTurnResult to modelUsed
     }
 
     /** Resultado das consultas paralelas de contexto do turno (#11 / ADR 0058). */
@@ -1169,7 +1179,7 @@ class ChatRepository(
         phase2Res: Result<TutorTurnResult>
     ) {
         // C4: turno apagado durante a análise → nenhum efeito colateral (usos, erros, resumo).
-        if (mensagemDao.getMensagemById(aiMsgId) == null) return
+        val currentAiMsg = mensagemDao.getMensagemById(aiMsgId) ?: return
         val turnResult = phase2Res.getOrNull()
         if (turnResult == null) {
             runCatching { mensagemDao.updateAnalysisStatus(aiMsgId, "FAILED") }
@@ -1188,11 +1198,11 @@ class ChatRepository(
         }
         runCatching {
             val allowCorrection = studyPreferences.current.correctionRigor != com.example.core.study.CorrectionRigor.NONE
-            if (allowCorrection && turnResult.needsCorrection && turnResult.correctedText.isNotBlank()) {
-                mensagemDao.updateUserCorrection(
-                    id = userMsgId,
-                    correctedText = turnResult.correctedText,
-                    needsCorrection = true
+            if (allowCorrection && currentAiMsg.correctedText.isBlank() && turnResult.correctedText.isNotBlank()) {
+                mensagemDao.updateAiCorrection(
+                    id = aiMsgId,
+                    correctedText = turnResult.correctedText.trim(),
+                    needsCorrection = turnResult.needsCorrection
                 )
             }
             val bonusWordsJson = serializeBonusWords(turnResult.newWords)
@@ -1513,4 +1523,15 @@ class ChatRepository(
             reportedAt = reportedAt
         )
     }
+}
+
+internal fun extractFirstLineReformulation(rawReply: String): Pair<String, String> {
+    val trimmed = rawReply.replace("\r\n", "\n").trim()
+    if (trimmed.isEmpty()) return "" to ""
+    val firstBreak = trimmed.indexOf('\n')
+    if (firstBreak < 0) return "" to trimmed
+    val firstLine = trimmed.substring(0, firstBreak).trim()
+    val body = trimmed.substring(firstBreak + 1).trimStart('\n', '\r', ' ', '\t').trim()
+    if (firstLine.isEmpty() || body.isEmpty()) return "" to trimmed
+    return firstLine to body
 }

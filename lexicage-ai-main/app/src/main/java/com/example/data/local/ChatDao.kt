@@ -250,6 +250,9 @@ interface MensagemDao {
     @Query("UPDATE mensagens SET correctedText = :correctedText, needsCorrection = :needsCorrection WHERE id = :id")
     suspend fun updateUserCorrection(id: String, correctedText: String, needsCorrection: Boolean)
 
+    @Query("UPDATE mensagens SET correctedText = :correctedText, needsCorrection = :needsCorrection WHERE id = :id")
+    suspend fun updateAiCorrection(id: String, correctedText: String, needsCorrection: Boolean)
+
     @Query("UPDATE mensagens SET wordCount = :wordCount WHERE id = :id")
     suspend fun updateWordCount(id: String, wordCount: Int)
 
