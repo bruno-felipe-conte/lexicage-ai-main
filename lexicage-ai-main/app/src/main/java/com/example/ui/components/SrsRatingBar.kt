@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.theme.onColorFor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,7 @@ fun SrsRatingBar(
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
-    val onAccentColor = if (theme.isDark) colors.background else Color.White
+    val onAccentColor = onColorFor(colors.accent)
 
     val againLabel = stringResource(R.string.srs_btn_again)
     val hardLabel = stringResource(R.string.srs_btn_hard)

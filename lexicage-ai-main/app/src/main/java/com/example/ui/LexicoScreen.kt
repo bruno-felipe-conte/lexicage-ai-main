@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.ui.theme.onColorFor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -156,7 +157,7 @@ fun LexicoScreen(
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
     val typo = MaterialTheme.typography
-    val onAccentTextColor = if (theme.isDark) colors.background else Color.White
+    val onAccentTextColor = onColorFor(colors.accent)
 
     var viewMode by rememberSaveable { mutableStateOf(0) } // 0 = Lista & Pareto, 1 = Palácio da Memória
     var selectedPalaceRoom by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1278,7 +1279,7 @@ fun FilterPill(
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
     val typo = MaterialTheme.typography
-    val onAccentTextColor = if (theme.isDark) colors.background else Color.White
+    val onAccentTextColor = onColorFor(colors.accent)
 
     Box(
         modifier = Modifier
@@ -1320,7 +1321,7 @@ fun LemmaCard(
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
     val typo = MaterialTheme.typography
-    val onAccentTextColor = if (theme.isDark) colors.background else Color.White
+    val onAccentTextColor = onColorFor(colors.accent)
 
     LexiSurfaceCard(
         theme = theme,

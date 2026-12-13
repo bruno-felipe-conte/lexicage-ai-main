@@ -1,5 +1,6 @@
 package com.example.ui.screens.plugins
 
+import com.example.ui.theme.onColorFor
 import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
@@ -242,7 +243,7 @@ fun LyricWordSyncWorkspace(
                                     fontFamily = LexiFonts.Ui,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = if (selected) (if (currentTheme.isDark) colors.background else Color.White) else colors.textPrimary,
+                                color = if (selected) onColorFor(colors.accent) else colors.textPrimary,
                                 softWrap = false
                             )
                         }
@@ -336,7 +337,7 @@ fun LyricWordSyncWorkspace(
                                 fontFamily = LexiFonts.Reading,
                                 style = MaterialTheme.typography.chatBody,
                                 fontWeight = if (isActive || token.blank) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isActive) (if (currentTheme.isDark) colors.background else Color.White) else colors.textPrimary,
+                                color = if (isActive) onColorFor(colors.accent) else colors.textPrimary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }

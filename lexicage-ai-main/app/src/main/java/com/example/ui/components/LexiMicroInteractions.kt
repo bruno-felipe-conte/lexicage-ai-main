@@ -436,7 +436,7 @@ fun Modifier.horizontalEdgeFade(
             if (showStart) {
                 drawRect(
                     brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, Color.Black),
+                        colors = listOf(Color.Transparent, Color.Transparent.copy(alpha = 1f)),
                         startX = 0f,
                         endX = px
                     ),
@@ -448,7 +448,7 @@ fun Modifier.horizontalEdgeFade(
             if (showEnd) {
                 drawRect(
                     brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Black, Color.Transparent),
+                        colors = listOf(Color.Transparent.copy(alpha = 1f), Color.Transparent),
                         startX = size.width - px,
                         endX = size.width
                     ),

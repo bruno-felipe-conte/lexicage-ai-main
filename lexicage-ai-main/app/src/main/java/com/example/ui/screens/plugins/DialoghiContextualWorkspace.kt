@@ -1,5 +1,6 @@
 package com.example.ui.screens.plugins
 
+import com.example.ui.theme.onColorFor
 import com.example.ui.theme.LexiFonts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -287,7 +288,7 @@ fun DialoghiContextualWorkspace(
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 ),
-                                color = if (isSelected) (if (theme.isDark) colors.background else Color.White) else colors.textPrimary,
+                                color = if (isSelected) onColorFor(colors.accent) else colors.textPrimary,
                                 softWrap = false
                             )
                         }

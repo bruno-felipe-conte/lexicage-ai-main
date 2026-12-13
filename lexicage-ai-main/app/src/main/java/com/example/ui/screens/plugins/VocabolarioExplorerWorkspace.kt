@@ -1,5 +1,6 @@
 package com.example.ui.screens.plugins
 
+import com.example.ui.theme.onColorFor
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.LexiFonts
 import androidx.compose.animation.AnimatedVisibility
@@ -564,7 +565,7 @@ fun VocabolarioExplorerWorkspace(
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 ),
-                                color = if (isSelected) (if (theme.isDark) colors.background else Color.White) else colors.textPrimary,
+                                color = if (isSelected) onColorFor(colors.accent) else colors.textPrimary,
                                 softWrap = false
                             )
                         }
@@ -634,7 +635,7 @@ fun VocabolarioExplorerWorkspace(
                                     if (hideIt && !isRevealed) {
                                         Surface(
                                             color = colors.warningSoft,
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = MaterialTheme.shapes.extraSmall,
                                             border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.4f)),
                                             modifier = Modifier
                                                 .heightIn(min = 48.dp)
@@ -693,7 +694,7 @@ fun VocabolarioExplorerWorkspace(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Surface(
                                                 color = colors.warningSoft,
-                                                shape = RoundedCornerShape(4.dp)
+                                                shape = MaterialTheme.shapes.extraSmall
                                             ) {
                                                 Text(
                                                     text = "⚠️ Difícil",
@@ -715,7 +716,7 @@ fun VocabolarioExplorerWorkspace(
                                     if (hidePt && !isRevealed) {
                                         Surface(
                                             color = colors.accentSoft,
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = MaterialTheme.shapes.extraSmall,
                                             border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.4f)),
                                             modifier = Modifier
                                                 .heightIn(min = 48.dp)

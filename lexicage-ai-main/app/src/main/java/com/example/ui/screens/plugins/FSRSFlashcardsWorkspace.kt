@@ -1,5 +1,6 @@
 package com.example.ui.screens.plugins
 
+import com.example.ui.theme.onColorFor
 import com.example.ui.theme.LocalLexiTokens
 import com.example.ui.theme.LexiFonts
 import androidx.compose.animation.AnimatedVisibility
@@ -556,7 +557,7 @@ fun FSRSFlashcardsWorkspace(
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (isSelected) (if (theme.isDark) colors.background else Color.White) else colors.textPrimary,
+                                color = if (isSelected) onColorFor(colors.accent) else colors.textPrimary,
                                 softWrap = false
                             )
                         }
@@ -743,7 +744,7 @@ fun FSRSFlashcardsWorkspace(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
+                    .clip(MaterialTheme.shapes.extraSmall),
                 color = if (survivalTimerSec <= 2) colors.warning else colors.accent,
                 trackColor = colors.border
             )
@@ -805,7 +806,7 @@ fun FSRSFlashcardsWorkspace(
                             if (isCardDiff) {
                                 Surface(
                                     color = colors.warningSoft,
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = MaterialTheme.shapes.extraSmall,
                                     border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.5f))
                                 ) {
                                     Text(
@@ -821,7 +822,7 @@ fun FSRSFlashcardsWorkspace(
                             if (isLeechCard) {
                                 Surface(
                                     color = colors.warningSoft,
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = MaterialTheme.shapes.extraSmall,
                                     border = BorderStroke(1.dp, colors.warning),
                                     modifier = Modifier.testTag("fsrs_leech_badge")
                                 ) {
@@ -838,7 +839,7 @@ fun FSRSFlashcardsWorkspace(
                             if (activeCard.sourceOrigin.isNotBlank() && activeCard.sourceOrigin != "DOCUMENT") {
                                 Surface(
                                     color = colors.accentSoft,
-                                    shape = RoundedCornerShape(6.dp)
+                                    shape = MaterialTheme.shapes.extraSmall
                                 ) {
                                     Text(
                                         text = activeCard.sourceOrigin,
@@ -1234,7 +1235,7 @@ fun FSRSFlashcardsWorkspace(
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Surface(
                                         color = colors.warningSoft,
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = MaterialTheme.shapes.extraSmall,
                                         modifier = Modifier.testTag(
                                             if (evalNow.verdict == SpellingVerdict.ALMOST) "fsrs_spelling_almost_badge"
                                             else "fsrs_spelling_wrong_badge"
@@ -1740,7 +1741,7 @@ fun FSRSFlashcardsWorkspace(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(12.dp)
-                                    .clip(RoundedCornerShape(2.dp))
+                                    .clip(MaterialTheme.shapes.extraSmall)
                                     .background(cellColor)
                             )
                         }

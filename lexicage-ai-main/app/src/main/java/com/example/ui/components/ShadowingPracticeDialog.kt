@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.theme.onColorFor
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -332,7 +333,7 @@ fun ShadowingPracticeDialog(
                 enabled = resolvedCode != null || onRequestSpokenEvaluation != null,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isRecording) colors.warning else colors.accent,
-                    contentColor = Color.White
+                    contentColor = onColorFor(if (isRecording) colors.warning else colors.accent)
                 ),
                 shape = RoundedCornerShape(tokens.radiusPill),
                 modifier = Modifier

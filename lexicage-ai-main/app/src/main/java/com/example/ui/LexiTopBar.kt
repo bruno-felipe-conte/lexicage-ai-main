@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.ui.theme.onColorFor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -140,7 +141,7 @@ fun LexiTopBar(
                     }
                     Surface(
                         color = colors.accentSoft,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         modifier = Modifier.size(22.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -369,7 +370,7 @@ fun LexiTopBar(
                                 Icon(
                                     imageVector = iconForPlugin(plugin.id),
                                     contentDescription = null,
-                                    tint = if (isActive) Color.White else colors.accent,
+                                    tint = if (isActive) onColorFor(colors.accent) else colors.accent,
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -378,7 +379,7 @@ fun LexiTopBar(
                                     fontFamily = uiFont,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isActive) Color.White else colors.textPrimary
+                                    color = if (isActive) onColorFor(colors.accent) else colors.textPrimary
                                 )
                             }
                         }

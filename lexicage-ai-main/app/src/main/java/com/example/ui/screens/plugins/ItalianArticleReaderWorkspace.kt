@@ -1,5 +1,6 @@
 package com.example.ui.screens.plugins
 
+import com.example.ui.theme.onColorFor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -131,7 +132,7 @@ fun ItalianArticleReaderWorkspace(
                                     fontFamily = LexiFonts.Ui,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = if (selected) (if (currentTheme.isDark) colors.background else Color.White) else colors.textPrimary,
+                                color = if (selected) onColorFor(colors.accent) else colors.textPrimary,
                                 softWrap = false
                             )
                         }

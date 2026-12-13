@@ -132,7 +132,7 @@ fun LexiExpandableDrawer(
                     if (!badgeText.isNullOrBlank()) {
                         Surface(
                             color = colors.surface,
-                            shape = RoundedCornerShape(6.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             border = BorderStroke(0.5.dp, colors.border)
                         ) {
                             Text(

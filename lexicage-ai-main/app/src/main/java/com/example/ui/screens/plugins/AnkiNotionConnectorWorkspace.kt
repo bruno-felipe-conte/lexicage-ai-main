@@ -1,5 +1,6 @@
 package com.example.ui.screens.plugins
 
+import com.example.ui.theme.onColorFor
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -179,7 +180,7 @@ fun AnkiNotionConnectorWorkspace(
                             fontFamily = LexiFonts.Ui,
                             style = MaterialTheme.typography.chipLabel,
                             fontWeight = FontWeight.Bold,
-                            color = if (selected) (if (currentTheme.isDark) colors.background else Color.White) else colors.textPrimary,
+                            color = if (selected) onColorFor(colors.accent) else colors.textPrimary,
                             softWrap = false
                         )
                     }

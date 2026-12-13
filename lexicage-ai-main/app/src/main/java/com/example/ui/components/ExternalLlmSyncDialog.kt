@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.theme.onColorFor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,7 +116,7 @@ fun ExternalLlmSyncDialog(
     val serifFont = LexiFonts.Reading
     val monoFont = LexiFonts.Mono
     val clipboardManager = LocalClipboardManager.current
-    val onAccentTextColor = if (theme.isDark) colors.background else Color.White
+    val onAccentTextColor = onColorFor(colors.accent)
 
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 1)) }
 

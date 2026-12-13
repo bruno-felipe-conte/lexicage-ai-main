@@ -1,5 +1,6 @@
 package com.example.ui.ajustes
 
+import com.example.ui.theme.onColorFor
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -528,7 +529,7 @@ fun VoiceBasicSettingsCardContent(
                     theme = currentTheme,
                     outlined = !state.isSpeaking,
                     containerColor = if (state.isSpeaking) colors.warning else colors.accent,
-                    contentColor = if (state.isSpeaking) Color.White else colors.accent,
+                    contentColor = if (state.isSpeaking) onColorFor(colors.warning) else colors.accent,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("tts_test_voice_btn")

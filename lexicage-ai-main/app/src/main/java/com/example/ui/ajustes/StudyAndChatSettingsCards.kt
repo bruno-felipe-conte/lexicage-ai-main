@@ -1,5 +1,6 @@
 package com.example.ui.ajustes
 
+import com.example.ui.theme.onColorFor
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,7 +73,7 @@ fun SrsLimitsAndReminderSettingsCard(
     val context = LocalContext.current
     val colors = currentTheme.colors
     val tokens = LocalLexiTokens.current
-    val onAccentColor = if (currentTheme.isDark) colors.background else Color.White
+    val onAccentColor = onColorFor(colors.accent)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -236,7 +237,7 @@ fun ChatPedagogySettingsCard(
 ) {
     val colors = currentTheme.colors
     val tokens = LocalLexiTokens.current
-    val onAccentColor = if (currentTheme.isDark) colors.background else Color.White
+    val onAccentColor = onColorFor(colors.accent)
 
     LexiSurfaceCard(
         theme = currentTheme,

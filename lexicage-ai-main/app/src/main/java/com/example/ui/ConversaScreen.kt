@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.ui.theme.onColorFor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -225,7 +226,7 @@ fun ConversaScreen(
     val readingFont = LexiFonts.Reading
     val uiFont = LexiFonts.Ui
     val monoFont = LexiFonts.Mono
-    val onAccentTextColor = if (theme.isDark) colors.background else Color.White
+    val onAccentTextColor = onColorFor(colors.accent)
     val effectiveTargetLanguage = remember(activeSessionTargetLanguage, targetLanguage) {
         com.example.core.language.LanguageCatalog.normalizeToBcp47(activeSessionTargetLanguage)
             ?: com.example.core.language.LanguageCatalog.normalizeToBcp47(targetLanguage)

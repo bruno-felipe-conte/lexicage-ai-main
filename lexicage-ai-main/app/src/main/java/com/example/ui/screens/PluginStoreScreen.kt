@@ -538,7 +538,7 @@ private fun PluginCatalogCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
-                            .clip(RoundedCornerShape(4.dp)),
+                            .clip(MaterialTheme.shapes.extraSmall),
                         color = colors.accent,
                         trackColor = colors.border
                     )

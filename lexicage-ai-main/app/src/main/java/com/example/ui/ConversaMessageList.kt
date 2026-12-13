@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.ui.theme.onColorFor
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
@@ -2096,7 +2097,7 @@ private fun TutorDisclosurePill(
 ) {
     val colors = theme.colors
     val uiFont = LexiFonts.Ui
-    val onAccentTextColor = if (theme.isDark) colors.background else Color.White
+    val onAccentTextColor = onColorFor(colors.accent)
 
     Row(
         modifier = Modifier

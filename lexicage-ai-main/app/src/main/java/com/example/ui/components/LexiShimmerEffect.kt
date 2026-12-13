@@ -53,7 +53,7 @@ const val LEXI_SHIMMER_LOADING_REPLY_DESCRIPTION: String = "Carregando resposta"
 /** Descrição acessível padrão do esqueleto de extração de lemas. */
 const val LEXI_SHIMMER_LEMMA_EXTRACTION_DESCRIPTION: String = "Extraindo lemas morfológicos..."
 
-private val ShimmerPlaceholderShape = RoundedCornerShape(4.dp)
+private val ShimmerPlaceholderShape = com.example.ui.theme.LexiShapes.extraSmall
 
 @Composable
 fun rememberLexiShimmerBrush(colors: ThemeColors): Brush {
@@ -184,7 +184,7 @@ fun LemmaResultsShimmerCard(
                     modifier = Modifier
                         .width(56.dp)
                         .height(16.dp)
-                        .lexiShimmerPlaceholder(colors, RoundedCornerShape(6.dp))
+                        .lexiShimmerPlaceholder(colors, MaterialTheme.shapes.extraSmall)
                 )
             }
 
@@ -354,13 +354,13 @@ fun ConversaShimmerResultCard(
                 modifier = Modifier
                     .width(74.dp)
                     .height(22.dp)
-                    .lexiShimmerPlaceholder(colors, RoundedCornerShape(6.dp))
+                    .lexiShimmerPlaceholder(colors, MaterialTheme.shapes.extraSmall)
             )
             Box(
                 modifier = Modifier
                     .width(88.dp)
                     .height(22.dp)
-                    .lexiShimmerPlaceholder(colors, RoundedCornerShape(6.dp))
+                    .lexiShimmerPlaceholder(colors, MaterialTheme.shapes.extraSmall)
             )
         }
     }

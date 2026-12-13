@@ -1,5 +1,6 @@
 package com.example.ui.screens.plugins
 
+import com.example.ui.theme.onColorFor
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -627,7 +628,7 @@ private fun StudioHeaderSection(
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
     val reducedMotion = LocalReducedMotion.current
-    val accentContentColor = if (theme.isDark) colors.background else Color.White
+    val accentContentColor = onColorFor(colors.accent)
     val animatedProgress by animateFloatAsState(
         targetValue = progressFraction,
         animationSpec = if (reducedMotion) snap() else tween(durationMillis = 300),
@@ -795,7 +796,7 @@ private fun StudioHeaderSection(
                                     modifier = Modifier.widthIn(max = 175.dp)
                                 )
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = MaterialTheme.shapes.extraSmall,
                                     color = colors.background
                                 ) {
                                     Text(
@@ -855,7 +856,7 @@ private fun StudioHeaderSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
-                            .clip(RoundedCornerShape(4.dp)),
+                            .clip(MaterialTheme.shapes.extraSmall),
                         color = if (progressPercent >= 100) colors.success else colors.accent,
                         trackColor = colors.border.copy(alpha = 0.45f)
                     )
@@ -1068,7 +1069,7 @@ private fun ParagraphReadingCard(
     onGlossaryWordClick: (ParolaGlossario) -> Unit
 ) {
     val colors = theme.colors
-    val accentContentColor = if (theme.isDark) colors.background else Color.White
+    val accentContentColor = onColorFor(colors.accent)
     val glossaryRanges = remember(paragraph.id, paragraph.testoIt, paragraph.paroleGlossario) {
         locateGlossaryMatches(paragraph.testoIt, paragraph.paroleGlossario)
     }
@@ -1226,7 +1227,7 @@ private fun ParagraphReadingCard(
                 ) {
                     paragraph.paroleGlossario.forEach { glossaryItem ->
                         Surface(
-                            shape = RoundedCornerShape(9.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             color = colors.accentSoft.copy(alpha = 0.65f),
                             border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.28f)),
                             modifier = Modifier
@@ -1396,7 +1397,7 @@ private fun ImportBilingualTextDialog(
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
-    val accentContentColor = if (theme.isDark) colors.background else Color.White
+    val accentContentColor = onColorFor(colors.accent)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var titleInput by remember { mutableStateOf("") }
@@ -1608,7 +1609,7 @@ private fun ImportBilingualTextDialog(
                             listOf("A2", "B1", "B2", "C1").forEach { cefr ->
                                 val isSelected = selectedLevel == cefr
                                 Surface(
-                                    shape = RoundedCornerShape(9.dp),
+                                    shape = MaterialTheme.shapes.extraSmall,
                                     color = if (isSelected) colors.accent else colors.background,
                                     border = BorderStroke(
                                         1.dp,
@@ -1719,14 +1720,14 @@ private fun StudioIngestionShimmerCard(colors: ThemeColors) {
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .height(13.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(brush)
             )
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.76f)
                     .height(13.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(brush)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1734,14 +1735,14 @@ private fun StudioIngestionShimmerCard(colors: ThemeColors) {
                     modifier = Modifier
                         .width(78.dp)
                         .height(20.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(brush)
                 )
                 Box(
                     modifier = Modifier
                         .width(92.dp)
                         .height(20.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(brush)
                 )
             }
@@ -1761,7 +1762,7 @@ private fun InlineGlossaryModal(
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
-    val filledContentColor = if (theme.isDark) colors.background else Color.White
+    val filledContentColor = onColorFor(colors.accent)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1943,7 +1944,7 @@ private fun StudioBottomActionBar(
 ) {
     val colors = theme.colors
     val tokens = LocalLexiTokens.current
-    val filledContentColor = if (theme.isDark) colors.background else Color.White
+    val filledContentColor = onColorFor(colors.accent)
 
     Surface(
         modifier = Modifier
@@ -2016,7 +2017,7 @@ private fun EmptyMyTextsState(
     onOpenImportDialog: () -> Unit
 ) {
     val colors = theme.colors
-    val accentContentColor = if (theme.isDark) colors.background else Color.White
+    val accentContentColor = onColorFor(colors.accent)
 
     Box(
         modifier = Modifier

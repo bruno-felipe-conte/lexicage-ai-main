@@ -309,8 +309,8 @@ fun LexiStreamingText(
                             drawRect(
                                 brush = Brush.horizontalGradient(
                                     colors = listOf(
-                                        Color.Black,
-                                        Color.Black.copy(alpha = LexiStreamingTextDefaults.TailMinAlpha)
+                                        textColor.copy(alpha = 1f),
+                                        textColor.copy(alpha = LexiStreamingTextDefaults.TailMinAlpha)
                                     ),
                                     startX = startX,
                                     endX = x
