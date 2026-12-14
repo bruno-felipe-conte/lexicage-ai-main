@@ -2167,3 +2167,18 @@ ode scripts/verificar-mapa.js (OK: 49 nós e 65 conexões).
   2. Asserção de versão `Sec-MS-GEC-Version` e toque na frase no Robolectric: alinhados para `2-143.0.3650.96` e clique no bloco não-bônus `"Parliamo insieme."` para independência de métrica stub de fonte.
 - **Plano de Reversão:** `0` migrations Room (`v18` inalterado); rollback atômico local via `git checkout e1-tutor-format-fechada`.
 - **Tag de fechamento:** `e2-ux-tts-phonetics-fechada` (commits locais na branch `master`, sem `git push` conforme `E2-4: b`).
+## /release — Etapa E2 (Pré-voo e APK Debug Atualizado)
+
+- **Data:** 2026-12-14 (20:23 BRT)
+- **Pré-voo:**
+  - Tag de fechamento verificada: `e2-ux-tts-phonetics-fechada` (`5c9e0e2`)
+  - Versão: `2.8.0` (`versionCode = 280`) · `applicationId = com.aistudio.lexicage.cxhwfm`
+  - Migrations: `0` novas migrations Room (`Room v18` preservado; rollback via tag `e1-tutor-format-fechada`)
+  - Feature flags / fallbacks ativos: switch `switch_audio_word_highlight_enabled` (padrão `true`) em `Ajustes > Aparência`; roteamento TTS `EDGE_FREE -> Piper Offline -> Android TTS`
+  - Integridade prévia: `node scripts/verificar-mapa.js` (`59` nós, `75` conexões OK) e `DESIGN_VIOLATIONS=0`
+- **Artefato gerado (`:app:assembleDebug`, `BUILD SUCCESSFUL`):**
+  - Arquivo: `app/build/outputs/apk/debug/app-debug.apk`
+  - Tamanho: `78949572` bytes (`75.29 MiB`)
+  - SHA-256: `E691EDFBD95AE980A5DF39515688E04256FB99BD411E4A4719A595D7C52A6891`
+  - Estrutura ZIP verificada: `AndroidManifest.xml` presente, `21` arquivos `.dex`, `16` bibliotecas nativas `.so` em `arm64-v8a`
+- **Observação de entrega:** build local `debug` concluído; nenhum push ou publicação em loja executada automaticamente.
